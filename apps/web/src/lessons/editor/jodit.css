@@ -1,13 +1,25 @@
 .lesson-rich-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 120px; }
+:is(.jodit_theme_soma, .jodit-dialog_theme_soma) {
+  --jd-color-background-default: var(--surface);
+  --jd-color-background-light-gray: var(--panel-bg);
+  --jd-color-background-gray: var(--control-hover);
+  --jd-color-panel: var(--control-hover);
+  --jd-color-border: var(--line-strong);
+  --jd-color-default: var(--text);
+  --jd-color-text: var(--text);
+  --jd-color-text-icons: var(--text);
+  --jd-color-icon: var(--text);
+  --jd-color-placeholder: var(--muted);
+  --jd-color-white: var(--highlight);
+  --jd-color-background-button-hover: var(--selected-bg);
+  --jd-color-button-background-hover: var(--selected-bg);
+  color: var(--text);
+}
+.jodit-dialog_theme_soma .jodit-dialog__panel { background-color: var(--surface); }
+.jodit-dialog_theme_soma .jodit-dialog__header-button { color: var(--text); }
 .lesson-rich-editor .jodit-container:not(.jodit_inline) {
   --lesson-cell-selection-color: color-mix(in srgb, var(--accent) 18%, transparent);
   --lesson-cell-selection: linear-gradient(var(--lesson-cell-selection-color), var(--lesson-cell-selection-color));
-  --jd-color-background-default: var(--surface);
-  --jd-color-panel: var(--control-hover);
-  --jd-color-border: var(--line-strong);
-  --jd-color-text: var(--text);
-  --jd-color-text-icons: var(--text);
-  --jd-color-button-background-hover: var(--selected-bg);
   --lesson-editor-border-width: 1px;
   --lesson-editor-inner-radius: max(0px, calc(var(--inner-radius) - var(--lesson-editor-border-width)));
   display: flex;
@@ -44,7 +56,7 @@
 }
 .lesson-context-toolbar > .jodit-popup__content > .jodit-toolbar-editor-collection { flex-direction: row; width: max-content; }
 .lesson-context-toolbar > .jodit-popup__content > .jodit-toolbar-editor-collection > .jodit-ui-group_line_true > .jodit-ui-group { flex-wrap: nowrap; }
-.lesson-rich-editor .jodit-workplace { display: flex; flex: 1; }
+.lesson-rich-editor .jodit-container:not(.jodit_inline) .jodit-workplace { display: flex; flex: 1; background-color: var(--lesson-sheet-bg, var(--highlight)); }
 .lesson-rich-editor .jodit-workplace, .lesson-rich-editor .jodit-workplace .lesson-content-sheet {
   border-end-start-radius: var(--lesson-editor-inner-radius);
   border-end-end-radius: var(--lesson-editor-inner-radius);

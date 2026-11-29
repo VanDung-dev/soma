@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { Jodit } from "jodit";
 import type { ButtonsGroups, IJodit, IUIButton } from "jodit/types/types";
 import type { Table } from "jodit/types/modules/table/table";
@@ -52,6 +52,7 @@ export default function RichEditor({ value, language, label, onChange }: {
 }) {
   const { t, language: interfaceLanguage } = useLanguage();
   const images = useLessonImages();
+  const labelId = useId();
   const target = useRef<HTMLTextAreaElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [failed, setFailed] = useState(false);
@@ -152,11 +153,12 @@ export default function RichEditor({ value, language, label, onChange }: {
     try {
       textarea.value = content();
       editor = Jodit.make(textarea, {
-        theme: "default",
+        theme: "soma",
         language: interfaceLanguage,
         defaultTimeout: 0, spellcheck: true, toolbarAdaptive: false,
         statusbar: false, showXPathInStatusbar: false, allowTabNavigation: true,
         hidePoweredByJodit: true, allowResizeY: false,
+        addNewLine: false,
         disablePlugins: ["font", "classSpan", "source", "print", "stat"],
         toolbarInlineDisabledButtons: [
           "source", "font", "fontsize", "cut", "copy", "paste", "selectall", "fullsize", "preview", "about",
@@ -269,7 +271,7 @@ export default function RichEditor({ value, language, label, onChange }: {
       instance.editor.lang = language;
       instance.editor.setAttribute("role", "textbox");
       instance.editor.setAttribute("aria-multiline", "true");
-      instance.editor.setAttribute("aria-label", label);
+      instance.editor.setAttribute("aria-labelledby", labelId);
       const tableModule = instance.getInstance<Table>("Table", instance.o);
       Object.defineProperty(instance.o.table, "selectionCellStyle", {
         get: () => tableModule.getAllSelectedCells().filter(cell => instance.editor.contains(cell)).length > 1
@@ -339,9 +341,10 @@ export default function RichEditor({ value, language, label, onChange }: {
       editor?.editor.removeEventListener("drop", onDrop, true);
       editor?.destruct();
     };
-  }, [label, language, interfaceLanguage, t]);
+  }, [labelId, language, interfaceLanguage, t]);
 
   return <div className="lesson-rich-editor">
+    <span id={labelId} hidden>{label}</span>
     <textarea ref={target} hidden />
     <input ref={picker} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden />
     {failed && <p role="alert">{t("lessons.richEditorError")}</p>}

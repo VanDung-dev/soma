@@ -82,7 +82,8 @@ export async function checkLessonResponsiveLayout(page) {
     assert(result.center.every(value => Math.abs(value - 0.5) < 0.04), `Fit centered within the 3D frame: ${JSON.stringify(result)}`);
     assert(result.fill > 0.77 && result.fill <= 0.86, `Fit within 85% of the 3D frame, allowing for geometry and rasterization: ${JSON.stringify(result)}`);
   };
-  const measure = async editor => {
+  const measure = async mode => {
+    const editor = mode === 'edit';
     await page.locator('.model-canvas[aria-busy="false"] canvas').waitFor({ state: 'attached' });
     const shell = page.locator('.lesson-workspace-shell');
     assert.equal(await shell.locator(':scope > .lesson-header').count(), 1);
@@ -100,7 +101,19 @@ export async function checkLessonResponsiveLayout(page) {
       if (results.length === 0) {
         const sheet = content(editor).locator('.lesson-content-sheet');
         await sheet.waitFor();
-        assert.equal(await sheet.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 255, 255)');
+        assert.deepEqual(await sheet.evaluate(node => {
+          const root = node.ownerDocument.documentElement;
+          const original = root.getAttribute('data-theme');
+          try {
+            return ['light', 'dark'].map(theme => {
+              root.dataset.theme = theme;
+              return getComputedStyle(node).backgroundColor;
+            });
+          } finally {
+            if (original === null) root.removeAttribute('data-theme');
+            else root.setAttribute('data-theme', original);
+          }
+        }), ['rgb(255, 255, 255)', mode === 'view' ? 'rgb(255, 255, 255)' : 'rgb(46, 49, 47)']);
         if (!editor) {
           assert(await sheet.evaluate(node => Math.abs(node.getBoundingClientRect().bottom
             - node.parentElement.getBoundingClientRect().bottom) <= 1), 'Short content fills the reading area');
@@ -202,18 +215,18 @@ export async function checkLessonResponsiveLayout(page) {
   };
 
   await choose(true, 'Quan sát');
-  await measure(true);
+  await measure('edit');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   await choose(false, 'Quan sát');
-  const preview = await measure(false);
+  const preview = await measure('preview');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lessons');
   await observeCamera();
   await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
-  assert.deepEqual(await measure(false), preview, 'View uses the same layout and camera frame as the preview');
+  assert.deepEqual(await measure('view'), preview, 'View uses the same layout and camera frame as the preview');
 }
 
 export async function checkLessonEditorLayout(page) {
