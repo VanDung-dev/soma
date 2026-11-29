@@ -79,7 +79,7 @@ export function LessonQuestions({ stepId, questions, previewLocale, disabled, at
           <span className="sr-only" id={`${headingId}-correct`}>{t("lessons.correctOption")}</span>
           <span className="sr-only" id={`${headingId}-incorrect`}>{t("lessons.incorrectOption")}</span>
         </>}
-        <p className={revealed && !correct ? "lesson-feedback" : "sr-only"} role="status">
+        <p className="sr-only" role="status">
           {revealed ? t(correct ? "lessons.correct" : selected.length ? "lessons.incorrect" : "lessons.unanswered") : null}
         </p>
         {explanation && <section className="lesson-answer-explanation" aria-labelledby={`${headingId}-explanation`}>

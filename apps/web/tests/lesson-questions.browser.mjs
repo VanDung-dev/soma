@@ -87,7 +87,9 @@ export async function checkLessonQuestions(page) {
     assert.equal(await root.locator('.lesson-questions input:checked').count(), 0);
     for (const index of [1, 2]) {
       assert.equal(await option(index, `Đúng ${index}`).getAttribute('data-answer-result'), 'correct');
-      assert(await question(index).getByRole('status').filter({ hasText: 'Chưa trả lời' }).isVisible());
+      const status = question(index).getByRole('status');
+      assert.equal(await status.getAttribute('class'), 'sr-only');
+      assert.equal(await status.textContent(), 'Chưa trả lời.');
       assert(await explanation(index).isVisible());
     }
     assert(await finish.isDisabled(), 'Revealing unanswered questions does not complete the lesson');
@@ -97,11 +99,13 @@ export async function checkLessonQuestions(page) {
     await question(2).getByRole('checkbox', { name: 'Đúng 2', exact: true }).check();
     assert.equal(await option(1, 'Sai 1').evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
     await check.click();
-    await question(1).getByRole('status').filter({ hasText: 'Chưa đúng' }).waitFor();
+    const wrongStatus = question(1).getByRole('status');
+    assert.equal(await wrongStatus.getAttribute('class'), 'sr-only');
+    assert.equal(await wrongStatus.textContent(), 'Đáp án chưa đúng.');
     assert.equal(await option(1, 'Sai 1').getAttribute('data-answer-result'), 'incorrect');
     assert.notEqual(await option(1, 'Sai 1').evaluate(node => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
     assert.equal(await option(1, 'Đúng 1').getAttribute('data-answer-result'), 'correct');
-    await question(2).getByRole('status').filter({ hasText: 'Chưa đúng' }).waitFor();
+    assert.equal(await question(2).getByRole('status').textContent(), 'Đáp án chưa đúng.');
     assert.equal(await option(2, 'Đúng 2').getAttribute('data-answer-result'), 'correct');
     assert.equal(await option(2, 'Đúng bổ sung').getAttribute('data-answer-result'), 'correct');
     assert(await finish.isDisabled(), 'Selecting only one correct option does not finish a multiple-answer question');

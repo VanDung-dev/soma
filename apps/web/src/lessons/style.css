@@ -153,15 +153,15 @@
 .lesson-part-card h3 { margin: 0; font: 700 15px/1.35 var(--font-ui); overflow-wrap: anywhere; }
 .lesson-part-card :is(.international-name, .latin-name) { margin: 4px 0 0; padding: 0; font-size: 12px; overflow-wrap: anywhere; }
 .lesson-structure-tools .lesson-button, .lesson-part-card .lesson-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.lesson-choices { min-width: 0; margin: 0; padding: 0; border: 0; }
+.lesson-choices { --lesson-answer-result-strength: 21%; min-width: 0; margin: 0; padding: 0; border: 0; }
+:root[data-theme="dark"] .lesson-choices { --lesson-answer-result-strength: 29%; }
 .lesson-choices legend { max-width: 100%; margin-bottom: 6px; padding: 0; font-weight: 650; overflow-wrap: anywhere; }
 .lesson-choice-hint { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
 .lesson-choice-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; }
 .lesson-choices label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border-radius: var(--lesson-question-inner-radius); }
-.lesson-choices label[data-answer-result="correct"] { background-color: color-mix(in srgb, #4caf50 28%, var(--panel-bg)); }
-.lesson-choices label[data-answer-result="incorrect"] { background-color: color-mix(in srgb, #e53935 28%, var(--panel-bg)); }
+.lesson-choices label[data-answer-result="correct"] { background-color: color-mix(in oklab, #638968 var(--lesson-answer-result-strength), var(--panel-bg)); }
+.lesson-choices label[data-answer-result="incorrect"] { background-color: color-mix(in oklab, #ab6a65 var(--lesson-answer-result-strength), var(--panel-bg)); }
 .lesson-choices label > span { min-width: 0; overflow-wrap: anywhere; }
-.lesson-feedback { margin: 0; }
 .lesson-answer-explanation { display: grid; gap: 4px; padding: var(--panel-padding); border: 1px solid var(--accent); border-radius: var(--lesson-question-inner-radius); background: var(--selected-bg); }
 .lesson-answer-explanation > h4 { margin: 0; color: var(--accent); font: 650 14px/1.4 var(--font-ui); }
 .lesson-workspace-main[data-model="false"] { grid-template-columns: 0px minmax(0, 1fr); column-gap: 0; }
