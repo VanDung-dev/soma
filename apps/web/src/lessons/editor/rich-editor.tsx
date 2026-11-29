@@ -155,9 +155,9 @@ export default function RichEditor({ value, language, label, onChange }: {
         theme: "default",
         language: interfaceLanguage,
         defaultTimeout: 0, spellcheck: true, toolbarAdaptive: false,
-        showXPathInStatusbar: false, allowTabNavigation: true,
+        statusbar: false, showXPathInStatusbar: false, allowTabNavigation: true,
         hidePoweredByJodit: true, allowResizeY: false,
-        disablePlugins: ["font", "classSpan", "source", "print"],
+        disablePlugins: ["font", "classSpan", "source", "print", "stat"],
         toolbarInlineDisabledButtons: [
           "source", "font", "fontsize", "cut", "copy", "paste", "selectall", "fullsize", "preview", "about",
           "brush", ...primaryToolbarButtons.filter(button => button !== "|"),
@@ -263,6 +263,7 @@ export default function RichEditor({ value, language, label, onChange }: {
         },
       });
       const instance = editor;
+      instance.statusbar.container.remove();
       instance.editor.classList.add("lesson-rich-content", "lesson-content-sheet");
       instance.editor.id = "lesson-write-body";
       instance.editor.lang = language;

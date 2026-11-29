@@ -216,6 +216,10 @@ fn has_scene_ref(value: &Value) -> bool {
     value["sceneRef"].as_str().is_some_and(section_reference)
 }
 
+fn has_empty_model_selection(step: &Value) -> bool {
+    step["kind"] == "observe" && step["modelIds"].as_array().is_some_and(Vec::is_empty)
+}
+
 fn has_question_ref(value: &Value) -> bool {
     value["questionRef"].as_str().is_some_and(section_reference)
 }
@@ -338,13 +342,11 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
                 || !draft
                     && !has_scene_ref(step)
                     && step["showModel"] != false
+                    && !has_empty_model_selection(step)
                     && (step["targetId"] == ""
-                        || if let Some(models) = step.get("modelIds") {
-                            models.as_array().is_none_or(Vec::is_empty)
-                        } else {
-                            lesson["modelId"] == ""
-                                && lesson["modelIds"].as_array().is_none_or(Vec::is_empty)
-                        }))
+                        || step.get("modelIds").is_none()
+                            && lesson["modelId"] == ""
+                            && lesson["modelIds"].as_array().is_none_or(Vec::is_empty)))
         {
             return Err(error(
                 "target",
@@ -374,7 +376,11 @@ pub fn validate_targets(
     let model: HashSet<_> = ids.iter().collect();
     let empty = Vec::new();
     for (index, step) in lesson["steps"].as_array().into_iter().flatten().enumerate() {
-        if step["kind"] == "text" || step["showModel"] == false || has_scene_ref(step) {
+        if step["kind"] == "text"
+            || step["showModel"] == false
+            || has_empty_model_selection(step)
+            || has_scene_ref(step)
+        {
             continue;
         }
         let target = members
@@ -441,13 +447,14 @@ pub fn preview_issues(
 
 pub fn scene_index(lesson: &Value, index: usize) -> Option<usize> {
     let steps = lesson["steps"].as_array()?;
-    if steps
-        .get(index)
-        .is_some_and(|step| step["showModel"] == false || has_scene_ref(step))
-    {
+    if steps.get(index).is_some_and(|step| {
+        step["showModel"] == false || has_empty_model_selection(step) || has_scene_ref(step)
+    }) {
         return None;
     }
-    let scene = |(_, step): &(usize, &Value)| step["kind"] != "text" && !has_scene_ref(step);
+    let scene = |(_, step): &(usize, &Value)| {
+        step["kind"] != "text" && !has_empty_model_selection(step) && !has_scene_ref(step)
+    };
     steps
         .iter()
         .enumerate()

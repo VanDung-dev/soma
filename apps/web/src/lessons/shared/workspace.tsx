@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext } from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from "react";
 import { LineIcon } from "../../icons";
 import { useLanguage } from "../../i18n";
@@ -159,22 +159,6 @@ export function LessonStepNavigation({ position, onPrevious, previousDisabled, a
   </div>;
 }
 
-export function LessonContentPanel({ className, id, expandable, ...props }: HTMLAttributes<HTMLElement> & {
-  expandable?: boolean;
-}) {
-  const { t } = useLanguage();
-  const generatedId = useId();
-  const panelId = id ?? generatedId;
-  const [expanded, setExpanded] = useState(false);
-  const label = t(expanded ? "lessons.collapseWritingPanel" : "lessons.expandWritingPanel");
-
-  return <>
-    {expandable && <button type="button" className="panel-edge-toggle lesson-author-width-toggle"
-      aria-controls={panelId} aria-expanded={expanded} aria-label={label}
-      title={label} onClick={() => setExpanded(value => !value)}>
-      <LineIcon name="chevron-wide-right" size={24} />
-    </button>}
-    <section id={panelId} className={`lesson-content-panel workspace-panel-surface ${className ?? "lesson-step"}`}
-      data-expanded={expanded || undefined} {...props} />
-  </>;
+export function LessonContentPanel({ className, ...props }: HTMLAttributes<HTMLElement>) {
+  return <section className={`lesson-content-panel workspace-panel-surface ${className ?? "lesson-step"}`} {...props} />;
 }

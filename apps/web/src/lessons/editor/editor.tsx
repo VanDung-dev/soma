@@ -53,7 +53,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const settingsSceneDirty = useRef(false);
   const [modelControlsHost, setModelControlsHost] = useState<HTMLDivElement | null>(null);
   const [modelActionsHost, setModelActionsHost] = useState<HTMLDivElement | null>(null);
-  const modelSettingsOpener = useRef<HTMLButtonElement>(null);
+  const modelSettingsTrigger = useRef<HTMLButtonElement>(null);
   const editorLanguage = locale ?? language;
   const writingText: typeof t = (key, values) => translateMessage(key, editorLanguage, values);
   useEffect(() => {
@@ -108,7 +108,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   function captureSceneDraft(captureUnchanged = false): Lesson | undefined {
-    if ((!sceneDirty && !captureUnchanged) || !showModel || !hasModel) return draft;
+    if ((!sceneDirty && !captureUnchanged) || !showModel) return draft;
     const snapshot = sceneHandle.current?.capture();
     if (!snapshot) { setError(t("lessons.sceneSaveUnavailable")); return; }
     const patch = lessonSceneFields({ targetId: sceneTargetId, ...snapshot }, modelIds);
@@ -175,14 +175,14 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       && !await confirm(t("lessons.confirmSceneReset"), t("lessons.continue"))) return;
     const live = settingsSceneDirty.current && nextModelIds.length ? sceneHandle.current?.capture() : undefined;
     if (settingsSceneDirty.current && nextModelIds.length && !live) { setError(t("lessons.sceneSaveUnavailable")); return; }
-    const patch = lessonSceneFields({
+    const patch = lessonSceneFields(nextModelIds.length ? {
       targetId: settingsScene.targetId,
       visibleIds: settingsScene.visibleIds,
       view: live?.view ?? settingsScene.view,
       sceneRef: live ? undefined : settingsScene.sceneRef,
-    }, nextModelIds);
+    } : undefined, nextModelIds);
     setSceneDirty(false);
-    updateActive({ ...active, kind: "observe", ...patch });
+    updateActive({ ...active, kind: "observe", showModel: undefined, ...patch });
     closeModelSettings();
   }
 
@@ -207,10 +207,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     setResetVersion(value => value + 1);
   }
 
-  function openModelSettings(event: React.MouseEvent<HTMLButtonElement>) {
+  function openModelSettings() {
     const live = sceneDirty ? sceneHandle.current?.capture() : undefined;
     if (!stageSceneDraft()) return;
-    modelSettingsOpener.current = event.currentTarget;
     settingsSceneDirty.current = false;
     setSettingsScene({ modelIds: [...modelIds], targetId: sceneTargetId,
       visibleIds: [...(live?.visibleIds ?? visibleIds)], view: live?.view ?? scene?.view, sceneRef: active?.sceneRef });
@@ -223,8 +222,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     settingsSceneDirty.current = false;
     setRevealPart(undefined);
     setResetVersion(value => value + 1);
-    requestAnimationFrame(() => (modelSettingsOpener.current?.isConnected ? modelSettingsOpener.current
-      : sceneFrame?.querySelector<HTMLButtonElement>(".lesson-model-settings-trigger") ?? heading.current)?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => (modelSettingsTrigger.current ?? heading.current)?.focus({ preventScroll: true }));
   }
 
   function select(id?: string) {
@@ -274,7 +272,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   function add() {
     const current = stageSceneDraft();
     if (!current) return;
-    const step: LessonStep = { id: newLessonId(), title: emptyLessonText, instruction: emptyLessonText, showModel: true,
+    const step: LessonStep = { id: newLessonId(), title: emptyLessonText, instruction: emptyLessonText,
       kind: "observe", modelIds: [], targetId: "" };
     const nextDraft = { ...current, steps: [...current.steps, step] };
     stage(nextDraft);
@@ -331,8 +329,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const displayTargetId = settingsScene?.targetId ?? sceneTargetId;
   const displayVisibleIds = settingsScene?.visibleIds ?? visibleIds;
   const hasModel = displayModelIds.length > 0 && displayModelIds.some(id => catalog.roots.some(model => model.id === id));
-  const showModel = !!active && active.showModel !== false;
-  const renderScene = showModel && hasModel;
+  const showModel = !!active && active.showModel !== false && hasModel;
+  const renderScene = showModel || (modelSettingsOpen && hasModel);
   const loadedModelIds = [...new Set([...catalog.lessonModels(draft), ...displayModelIds])];
   const previousScene = previousStep?.kind === "text" ? lessonSceneStep(draft, index - 1) : previousStep;
   const savedIndex = findLessonSection(saved.steps, active?.id);
@@ -342,11 +340,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const savedModelIds = savedStep ? catalog.lessonSceneModels(saved, savedBaseline) : [];
   const canCopyPreviousScene = !!previousScene && previousScene.targetId !== ""
     && catalog.lessonSceneModels(draft, previousScene).length > 0;
-  const modelSettingsButton = <button type="button" className="lesson-button lesson-model-settings-trigger"
-    aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} hidden={modelSettingsOpen}
-    onClick={openModelSettings}>{t("lessons.modelSettings")}</button>;
-
-  return <LessonWorkspaceLayout mode="edit" modelVisible={showModel} hasStep={!!active} sceneHostRef={setSceneFrame}
+  return <LessonWorkspaceLayout mode="edit" modelVisible={renderScene} hasStep={!!active} sceneHostRef={setSceneFrame}
     onScroll={() => sceneHandle.current?.resize()}
     background={sceneFrame && <EditorScene modelIds={loadedModelIds}
       scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settingsScene ? settingsScene.view : scene?.view }}
@@ -356,7 +350,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       onSceneChange={() => { if (modelSettingsOpen) settingsSceneDirty.current = true;
         else { editRevision.current++; setSceneDirty(true); setSaveNotice(""); } }}
       onReloadModel={reloadModel} reloadVersion={modelReloadVersion} resetVersion={resetVersion}
-      frame={sceneFrame} settingsButton={modelSettingsButton} settingsControlsHost={modelSettingsOpen ? modelControlsHost : null}
+      frame={sceneFrame} settingsControlsHost={modelSettingsOpen ? modelControlsHost : null}
       settingsActionsHost={modelSettingsOpen ? modelActionsHost : null}
       inactive={!renderScene} />}
     header={<LessonHeader title={lessonText(draft.title, language) || t("lessons.editor")}
@@ -401,15 +395,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         {error && <p className="model-status model-error" role="alert">{error}</p>}
         {(active ? active.sceneRef : draft.sceneRef) && <p className="model-status model-error" role="status">{t("lessons.sceneFileUnavailable")}</p>}
       </div>}
-    scene={!renderScene && <div className="model-canvas lesson-model-empty">
-      <div className="lesson-scene-placeholder workspace-panel-surface">
-        <span className="lesson-block-icon" aria-hidden="true">3D</span>
-        <p>{t("lessons.scenePlaceholder")}</p>
-        {modelSettingsButton}
-      </div>
-    </div>}
+    scene={null}
     document={<LessonContentPanel className={`lesson-author-document lesson-author-document--${active ? "step" : "details"}`} id="lesson-author-writing" inert={modelSettingsOpen}
-        aria-label={writingLabel} expandable={!!active && !modelSettingsOpen}>
+        aria-label={writingLabel}>
         <LessonStepNavigation position={active ? position : undefined}
           onPrevious={active ? () => select(previousStep?.id) : undefined} previousDisabled={!previousStep}
           actions={<>
@@ -443,7 +431,11 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         {!active && !draft.steps.length && <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>}
         {active && <div className="lesson-management">
           <LessonStepOptions active={active} onChange={updateActive} />
-          <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
+          <div className="lesson-management-actions">
+            <button type="button" className="lesson-button lesson-model-settings-trigger" ref={modelSettingsTrigger}
+              aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
+            <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
+          </div>
         </div>}
       </LessonContentPanel>}
     inspector={<section id="lesson-model-settings" className="lesson-model-settings workspace-panel-surface" data-open={modelSettingsOpen}

@@ -25,7 +25,7 @@ export async function checkLessonScenes(page) {
   await page.mouse.wheel(0, -100);
   const settings = page.locator('.lesson-model-settings[data-open="true"]');
   const openSettings = async () => {
-    await frame.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
+    await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
     await settings.getByRole('button', { name: 'Hủy', exact: true }).and(settings.locator(':focus')).waitFor();
   };
   const applySettings = () => settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();

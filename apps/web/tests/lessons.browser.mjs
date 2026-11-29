@@ -41,8 +41,9 @@ export async function checkLessons(page) {
   await sectionHeading.getByRole('button', { name: 'Thêm mục', exact: true }).click();
   await page.getByLabel('Tên mục').fill('Đọc phần mở đầu');
   assert.equal(await editorOutline.locator('.lesson-block-icon').count(), 0);
-  await page.getByLabel('Hiển thị mô hình 3D ở mục này', { exact: true }).uncheck();
   await lessonBody(page).fill('Quan sát phần mô tả.');
+  assert.equal(await page.locator('.jodit-status-bar').count(), 0);
+  assert(await page.locator('.lesson-scene-region').isHidden());
   await saveLessonDraft(page);
   const saved = await savedLesson(page);
   assert.equal(saved.createdAt, created.createdAt);

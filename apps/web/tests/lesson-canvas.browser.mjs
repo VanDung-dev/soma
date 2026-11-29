@@ -33,7 +33,7 @@ export async function checkLessonCanvas(page) {
   const canvasHost = page.locator('.lesson-editor > .model-canvas');
   const hud = region.locator('.lesson-editor-hud');
   const modelSettings = page.locator('#lesson-model-settings');
-  const openModelSettings = region.getByRole('button', { name: 'Thiết lập 3D', exact: true });
+  const openModelSettings = page.locator('#lesson-author-writing').getByRole('button', { name: 'Thiết lập 3D', exact: true });
   const slider = modelSettings.getByRole('slider', { name: 'Mức độ tách', exact: true });
   const choose = title => page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: title }).click();
   const settled = () => page.waitForFunction(() => window.lessonCanvasViewer && !window.lessonCanvasViewer.advance_camera(performance.now()));

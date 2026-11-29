@@ -20,7 +20,7 @@ export async function checkLessonResponsiveLayout(page) {
     id: 'responsive-lesson-check', version: 1, title: text('Bài học co giãn'), summary: text(''), modelId,
     steps: [
       { id: 'observe', kind: 'observe', title: text('Quan sát'), instruction: text('Nội dung quan sát.'), targetId: modelId },
-      { id: 'read', kind: 'text', showModel: false, title: text('Đọc'), instruction: text('Nội dung kiểm tra cuộn.\n\n'.repeat(100)) },
+      { id: 'read', kind: 'observe', modelIds: [], targetId: '', title: text('Đọc'), instruction: text('Nội dung kiểm tra cuộn.\n\n'.repeat(100)) },
     ],
   };
   const sizes = [[1280, 800], [1440, 900], [1600, 1000], [1920, 1200]];
@@ -49,6 +49,15 @@ export async function checkLessonResponsiveLayout(page) {
   const content = editor => page.locator(editor ? '#lesson-author-writing' : '.lesson-player .lesson-step');
   const choose = (editor, title) => outline(editor).locator('.lesson-outline-row').filter({ hasText: title }).click();
   const bounds = async locator => Object.values(await locator.boundingBox()).map(value => Math.round(value));
+  const checkStepActions = async () => {
+    const writing = content(true);
+    const [setup, remove] = await Promise.all([
+      writing.getByRole('button', { name: 'Thiết lập 3D', exact: true }),
+      writing.getByRole('button', { name: 'Xóa mục', exact: true }),
+    ].map(bounds));
+    assert.equal(setup[1], remove[1], 'The section actions share a row');
+    assert(setup[0] + setup[2] <= remove[0], '3D settings stay to the left of Delete');
+  };
   const requireAutoFit = async () => {
     const result = await page.evaluate(async () => {
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
@@ -81,6 +90,7 @@ export async function checkLessonResponsiveLayout(page) {
     assert.equal(await shell.locator('.lesson-workspace-main > .lesson-content-panel > .lesson-step-navigation').count(), 1);
     const frame = model(editor).locator('.model-focus-frame');
     assert.equal(await shell.locator('.lesson-header .sidebar-toggle').count(), 0);
+    assert.equal(await shell.locator('.lesson-author-width-toggle').count(), 0);
     const results = [];
     for (const size of [...sizes, ...sizes.slice(0, -1).reverse()]) {
       const [width, height] = size;
@@ -95,15 +105,6 @@ export async function checkLessonResponsiveLayout(page) {
           assert(await sheet.evaluate(node => Math.abs(node.getBoundingClientRect().bottom
             - node.parentElement.getBoundingClientRect().bottom) <= 1), 'Short content fills the reading area');
         }
-        const toggle = shell.locator('.lesson-author-width-toggle');
-        await toggle.click();
-        const [expandedX, , expandedWidth] = await bounds(content(editor));
-        const [collapsedX, , collapsedWidth] = panels[2];
-        assert.equal(expandedX + expandedWidth, collapsedX + collapsedWidth, 'Expansion keeps the right edge in place');
-        assert(Math.abs(expandedWidth - collapsedWidth * 1.6) <= 1, 'Expansion widens the content panel by 60%');
-        assert.deepEqual(await bounds(frame), panels[3], 'Expansion keeps the model frame in place');
-        await toggle.click();
-        assert.deepEqual(await bounds(content(editor)), panels[2], 'Collapse restores the content panel');
       }
       const [modelX, modelY, paneWidth, paneHeight] = panels[1];
       const [statusX, statusY, statusWidth, statusHeight] = await bounds(model(editor).locator('.lesson-model-hud > .model-status').first());
@@ -162,12 +163,7 @@ export async function checkLessonResponsiveLayout(page) {
       assert(document.y + document.height <= height, `Writing or reading stays within ${width}×${height}`);
       if (editor) {
         assert.equal((await outline(editor).boundingBox()).width, (await expectedLessonWidths(shell))[0], `Proportional outline width at ${width}px`);
-        for (const tool of await model(editor).locator('.lesson-model-settings-trigger').all()) {
-          const button = await tool.boundingBox();
-          if (!button) continue;
-          assert(button.x >= scene.x && button.x + button.width <= scene.x + scene.width + 1,
-            `The 3D toolbar stays inside its pane at ${width}px`);
-        }
+        await checkStepActions();
       } else {
         assert((await page.locator('.lesson-reader-body').boundingBox()).height >= 200, `Usable reading height at ${width}px`);
       }
@@ -183,18 +179,19 @@ export async function checkLessonResponsiveLayout(page) {
       const main = button.closest('.lesson-workspace-body').querySelector('.lesson-workspace-main');
       button.click();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const controls = main.querySelectorAll(':scope > :is(.lesson-content-panel, .lesson-author-width-toggle)');
-      return [main, ...controls].flatMap(element => element.getAnimations()).length;
+      const panel = main.querySelector(':scope > .lesson-content-panel');
+      return [...main.getAnimations(), ...panel.getAnimations()].length;
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(layoutAnimations, 0, 'Changing section does not animate the content panel or its toggle');
+    assert.equal(layoutAnimations, 0, 'Changing section does not animate the content panel');
     await model(editor).waitFor({ state: 'hidden' });
     const [contentX, , contentWidth] = await bounds(content(editor));
     const [mainX, , mainWidth] = await bounds(shell.locator('.lesson-workspace-main'));
     assert.equal(contentWidth, (await expectedLessonWidths(shell))[2]);
     assert(Math.abs(2 * (contentX - mainX) + contentWidth - mainWidth) <= 1,
       'A step with 3D hidden stays centered in the space next to the outline');
-    if (!editor) {
+    if (editor) await checkStepActions();
+    else {
       assert(await page.locator('.lesson-reader-body').evaluate(node => {
         node.scrollTop = node.scrollHeight;
         return node.scrollTop > 0;

@@ -29,7 +29,8 @@ export async function checkLessonBackground(page) {
   await writing.locator('.lesson-editor-stepbar-actions > button').click();
   await page.getByLabel('Tên mục', { exact: true }).fill('Bước đầu tiên');
   assert(await emptyCanvas.evaluate(canvas => canvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
-  assert(await page.locator('.lesson-scene-placeholder').isVisible());
+  assert(await page.locator('.lesson-scene-region').isHidden());
+  assert(await writing.getByRole('button', { name: 'Thiết lập 3D', exact: true }).isVisible());
   await selectLessonModel(page, 'collection:baf3076d0495a617');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   await page.locator('.lesson-editor-scene[data-active="true"]').waitFor();

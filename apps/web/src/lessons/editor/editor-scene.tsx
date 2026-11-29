@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import type { ReactNode, Ref } from "react";
+import type { Ref } from "react";
 import { createPortal } from "react-dom";
 import type { Catalog } from "../../catalog/types";
 import { ExplodeControls } from "../../viewer/explode-controls";
@@ -15,7 +15,6 @@ import { LessonStructureTools } from "./structure-tools";
 
 type SceneProps = {
   modelIds: string[]; scene: LessonScene; sectionId: string; frame: HTMLElement; inactive: boolean;
-  settingsButton: ReactNode;
   settingsControlsHost: HTMLElement | null;
   settingsActionsHost: HTMLElement | null;
   onHideStructures: (ids: string[]) => void;
@@ -34,13 +33,13 @@ export function EditorScene(props: SceneProps) {
   const { catalog, failed } = useCatalog("Lesson scene catalog failed");
 
   if (catalog) return <Scene key={props.reloadVersion} catalog={catalog} {...props} />;
-  return createPortal(<LessonModelHud className="lesson-editor-hud" showCredit={false} actions={!props.inactive && props.settingsButton}
+  return createPortal(<LessonModelHud className="lesson-editor-hud" showCredit={false}
     status={<p className={`model-status${failed ? " model-error" : ""}`} role={failed ? "alert" : "status"}>
       {t(failed ? "lessons.targetError" : "viewer.status.loading")}
     </p>} />, props.frame);
 }
 
-function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsButton, settingsControlsHost, settingsActionsHost, onHideStructures, sceneRef, revealPart, onSceneChange, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
+function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost, onHideStructures, sceneRef, revealPart, onSceneChange, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
   const { language, t } = useLanguage();
   const viewer = useLessonViewer({ catalog, modelIds, scene, visible: !inactive, sectionId, resetVersion,
     authoring: { onHide: onHideStructures, onCameraChange: onSceneChange } });
@@ -85,7 +84,6 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsB
     {createPortal(<div className="lesson-editor-scene lesson-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
       {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(".lesson-editor")!)}
       <LessonModelSurface viewer={viewer} hud={{ className: "lesson-editor-hud", state: hudState, totalSystems: modelIds.length,
-        actions: !inactive && settingsButton,
         beforeStatus: <>
           {snapPart && <p className="model-status model-snap-hint" role="status">{t("viewer.snapHint", { name: snapPart.names[language] })}</p>}
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}

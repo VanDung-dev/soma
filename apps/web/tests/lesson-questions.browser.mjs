@@ -15,7 +15,6 @@ export async function checkLessonQuestions(page) {
   const writing = page.locator('#lesson-author-writing');
   await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
   await page.getByLabel('Tên mục').fill('Hai câu hỏi');
-  await page.getByLabel('Hiển thị mô hình 3D ở mục này', { exact: true }).uncheck();
   await lessonBody(page).fill('Nội dung phải còn sau khi chuyển chế độ.');
   const mode = page.getByRole('group', { name: 'Hiển thị trong mục', exact: true });
   const selectMode = value => mode.getByRole('button', { name: { content: 'Nội dung', questions: 'Câu hỏi', content_questions: 'Nội dung và câu hỏi' }[value], exact: true }).click();

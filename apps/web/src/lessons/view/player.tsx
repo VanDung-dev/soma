@@ -31,7 +31,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   const contentLanguage = previewLocale ?? language;
   const readText = (value: LessonText) => lessonText(value, contentLanguage, previewLocale === undefined);
   const images = useLessonImages();
-  const usesModel = lesson.steps.some(step => step.kind !== "text") && lesson.steps.some(step => step.showModel !== false);
+  const usesModel = lesson.steps.some(step => step.kind !== "text" && step.modelIds?.length !== 0)
+    && lesson.steps.some(step => step.showModel !== false && (step.kind === "text" || step.modelIds?.length !== 0));
   const modelIds = useMemo(() => catalog.lessonModels(lesson), [catalog, lesson]);
   const modelMembers = useMemo(() => [...new Set(modelIds.flatMap(id => catalog.members(id)))], [catalog, modelIds]);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -126,7 +127,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
       actions: <button className="lesson-button lesson-player-reset" disabled={!ready || !sceneUsable}
         onClick={applyScene}>{t("lessons.resetStudyScene")}</button>,
     }} />}
-    document={<LessonContentPanel aria-labelledby="lesson-step-title" data-preview={preview || undefined} expandable={hasStep}>
+    document={<LessonContentPanel aria-labelledby="lesson-step-title" data-preview={preview || undefined}>
         {lesson.steps.length > 0 && <LessonStepNavigation position={section.position}
           onPrevious={complete ? undefined : () => move(index - 1)} previousDisabled={!section.previous}
           actions={complete

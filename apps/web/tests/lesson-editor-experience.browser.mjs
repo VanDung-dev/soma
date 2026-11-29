@@ -35,7 +35,7 @@ export async function checkLessonEditorExperience(page) {
   await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
   await page.getByLabel('Tên mục').fill('Hai dòng');
   assert.equal(await page.locator('#lesson-author-inspector, #lesson-toggle-inspector, #lesson-scene-structures').count(), 0);
-  const settingsButton = frame.getByRole('button', { name: 'Thiết lập 3D', exact: true });
+  const settingsButton = page.getByRole('button', { name: 'Thiết lập 3D', exact: true });
   await settingsButton.click();
   const settings = page.locator('.lesson-model-settings[data-open="true"]');
   const search = settings.locator('.lesson-scene-tree').getByRole('searchbox');
@@ -96,19 +96,11 @@ export async function checkLessonEditorExperience(page) {
   await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
   await page.getByLabel('Tên mục').fill('Chỉ nội dung');
   await body.fill('Bước này không hiển thị mô hình.');
-  await settingsButton.click();
-  await settings.getByRole('button', { name: 'Sao chép cảnh mục trước', exact: true }).click();
-  await slider.and(settings.locator('input:enabled')).waitFor();
-  await settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
-  await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
-  await saveLessonDraft(page);
-  const authored = (await saved()).steps[1];
-  await page.getByRole('checkbox', { name: 'Hiển thị mô hình 3D ở mục này', exact: true }).uncheck();
   assert(await frame.isHidden());
   await saveLessonDraft(page);
   const hidden = (await saved()).steps[1];
-  assert.equal(hidden.showModel, false);
-  assert.deepEqual(hidden.view, authored.view, 'Hiding 3D preserves the authored scene');
+  assert.deepEqual(hidden.modelIds, []);
+  assert.equal(hidden.showModel, undefined);
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
   assert.equal(await page.locator('.lesson-model:visible, .lesson-rich-editor').count(), 0);
@@ -138,11 +130,12 @@ export async function checkLessonEditorExperience(page) {
   assert(await player.locator('.lesson-model').isHidden());
   assert(await viewer.evaluate(canvas => canvas === document.querySelector('.lesson-player canvas')), 'Changing model visibility keeps the learner viewer');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Hiển thị mô hình 3D ở mục này', exact: true }).check();
-  await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   await settingsButton.click();
+  await settings.getByRole('button', { name: 'Sao chép cảnh mục trước', exact: true }).click();
+  await slider.and(settings.locator('input:enabled')).waitFor();
   assert.equal(await slider.inputValue(), '100');
-  await settings.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

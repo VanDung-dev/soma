@@ -59,7 +59,13 @@ export async function checkLessonModelRemoval(page) {
     await page.evaluate(() => window.lessonModelCheck.restore());
   }
   await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Joints' }).click();
-  await page.getByRole('checkbox', { name: 'Hiển thị mô hình 3D ở mục này', exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
+  const settings = page.locator('.lesson-model-settings[data-open="true"]');
+  await lessonModelRoot(settings, 'collection:df6cf17f3715fcc8').uncheck();
+  await settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Xác nhận' }).getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await settings.waitFor({ state: 'hidden' });
+  assert(await page.locator('.lesson-scene-region').isHidden());
   await page.getByRole('button', { name: 'Xóa mục', exact: true }).click();
   await page.getByRole('dialog', { name: 'Xác nhận' }).getByRole('button', { name: 'Xóa mục', exact: true }).click();
   await readyCanvas.waitFor();

@@ -164,13 +164,15 @@ test('authored views survive JSON serialization and reject invalid camera and ex
 test('reading sections inherit the preceding scene with a stable initial fallback', () => {
   const intro = { id: 'intro', kind: 'text' };
   const skull = { id: 'skull', kind: 'observe', targetId: 'skull', visibleIds: ['1', '2'] };
+  const unassigned = { id: 'unassigned', kind: 'observe', modelIds: [], targetId: '' };
   const notes = { id: 'notes', kind: 'text' };
   const quiz = { id: 'quiz', kind: 'observe', targetId: 'jaw' };
   const summary = { id: 'summary', kind: 'text' };
-  const lesson = { ...draft, steps: [intro, skull, notes, quiz, summary] };
+  const lesson = { ...draft, steps: [intro, skull, unassigned, notes, quiz, summary] };
   assert.equal(lessonSceneStep(lesson, 0), skull);
-  assert.equal(lessonSceneStep(lesson, 4), quiz);
-  assert.equal(lessonSceneStep(lesson, 2), skull, 'Jumping back must not inherit the last visited quiz');
+  assert.equal(lessonSceneStep(lesson, 5), quiz);
+  assert.equal(lessonSceneStep(lesson, 2), undefined, 'An empty model selection does not inherit another scene');
+  assert.equal(lessonSceneStep(lesson, 3), skull, 'Jumping back must not inherit the last visited quiz or the empty scene');
   assert.equal(lessonSceneStep(lesson, 1), skull);
   assert.equal(lessonSceneStep({ ...draft, steps: [intro, notes] }, 1), undefined);
 });
@@ -203,6 +205,7 @@ test('draft preview identifies unfinished sections without changing content or e
     { id: 'read', kind: 'text', title: text('Read'), instruction: text('Notes') },
     { id: 'observe', kind: 'observe', title: text(''), instruction: text(''), targetId: '' },
     { id: 'quiz', kind: 'observe', title: text('Quiz'), instruction: text('Pick'), targetId: '' },
+    { id: 'unassigned', kind: 'observe', title: text('Text only'), instruction: text('Read'), modelIds: [], targetId: '' },
   ] };
   const original = structuredClone(lesson);
   const issues = lessonPreviewIssues(lesson, [], () => []);
@@ -210,6 +213,7 @@ test('draft preview identifies unfinished sections without changing content or e
   assert.equal(issues.get('observe').reason, 'stepText');
   assert.equal(issues.get('observe').step, 2);
   assert.equal(issues.get('quiz').reason, 'target');
+  assert.equal(issues.has('unassigned'), false);
   assert.deepEqual(lesson, original);
   assert.throws(() => readLesson(lesson), /needs a title and instructions/);
   assert.deepEqual([...lessonPreviewIssues(draft, [], () => [])], []);

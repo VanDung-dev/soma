@@ -13,14 +13,6 @@ export function LessonStepOptions({ active, onChange }: {
   const mode = lessonMode(active);
   const questions = active.questions ?? [];
   return <section className="lesson-step-options settings-content" aria-label={t("lessons.stepOptions")}>
-    <div className="settings-row">
-      <label htmlFor={`${id}-model`}>{t("lessons.stepShowModel")}</label>
-      <span className="settings-switch-control">
-        <input id={`${id}-model`} className="settings-switch" type="checkbox" checked={active.showModel !== false}
-          onChange={event => onChange({ ...active, showModel: event.target.checked })} />
-        <span className="camera-mode-switch" aria-hidden="true" />
-      </span>
-    </div>
     <div className="settings-row lesson-mode-row">
       <span id={`${id}-mode`}>{t("lessons.stepMode")}</span>
       <div className="lesson-mode-options" role="group" aria-labelledby={`${id}-mode`}>
