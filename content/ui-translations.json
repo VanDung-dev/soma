@@ -105,7 +105,7 @@
     "lessons.correctAnswer": {"vi": "Đánh dấu đáp án đúng", "en": "Mark the correct answer"},
     "lessons.markCorrectAnswers": {"vi": "Đánh dấu các đáp án đúng", "en": "Mark the correct answers"},
     "lessons.singleCorrectAnswerRequired": {"vi": "Chọn lại một đáp án đúng khi chỉ có hai phương án có nội dung.", "en": "Choose one correct answer when only two choices have content."},
-    "lessons.removeChoice": {"vi": "Bỏ phương án", "en": "Remove choice"},
+    "lessons.removeChoice": {"vi": "Xóa", "en": "Remove"},
     "lessons.explanation": {"vi": "Giải thích đáp án", "en": "Answer explanation"},
     "lessons.editSection": {"vi": "Soạn mục", "en": "Edit section"},
     "lessons.mode.content": {"vi": "Nội dung", "en": "Content"},

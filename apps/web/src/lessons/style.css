@@ -244,7 +244,7 @@
 .lesson-writing-language strong { color: var(--accent); }
 .lesson-button[data-saved="true"] { color: #1b5e20 !important; background: #a5d6a7 !important; border-color: #66bb6a !important; cursor: default; }
 :root[data-theme="dark"] .lesson-button[data-saved="true"] { color: #e8f5e9 !important; background: #1b5e20 !important; border-color: #4caf50 !important; }
-.lesson-management-actions { display: flex; justify-content: space-between; flex-shrink: 0; gap: var(--panel-padding); padding-top: 10px; border-top: 1px solid var(--line); }
+.lesson-management-actions { display: flex; justify-content: space-between; flex-shrink: 0; gap: var(--panel-padding); padding-top: 10px; }
 .lesson-management-actions .lesson-button, .lesson-step-tabs .lesson-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
 .lesson-step-tabs { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 6px; }
 .lesson-step-tabs .lesson-button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--selected-bg); font-weight: 650; }
@@ -266,6 +266,8 @@
 .lesson-languages button:disabled { opacity: .45; cursor: default; }
 .lesson-author-document .lesson-write-title,
 .lesson-reader-body > .lesson-step-title { display: block; width: 100%; min-width: 0; flex-shrink: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--detail-radius); box-shadow: none; color: var(--text); background: var(--surface); font: 700 17px/1.35 var(--font-ui); }
+.lesson-author-document .lesson-write-title,
+.lesson-details-form :is(#lesson-author, #lesson-write-summary) { border-radius: var(--inner-radius); }
 .lesson-author-document--details .lesson-write-title { font-size: 22px; }
 .lesson-author-document .lesson-write-title:focus { background: color-mix(in srgb, var(--selected-bg) 40%, var(--surface)); outline: none; }
 .lesson-author-document .lesson-write-title::placeholder { color: var(--muted); }
@@ -331,9 +333,16 @@
 }
 .lesson-question { --lesson-question-border-width: 1px; --lesson-question-inner-radius: max(0px, calc(var(--inner-radius) - var(--panel-padding) - var(--lesson-question-border-width))); display: grid; gap: 10px; min-width: 0; margin: 0; padding: var(--panel-padding); border: var(--lesson-question-border-width) solid var(--line); border-radius: var(--inner-radius); }
 .lesson-player .lesson-question > h3 { margin: 0; color: var(--muted-dark); font: 650 14px/1.4 var(--font-ui); }
-.lesson-question-editor { --lesson-question-input-bg: var(--highlight); }
+.lesson-question-editor {
+  --lesson-question-input-bg: var(--highlight);
+  --lesson-question-frame-border-width: 1px;
+  padding: calc(var(--panel-padding) - var(--lesson-question-frame-border-width));
+  border: var(--lesson-question-frame-border-width) solid var(--line-strong);
+  border-radius: var(--inner-radius);
+  background: var(--lesson-sheet-bg, var(--highlight));
+}
 :root[data-theme="dark"] .lesson-question-editor { --lesson-question-input-bg: var(--page-bg); }
-.lesson-question-editor .lesson-question { background: var(--panel-bg); border-color: var(--line-strong); }
+.lesson-question-editor > .lesson-question { background: var(--panel-bg); border-color: var(--line-strong); border-radius: var(--detail-radius); }
 .lesson-question-editor.lesson-fields :is(textarea, input:not([type=radio]):not([type=checkbox])) { background: var(--lesson-question-input-bg); }
 .lesson-question-editor.lesson-fields :is(textarea, input:not([type=radio]):not([type=checkbox])):focus-visible { background: var(--selected-bg); }
 .lesson-question > legend { padding-inline: 4px; font-size: 14px; font-weight: 650; }
@@ -342,7 +351,7 @@
 .lesson-question-choices { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .lesson-question-choices legend { margin-bottom: 8px; font-size: 12px; }
 .lesson-question-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.lesson-fields .lesson-question-choice input:not([type=radio], [type=checkbox]) { min-height: 28px; height: 28px; padding: 4px 10px; border-radius: var(--inner-radius); font-size: 13px; }
+.lesson-fields .lesson-question-choice input:not([type=radio], [type=checkbox]) { min-height: 28px; height: 28px; padding: 4px 10px; font-size: 13px; }
 .lesson-answer-control { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
 .lesson-answer-control input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; opacity: 0; cursor: pointer; }
 .lesson-answer-control input:disabled { cursor: default; }
