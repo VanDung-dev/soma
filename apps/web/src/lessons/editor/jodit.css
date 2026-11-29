@@ -15,6 +15,13 @@
   --jd-color-button-background-hover: var(--selected-bg);
   color: var(--text);
 }
+:is(.jodit_theme_soma, .jodit_theme_soma .jodit-toolbar-select) {
+  --jd-color-button-background-hover-opacity40: var(--selected-bg);
+  --jd-color-button-background-hover-opacity60: var(--row-hover);
+}
+.jodit-popup.jodit_theme_soma .jodit-toolbar-button__button:not([aria-pressed="true"], :hover, :active, :focus-visible) {
+  background-color: transparent;
+}
 .jodit-dialog_theme_soma .jodit-dialog__panel { background-color: var(--surface); }
 .jodit-dialog_theme_soma .jodit-dialog__header-button { color: var(--text); }
 .lesson-rich-editor .jodit-container:not(.jodit_inline) {
