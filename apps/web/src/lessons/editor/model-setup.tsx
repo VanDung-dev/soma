@@ -41,7 +41,7 @@ export function LessonModelSetup({ catalog, targetId, visibleIds, selectedPart, 
     };
     host.addEventListener("keydown", onKeyDown);
     const frame = requestAnimationFrame(() => {
-      if (window.matchMedia("(max-width: 900px)").matches) host.scrollIntoView({ block: "start", inline: "nearest" });
+      if (window.matchMedia("(max-width: 900px)").matches) host.parentElement?.scrollIntoView({ block: "start", inline: "nearest" });
       cancelButton.current?.focus({ preventScroll: true });
     });
     return () => { cancelAnimationFrame(frame); host.removeEventListener("keydown", onKeyDown); };

@@ -96,7 +96,8 @@
 .lesson-player .lesson-model { grid-column: 1; overflow: visible; border-radius: 0; background: transparent; box-shadow: none; opacity: 1; transition: opacity .24s ease, display .32s allow-discrete; }
 .lesson-player .lesson-model[hidden] { display: none; opacity: 0; }
 @starting-style { .lesson-player .lesson-model { opacity: 0; } }
-.lesson-workspace-main > :is(.lesson-content-panel, .lesson-model-settings) { grid-column: 2; grid-row: 1; width: min(100%, var(--lesson-document-width)); justify-self: center; min-width: 0; min-height: 0; padding: var(--panel-padding); pointer-events: auto; }
+.lesson-workspace-main > :is(.lesson-content-panel, .lesson-model-settings-slot) { grid-column: 2; grid-row: 1; width: min(100%, var(--lesson-document-width)); justify-self: center; min-width: 0; min-height: 0; }
+.lesson-workspace-main > .lesson-content-panel { padding: var(--panel-padding); pointer-events: auto; }
 .lesson-content-panel { --lesson-document-gap: 8px; display: flex; flex-direction: column; gap: var(--lesson-document-gap); overflow: hidden; }
 .lesson-reader-body { display: block; overflow-wrap: anywhere; }
 .lesson-workspace-main[data-step="true"] .lesson-reader-body {
@@ -187,7 +188,7 @@
   .lesson-workspace-main[data-model="true"] { grid-template-rows: minmax(260px, 1fr) minmax(320px, 1fr); }
   .lesson-workspace-main[data-model="false"] { grid-template-rows: 0 minmax(0, 1fr); row-gap: 0; }
   .lesson-player .lesson-model { grid-column: 1; grid-row: 1; }
-  .lesson-workspace-main > :is(.lesson-content-panel, .lesson-model-settings) { grid-column: 1; grid-row: 2; }
+  .lesson-workspace-main > :is(.lesson-content-panel, .lesson-model-settings-slot) { grid-column: 1; grid-row: 2; }
 }
 
 .lessons-screen[data-editor="true"] > p { padding: 20px; }
@@ -306,9 +307,10 @@
 .lesson-inspector-section p { color: var(--muted); font-size: 12px; line-height: 1.5; }
 .lesson-scene-tree > p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; }
 .lesson-scene-tree > .lesson-inspector-actions { margin-bottom: 12px; }
-.lesson-model-settings { z-index: 1; display: flex; flex-direction: column; gap: var(--panel-padding); overflow: hidden; background: var(--panel-bg); backdrop-filter: none; visibility: visible; opacity: 1; translate: 0 0; transition: translate .28s cubic-bezier(.22,1,.36,1), opacity .28s ease; }
-.lesson-model-settings[data-open="false"] { visibility: hidden; opacity: 0; translate: calc(100% + var(--panel-gap)) 0; pointer-events: none; transition: translate .28s cubic-bezier(.22,1,.36,1), opacity .28s ease, visibility 0s linear .28s; }
-.lesson-author-center:has(.lesson-author-alerts) > :is(.lesson-author-document, .lesson-model-settings) { grid-row: 2; }
+.lesson-model-settings-slot { z-index: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); overflow: clip; pointer-events: none; }
+.lesson-model-settings { display: flex; flex-direction: column; gap: var(--panel-padding); padding: var(--panel-padding); overflow: hidden; background: var(--panel-bg); backdrop-filter: none; visibility: visible; opacity: 1; translate: 0 0; pointer-events: auto; transition: translate .28s cubic-bezier(.22,1,.36,1), opacity .28s ease; }
+.lesson-model-settings[data-open="false"] { visibility: hidden; opacity: 0; translate: 0 100%; pointer-events: none; transition: translate .28s cubic-bezier(.22,1,.36,1), opacity .28s ease, visibility 0s linear .28s; }
+.lesson-author-center:has(.lesson-author-alerts) > :is(.lesson-author-document, .lesson-model-settings-slot) { grid-row: 2; }
 .lesson-model-settings > .guide-heading { flex-shrink: 0; flex-wrap: wrap; margin-bottom: 0; }
 .lesson-model-settings-controls { display: grid; flex-shrink: 0; gap: 8px; min-width: 0; }
 .lesson-model-settings-controls > div:empty { display: none; }
@@ -377,7 +379,7 @@
   .lesson-author-center[data-model="true"]:has(.lesson-author-alerts) { grid-template-rows: auto minmax(260px, 1fr) minmax(320px, 1fr); }
   .lesson-author-center[data-model="false"]:has(.lesson-author-alerts) { grid-template-rows: auto minmax(0, 0fr) minmax(0, 1fr); }
   .lesson-author-center:has(.lesson-author-alerts) .lesson-scene-region { grid-row: 2; }
-  .lesson-author-center:has(.lesson-author-alerts) :is(.lesson-author-document, .lesson-model-settings) { grid-row: 3; }
+  .lesson-author-center:has(.lesson-author-alerts) > :is(.lesson-author-document, .lesson-model-settings-slot) { grid-row: 3; }
 }
 
 @media (prefers-reduced-motion: reduce) {

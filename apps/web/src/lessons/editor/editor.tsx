@@ -349,8 +349,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       onSceneChange={() => { if (modelSettingsOpen) settingsSceneDirty.current = true;
         else { editRevision.current++; setSceneDirty(true); setSaveNotice(""); } }}
       onReloadModel={reloadModel} reloadVersion={modelReloadVersion} resetVersion={resetVersion}
-      frame={sceneFrame} settingsControlsHost={modelSettingsOpen ? modelControlsHost : null}
-      settingsActionsHost={modelSettingsOpen ? modelActionsHost : null}
+      frame={sceneFrame} settingsControlsHost={modelControlsHost}
+      settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
     header={<LessonHeader title={lessonText(draft.title, language) || t("lessons.editor")}
       subtitle={t(isDirty ? "lessons.unsaved" : "lessons.saved")} lesson={saved} headingRef={heading}
@@ -433,7 +433,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
           <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
         </div>}
       </LessonContentPanel>}
-    inspector={<section id="lesson-model-settings" className="lesson-model-settings workspace-panel-surface" data-open={modelSettingsOpen}
+    inspector={<div className="lesson-model-settings-slot">
+      <section id="lesson-model-settings" className="lesson-model-settings workspace-panel-surface" data-open={modelSettingsOpen}
         aria-hidden={!modelSettingsOpen} inert={!modelSettingsOpen}
         role="region" aria-labelledby="lesson-model-settings-title">
         <LessonModelSetup catalog={catalog} targetId={displayTargetId} visibleIds={displayVisibleIds}
@@ -448,6 +449,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
               {canCopyPreviousScene && <button className="lesson-button" onClick={copyPreviousScene}>{t("lessons.copyPreviousScene")}</button>}
             </div>
           </>} />
-      </section>}
+      </section>
+    </div>}
   />;
 }

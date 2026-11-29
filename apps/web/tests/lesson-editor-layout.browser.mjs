@@ -153,6 +153,9 @@ export async function checkLessonResponsiveLayout(page) {
         assert.deepEqual(await bounds(controls), controlsBounds, 'The model controls stay in place while the tree scrolls');
         assert.deepEqual(await bounds(actions), actionsBounds, 'The header actions stay in place while the tree scrolls');
         await settings.getByRole('button', { name: 'Hủy', exact: true }).click();
+        const closingTree = page.locator('.lesson-model-settings[data-open="false"] > .lesson-scene-tree');
+        assert.equal(await closingTree.evaluate(node => Math.round(node.getBoundingClientRect().height)), treeBounds[3],
+          'Closing 3D settings keeps the structure tree height stable');
       }
       if (width === 1280) await requireAutoFit();
       results.push({ panels, statusBottom, creditInset });
