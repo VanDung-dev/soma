@@ -126,30 +126,40 @@ fn localized(value: &Value, required: bool) -> bool {
     if !value.is_object() || !value["vi"].is_string() || !value["en"].is_string() {
         return false;
     }
-    let locales = match value.get("html") {
-        None => Vec::new(),
-        Some(Value::Array(locales))
-            if locales
+    if value.get("html").is_some_and(|value| {
+        value.as_array().is_none_or(|locales| {
+            !locales
                 .iter()
                 .all(|locale| matches!(locale.as_str(), Some("vi" | "en")))
-                && locales.iter().collect::<HashSet<_>>().len() == locales.len() =>
-        {
-            locales.iter().filter_map(Value::as_str).collect()
-        }
-        _ => return false,
-    };
-    !required
-        || ["vi", "en"].iter().any(|locale| {
-            let text = value[locale].as_str().unwrap_or_default();
-            if locales.contains(locale) {
-                let content = html_content(text);
-                !content.text.borrow().trim().is_empty()
-                    || !content.images.borrow().is_empty()
-                    || content.has_media.get()
-            } else {
-                !text.trim().is_empty()
-            }
+                || locales.iter().collect::<HashSet<_>>().len() != locales.len()
         })
+    }) {
+        return false;
+    }
+    !required
+        || ["vi", "en"]
+            .into_iter()
+            .any(|locale| localized_content(value, locale))
+}
+
+fn has_text(text: &str) -> bool {
+    text.chars()
+        .any(|c| !c.is_whitespace() && !matches!(c, '\u{200b}' | '\u{feff}'))
+}
+
+fn localized_content(value: &Value, locale: &str) -> bool {
+    let text = value[locale].as_str().unwrap_or_default();
+    if value["html"]
+        .as_array()
+        .is_some_and(|locales| locales.iter().any(|entry| entry.as_str() == Some(locale)))
+    {
+        let content = html_content(text);
+        has_text(&content.text.borrow())
+            || !content.images.borrow().is_empty()
+            || content.has_media.get()
+    } else {
+        has_text(text)
+    }
 }
 
 fn finite(value: &Value, max: f64) -> bool {
@@ -224,13 +234,73 @@ fn has_question_ref(value: &Value) -> bool {
     value["questionRef"].as_str().is_some_and(section_reference)
 }
 
+fn authored_question(question: &Value) -> bool {
+    localized(&question["prompt"], true)
+        || localized(&question["explanation"], true)
+        || question["choices"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|choice| localized(&choice["text"], true))
+}
+
+fn authored_questions(step: &Value) -> impl Iterator<Item = &Value> {
+    step["questions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|question| authored_question(question))
+}
+
+pub fn section_mode(step: &Value) -> &'static str {
+    if !has_question_ref(step) && authored_questions(step).next().is_none() {
+        "content"
+    } else if localized(&step["instruction"], true) {
+        "content_questions"
+    } else {
+        "questions"
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SectionDisplay<'a> {
+    instruction_language: Option<&'a str>,
+    question_ids: Vec<&'a str>,
+}
+
+pub fn section_display<'a>(
+    step: &'a Value,
+    language: &'a str,
+    fallback: bool,
+) -> SectionDisplay<'a> {
+    let instruction = &step["instruction"];
+    let other_language = if language == "vi" { "en" } else { "vi" };
+    let instruction_language = if step["mode"] == "questions" {
+        None
+    } else if localized_content(instruction, language) {
+        Some(language)
+    } else if fallback && localized_content(instruction, other_language) {
+        Some(other_language)
+    } else {
+        None
+    };
+    let question_ids = if step["mode"] == "content" || has_question_ref(step) {
+        Vec::new()
+    } else {
+        authored_questions(step)
+            .filter_map(|question| question["id"].as_str())
+            .collect()
+    };
+    SectionDisplay {
+        instruction_language,
+        question_ids,
+    }
+}
+
 fn questions_enabled(step: &Value) -> bool {
     step["mode"] != "content"
-        && (step["mode"] == "questions"
-            || step["mode"] == "content_questions"
-            || step["questions"]
-                .as_array()
-                .is_some_and(|questions| !questions.is_empty()))
+        && (step["mode"] == "questions" || authored_questions(step).next().is_some())
 }
 
 pub fn questions(value: &Value, required: bool) -> bool {
@@ -238,25 +308,27 @@ pub fn questions(value: &Value, required: bool) -> bool {
         return false;
     };
     let mut ids = HashSet::new();
-    (!required || !questions.is_empty())
-        && questions.iter().all(|question| {
-            let mut choices = HashSet::new();
-            slug(&question["id"])
-                && ids.insert(question["id"].as_str().unwrap())
-                && localized(&question["prompt"], required)
-                && localized(&question["explanation"], false)
-                && question["answerId"].is_string()
-                && question["choices"].as_array().is_some_and(|items| {
-                    (!required || items.len() >= 2)
-                        && items.iter().all(|choice| {
-                            choice["id"]
-                                .as_str()
-                                .is_some_and(|id| !id.is_empty() && choices.insert(id))
-                                && localized(&choice["text"], required)
-                        })
-                        && (!required || choices.contains(question["answerId"].as_str().unwrap()))
-                })
-        })
+    let mut has_question = false;
+    questions.iter().all(|question| {
+        let required = required && authored_question(question);
+        has_question |= required;
+        let mut choices = HashSet::new();
+        slug(&question["id"])
+            && ids.insert(question["id"].as_str().unwrap())
+            && localized(&question["prompt"], required)
+            && localized(&question["explanation"], false)
+            && question["answerId"].is_string()
+            && question["choices"].as_array().is_some_and(|items| {
+                (!required || items.len() >= 2)
+                    && items.iter().all(|choice| {
+                        choice["id"]
+                            .as_str()
+                            .is_some_and(|id| !id.is_empty() && choices.insert(id))
+                            && localized(&choice["text"], required)
+                    })
+                    && (!required || choices.contains(question["answerId"].as_str().unwrap()))
+            })
+    }) && (!required || has_question)
 }
 
 pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
@@ -299,12 +371,13 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
     let mut ids = HashSet::new();
     for (index, step) in lesson["steps"].as_array().unwrap().iter().enumerate() {
         let number = index + 1;
+        let requires_questions = !draft && questions_enabled(step);
         if !step.is_object()
             || !slug(&step["id"])
             || !matches!(step["kind"].as_str(), Some("text" | "observe"))
             || !ids.insert(step["id"].as_str().unwrap())
             || !localized(&step["title"], !draft)
-            || !localized(&step["instruction"], !draft && step["mode"] != "questions")
+            || !localized(&step["instruction"], !draft && !requires_questions)
             || step.get("mode").is_some_and(|mode| {
                 !matches!(
                     mode.as_str(),
@@ -325,11 +398,8 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
         }
         if step
             .get("questions")
-            .is_some_and(|value| !questions(value, !draft && questions_enabled(step)))
-            || !draft
-                && !has_question_ref(step)
-                && questions_enabled(step)
-                && step.get("questions").is_none()
+            .is_some_and(|value| !questions(value, requires_questions))
+            || requires_questions && !has_question_ref(step) && step.get("questions").is_none()
         {
             return Err(error(
                 "choices",

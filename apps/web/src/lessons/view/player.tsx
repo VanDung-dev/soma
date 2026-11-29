@@ -4,13 +4,13 @@ import { useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { LineIcon } from "../../icons";
 import type { Lesson, LessonStep, LessonText } from "../shared/contract";
-import { emptyLessonText, lessonPreviewIssues, lessonText, validateLessonTargets } from "../shared/contract";
+import { emptyLessonText, lessonPreviewIssues, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
 import { lessonSectionAt, lessonSectionTitle, resolveLessonSectionScene } from "../shared/sections";
 import type { LessonReaderMode } from "../shared/sections";
 import { useLessonViewer } from "../shared/viewer";
 import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
 import { LessonQuestions } from "./questions";
-import { lessonHtml, plainLessonHtml } from "../shared/rich-text";
+import { lessonHtml } from "../shared/rich-text";
 import { useLessonImages } from "../shared/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { useLessonProgress } from "./progress";
@@ -42,8 +42,10 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   const [modelCollapsed, setModelCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
   const issues = useMemo(() => lessonPreviewIssues(lesson, modelMembers, id => catalog.members(id)), [catalog, lesson, modelMembers]);
-  const [playback, updateProgress, progressUnsaved] = useLessonProgress(lesson.id, mode, lesson.steps, issues, initialStepId);
-  const { complete, index, read, reading, readingDurationMs, rows, nextLocked, questionsOnly, showQuestions, correctQuestions, awaitingAnswers } = playback;
+  const display = useMemo(() => lesson.steps.map(step => ({ id: step.id, mode: step.mode, questionRef: step.questionRef,
+    ...lessonSectionDisplay(step, contentLanguage, previewLocale === undefined) })), [contentLanguage, lesson.steps, previewLocale]);
+  const [playback, updateProgress, progressUnsaved] = useLessonProgress(lesson.id, mode, display, issues, initialStepId);
+  const { complete, index, read, reading, readingDurationMs, rows, nextLocked, showQuestions, correctQuestions, awaitingAnswers } = playback;
   const section = lessonSectionAt(lesson.steps, index);
   const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
   const issue = issues.get(step.id);
@@ -64,8 +66,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
       return true;
     } catch { return false; }
   }, [catalog, lesson, scene, modelMembers]);
-  const questions = showQuestions ? step.questions ?? [] : [];
-  const instruction = lessonHtml(step.instruction, contentLanguage, images.urls, previewLocale === undefined);
+  const questions = showQuestions ? display[index]?.questions ?? [] : [];
+  const instructionLanguage = display[index]?.instructionLanguage;
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
     sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable });
   const { state, ready, sceneFailed, resize, applyScene } = viewer;
@@ -151,9 +153,9 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
         {step.sceneRef && <p className="model-status" role="status">{t("lessons.sceneFileUnavailable")}</p>}
         {step.questionRef && <p className="model-status" role="status">{t("lessons.questionFileUnavailable")}</p>}
         {issue && <p className="model-status lesson-preview-issue" role="status">{t(`lessons.validation.${issue.reason}`, { step: issue.step })}</p>}
-        {!questionsOnly && (plainLessonHtml(instruction) || /<(?:img|iframe|video|audio)\b/i.test(instruction)
-          ? <div className="lesson-instructions lesson-rich-content lesson-content-sheet" lang={previewLocale} dangerouslySetInnerHTML={{ __html: instruction }} />
-          : !step.questionRef && <p className="lesson-instructions lesson-rich-content lesson-content-sheet">{t("lessons.previewNoContent")}</p>)}
+        {instructionLanguage && <div className="lesson-instructions lesson-rich-content lesson-content-sheet" lang={instructionLanguage}
+          dangerouslySetInnerHTML={{ __html: lessonHtml(step.instruction, instructionLanguage, images.urls, false) }} />}
+        {!lesson.steps.length && <p className="lesson-instructions lesson-rich-content lesson-content-sheet">{t("lessons.previewNoContent")}</p>}
         {!lesson.steps.length && <button className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>}
         </>}
         <div className="lesson-reader-questions" hidden={complete || !questions.length}>

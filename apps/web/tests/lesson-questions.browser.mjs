@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliDecompressSync } from 'node:zlib';
 import { readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { chooseLessonImage, lessonBody, lessonToolbarButton, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, lessonToolbarButton, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
 import { checkLessonHeader } from './lesson-editor-experience.browser.mjs';
 
 export async function checkLessonQuestions(page) {
@@ -13,13 +13,19 @@ export async function checkLessonQuestions(page) {
   const url = page.url();
   const saved = () => savedLesson(page);
   const writing = page.locator('#lesson-author-writing');
-  await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(writing);
+  await page.getByLabel('Tên mục').and(writing.locator(':focus')).waitFor();
   await page.getByLabel('Tên mục').fill('Hai câu hỏi');
-  await lessonBody(page).fill('Nội dung phải còn sau khi chuyển chế độ.');
-  const mode = page.getByRole('group', { name: 'Hiển thị trong mục', exact: true });
-  const selectMode = value => mode.getByRole('button', { name: { content: 'Nội dung', questions: 'Câu hỏi', content_questions: 'Nội dung và câu hỏi' }[value], exact: true }).click();
-  await selectMode('content_questions');
-  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click();
+  await lessonBody(page).fill('Nội dung phải còn sau khi chuyển tab.');
+  const contentTab = writing.getByRole('tab', { name: 'Nội dung', exact: true });
+  const questionTab = writing.getByRole('tab', { name: 'Câu hỏi', exact: true });
+  await contentTab.focus();
+  await contentTab.press('ArrowRight');
+  assert.equal(await questionTab.getAttribute('aria-selected'), 'true');
+  assert(await lessonBody(page).isHidden());
+  const addQuestion = writing.getByRole('button', { name: 'Thêm câu hỏi', exact: true });
+  await addQuestion.click();
+  await addQuestion.click();
   const questions = page.locator('.lesson-question-editor > fieldset');
   for (let i = 0; i < 2; i++) {
     await questions.nth(i).getByLabel('Đề bài', { exact: true }).fill(`Đề bài ${i + 1}`);
@@ -30,21 +36,20 @@ export async function checkLessonQuestions(page) {
   }
   await questions.nth(1).getByRole('button', { name: 'Thêm phương án trả lời', exact: true }).click();
   await questions.nth(1).getByLabel('Phương án 3', { exact: true }).fill('Một lựa chọn khác');
+  await addQuestion.click();
+  await questions.nth(2).getByLabel('Đề bài', { exact: true }).fill('   ');
   await saveLessonDraft(page);
   const both = (await saved()).steps[0];
-  for (const value of ['content', 'questions', 'content_questions']) {
-    await selectMode(value);
-    await saveLessonDraft(page);
-    assert.equal(await mode.getByRole('button', { pressed: true }).count(), 1);
-    assert.deepEqual((await saved()).steps[0].questions, both.questions);
-    assert.deepEqual((await saved()).steps[0].instruction, both.instruction);
-    assert.equal(await page.locator('.lesson-rich-editor').count(), value === 'questions' ? 0 : 1);
-    assert.equal(await questions.count(), value === 'content' ? 0 : 2);
-  }
+  assert.equal(both.mode, 'content_questions');
+  assert.equal(both.questions[2].prompt.vi, '   ', 'Whitespace drafts remain saved');
+  await contentTab.click();
+  assert(await questions.first().isHidden());
+  assert.equal(await lessonBody(page).innerText(), 'Nội dung phải còn sau khi chuyển tab.');
+  assert(await page.getByRole('button', { name: 'Đã lưu', exact: true }).isDisabled());
   await page.reload();
   await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Hai câu hỏi' }).click();
   await lessonBody(page).waitFor();
-  assert.deepEqual((await saved()).steps[0].questions, both.questions);
+  assert.deepEqual((await saved()).steps[0], both);
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await checkLessonHeader(page, '.lesson-author-bar', '.lesson-author-heading');
@@ -88,15 +93,39 @@ export async function checkLessonQuestions(page) {
   }
   assert.deepEqual(await saved(), original);
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
-  await selectMode('questions');
+  await addLessonSection(writing);
+  await page.getByLabel('Tên mục').fill('Chỉ câu hỏi');
+  assert.equal(await contentTab.getAttribute('aria-selected'), 'true');
+  await lessonBody(page).press('Space');
+  await lessonBody(page).press('Space');
+  await questionTab.click();
+  await addQuestion.click();
+  await questions.first().getByLabel('Đề bài', { exact: true }).fill('Mục này dùng kiểu nào?');
+  await questions.first().getByLabel('Phương án 1', { exact: true }).fill('Câu hỏi');
+  await questions.first().getByLabel('Phương án 2', { exact: true }).fill('Nội dung');
+  await questions.first().getByRole('radio', { name: 'Chọn phương án 1 làm đáp án đúng', exact: true }).check();
+  await saveLessonDraft(page);
+  assert.equal((await saved()).steps[1].mode, 'questions');
+  await page.reload();
+  await page.locator('#lesson-author-outline').getByRole('button', { name: 'Chỉ câu hỏi', exact: true }).click();
+  assert.equal(await questionTab.getAttribute('aria-selected'), 'true');
+  assert(await lessonBody(page).isHidden());
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  const heading = await page.getByRole('heading', { name: 'Chỉ câu hỏi', exact: true }).boundingBox();
   assert.equal(await page.locator('.lesson-instructions').count(), 0);
-  const heading = await page.getByRole('heading', { name: 'Hai câu hỏi', exact: true }).boundingBox();
   const firstQuestion = await page.getByRole('region', { name: 'Câu hỏi 1', exact: true }).boundingBox();
   assert(firstQuestion.y - heading.y - heading.height >= 12, 'The first question has breathing room below the section title');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
-  await selectMode('content');
+  await addLessonSection(writing);
+  await page.getByLabel('Tên mục').fill('Chỉ nội dung');
+  await lessonBody(page).fill('Mục chỉ để đọc.');
+  assert.equal(await contentTab.getAttribute('aria-selected'), 'true');
+  assert(await questionTab.isVisible());
+  assert.equal(await addQuestion.count(), 0);
+  await saveLessonDraft(page);
+  assert.deepEqual((await saved()).steps.map(step => step.mode), ['content_questions', 'questions', 'content']);
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await page.getByRole('heading', { name: 'Chỉ nội dung', exact: true }).waitFor();
   assert.equal(await page.locator('.lesson-questions input').count(), 0);
   assert(await page.getByRole('button', { name: 'Hoàn thành', exact: true }).isEnabled());
   const studentContext = await page.context().browser().newContext({ baseURL: new URL(page.url()).origin });
@@ -149,7 +178,7 @@ export async function checkLessonImageProgress(page) {
     await release();
     await page.locator('.lesson-cover').waitFor();
     assert.equal(await page.locator('.lesson-image-progress').count(), 0);
-    await page.locator('#lesson-author-writing').getByRole('button', { name: 'Thêm mục', exact: true }).click();
+    await addLessonSection(page.locator('#lesson-author-writing'));
     await lessonBody(page).fill('Ảnh trong nội dung');
     const imageButton = lessonToolbarButton(page, 'lessonImage');
     await chooseLessonImage(page, upload);

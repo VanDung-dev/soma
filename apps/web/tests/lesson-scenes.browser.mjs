@@ -1,4 +1,4 @@
-import { lessonBody, savedLesson, saveLessonDraft, selectLessonModel } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLessonScenes(page) {
@@ -11,7 +11,7 @@ export async function checkLessonScenes(page) {
   const saved = () => savedLesson(page);
   const add = async (title, instruction) => {
     assert.equal(await page.getByRole('button', { name: 'Quan sát 3D', exact: true }).count(), 0);
-    await page.locator('#lesson-author-writing').getByRole('button', { name: 'Thêm mục', exact: true }).click();
+    await addLessonSection(page.locator('#lesson-author-writing'));
     await page.getByLabel('Tên mục').fill(title);
     await lessonBody(page).fill(instruction);
   };
@@ -138,14 +138,15 @@ export async function checkLessonScenes(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await player.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await frame.getByText(`${first.visibleIds.length}/${first.visibleIds.length} cấu trúc đang hiện`, { exact: true }).waitFor();
-  const mode = page.getByRole('group', { name: 'Hiển thị trong mục', exact: true });
-  await mode.getByRole('button', { name: 'Nội dung và câu hỏi', exact: true }).click();
+  await page.getByRole('tab', { name: 'Câu hỏi', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click();
+  await page.getByLabel('Đề bài', { exact: true }).fill('Bạn đang nhìn mục này từ phía nào?');
   await saveLessonDraft(page);
   assert.equal((await saved()).steps[0].questions.length, 1);
   assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
-  await mode.getByRole('button', { name: 'Nội dung', exact: true }).click();
-  await saveLessonDraft(page);
+  await page.getByRole('tab', { name: 'Nội dung', exact: true }).click();
   assert.equal((await saved()).steps[0].kind, 'observe');
+  assert.equal((await saved()).steps[0].mode, 'content_questions');
   assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
   assert.equal(await page.locator('#lesson-author-inspector').count(), 0);
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();

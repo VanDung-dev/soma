@@ -21,6 +21,10 @@ export async function createLesson(page) {
   return new URL(page.url()).pathname.split('/')[2];
 }
 
+export async function addLessonSection(scope) {
+  await scope.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+}
+
 export async function saveLessonDraft(page) {
   await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
   await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();

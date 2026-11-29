@@ -5,7 +5,7 @@ import { removeLessonChoice } from "../shared/contract";
 import { newLessonId } from "../shared/source";
 import { useLessonConfirm } from "../shared/confirm";
 
-export function newLessonQuestion(): LessonQuestion {
+function newLessonQuestion(): LessonQuestion {
   return { id: newLessonId(), prompt: { vi: "", en: "" }, explanation: { vi: "", en: "" }, answerId: "",
     choices: Array.from({ length: 2 }, () => ({ id: newLessonId(), text: { vi: "", en: "" } })) };
 }

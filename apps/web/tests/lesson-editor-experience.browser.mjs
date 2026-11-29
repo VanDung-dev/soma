@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliDecompressSync } from 'node:zlib';
 import { readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { createLesson, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
 
 export async function checkLessonEditorExperience(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -32,7 +32,7 @@ export async function checkLessonEditorExperience(page) {
   await card.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
   assert.equal(await page.getByLabel('Mô tả ngắn').inputValue(), details.summary.vi);
   assert.equal(await page.locator('.lesson-rich-editor').count(), 0);
-  await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(writing);
   await page.getByLabel('Tên mục').fill('Hai dòng');
   assert.equal(await page.locator('#lesson-author-inspector, #lesson-toggle-inspector, #lesson-scene-structures').count(), 0);
   const settingsButton = page.getByRole('button', { name: 'Thiết lập 3D', exact: true });
@@ -93,7 +93,7 @@ export async function checkLessonEditorExperience(page) {
   assert.equal(await part.count(), 0, 'Saving must not reopen dismissed part information');
   const first = (await saved()).steps[0];
   assert.equal(first.view.explosion, 100);
-  await writing.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(writing);
   await page.getByLabel('Tên mục').fill('Chỉ nội dung');
   await body.fill('Bước này không hiển thị mô hình.');
   assert(await frame.isHidden());

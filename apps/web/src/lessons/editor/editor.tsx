@@ -2,13 +2,13 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
-import { emptyLessonText, LessonValidationError, lessonMode, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson, updateLessonQuestions } from "../shared/contract";
-import type { Lesson, LessonScene, LessonStep, LessonText } from "../shared/contract";
+import { emptyLessonText, LessonValidationError, lessonMode, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson, withLessonSectionMode } from "../shared/contract";
+import type { Lesson, LessonScene, LessonStep } from "../shared/contract";
 import { EditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
 import { LessonDetails } from "./details";
-import { LessonStepOptions } from "./step-options";
+import { LessonStepTabs } from "./step-tabs";
 import { LessonQuestionEditor } from "./question-editor";
 import { exportLesson, newLessonId } from "../shared/source";
 import { findLessonSection, lessonSectionAt, lessonSectionTitle, resolveLessonSectionScene } from "../shared/sections";
@@ -273,13 +273,13 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     const current = stageSceneDraft();
     if (!current) return;
     const step: LessonStep = { id: newLessonId(), title: emptyLessonText, instruction: emptyLessonText,
-      kind: "observe", modelIds: [], targetId: "" };
+      kind: "observe", mode: "content", modelIds: [], targetId: "" };
     const nextDraft = { ...current, steps: [...current.steps, step] };
     stage(nextDraft);
     setSceneDirty(false);
     setRevealPart(undefined);
-    onSelect(step.id);
     focusAdded.current = step.id;
+    onSelect(step.id);
   }
 
   function move(from: number, to: number) {
@@ -319,7 +319,6 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   const title = active?.title ?? draft.title;
-  const body = active?.instruction ?? draft.summary;
   const writingLabel = active
     ? writingText("lessons.stepHeading", { current: position.current,
       title: lessonSectionTitle(active, editorLanguage, writingText("lessons.untitledSection")) })
@@ -385,7 +384,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         </button>
         <div className="lesson-outline-section-heading">
           <h3>{t("lessons.sectionList")}</h3>
-          <button type="button" className="controls-info lesson-outline-add" aria-label={t("lessons.addStep")} title={t("lessons.addStep")} onClick={add} />
+          <button type="button" className="controls-info lesson-outline-add" aria-label={t("lessons.addStep")}
+            title={t("lessons.addStep")} onClick={add} />
         </div>
         <LessonOutline steps={draft.steps} selected={selected} onSelect={select} onMove={move} onRemove={remove} />
     </LessonOutlinePanel>}
@@ -404,7 +404,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
             {active && nextStep && <button className="lesson-button"
               onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>}
             {(!draft.steps.length || (active && !nextStep))
-              && <button className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>}
+              && <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>}
           </>} />
         <p className="lesson-save-status sr-only" role="status">{saveFailed ? t("lessons.saveError") : saveNotice}</p>
         <p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>
@@ -416,26 +416,21 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
             if (active) updateActive({ ...active, title: value });
             else updateDraft({ title: value });
           }} />
-        {active && lessonMode(active) !== "questions" ? <Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>
-          <RichEditor key={`${active?.id ?? draft.id}/${editorLanguage}`} value={body} language={editorLanguage}
-            label={writingText(active ? "lessons.instruction" : "lessons.summary")}
-            onChange={(value: LessonText) => {
-              if (active) updateActive({ ...active, instruction: value });
-              else updateDraft({ summary: value });
-            }} />
-        </Suspense> : !active && <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft} />}
+        {!active && <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft} />}
         {active?.questionRef && <p className="model-status model-error" role="status">{t("lessons.questionFileUnavailable")}</p>}
-        {active && lessonMode(active) !== "content" && <LessonQuestionEditor
-          questions={active.questions ?? []} locale={editorLanguage}
-          onChange={questions => updateActive(updateLessonQuestions(active, lessonMode(active), questions))} />}
+        {active && <LessonStepTabs key={active.id}
+          initialTab={() => active.mode === "questions" || lessonMode(active) === "questions" ? "questions" : "content"}
+          content={<Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>
+            <RichEditor key={editorLanguage} value={active.instruction} language={editorLanguage} label={writingText("lessons.instruction")}
+              onChange={instruction => updateActive(withLessonSectionMode({ ...active, instruction }))} />
+          </Suspense>}
+          questions={<LessonQuestionEditor questions={active.questions ?? []} locale={editorLanguage}
+            onChange={questions => updateActive(withLessonSectionMode({ ...active, questions, questionRef: undefined }))} />} />}
         {!active && !draft.steps.length && <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>}
-        {active && <div className="lesson-management">
-          <LessonStepOptions active={active} onChange={updateActive} />
-          <div className="lesson-management-actions">
-            <button type="button" className="lesson-button lesson-model-settings-trigger" ref={modelSettingsTrigger}
-              aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
-            <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
-          </div>
+        {active && <div className="lesson-management-actions">
+          <button type="button" className="lesson-button lesson-model-settings-trigger" ref={modelSettingsTrigger}
+            aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
+          <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
         </div>}
       </LessonContentPanel>}
     inspector={<section id="lesson-model-settings" className="lesson-model-settings workspace-panel-surface" data-open={modelSettingsOpen}

@@ -192,6 +192,21 @@ pub fn lesson_playback(
 }
 
 #[wasm_bindgen]
+pub fn lesson_section_mode(step: JsValue) -> Result<String, JsValue> {
+    Ok(lesson::section_mode(&read(step)?).to_owned())
+}
+
+#[wasm_bindgen]
+pub fn lesson_section_display(
+    step: JsValue,
+    language: &str,
+    fallback: bool,
+) -> Result<JsValue, JsValue> {
+    let step = read(step)?;
+    value(&lesson::section_display(&step, language, fallback))
+}
+
+#[wasm_bindgen]
 pub fn lesson_scene_index(data: &str, index: usize) -> Result<i32, JsValue> {
     Ok(lesson::scene_index(&json(data)?, index).map_or(-1, |index| index as i32))
 }

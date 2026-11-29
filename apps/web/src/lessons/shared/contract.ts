@@ -1,4 +1,5 @@
 import * as content from "../../content/content.js";
+import type { Language } from "../../i18n";
 import type { SceneView } from "../../viewer/contracts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
@@ -68,12 +69,20 @@ export function lessonLanguageTag(lesson: Lesson): "vi" | "en" | "vi/en" {
   return "vi/en";
 }
 
-export function lessonMode(step: LessonStep): LessonMode {
-  return step.mode ?? (step.questions?.length ? "content_questions" : "content");
+export function lessonMode({ instruction, questions, questionRef }: LessonStep): LessonMode {
+  return content.lesson_section_mode({ instruction, questions, questionRef }) as LessonMode;
 }
 
-export function updateLessonQuestions(step: LessonStep, mode: LessonMode, questions: LessonQuestion[]): LessonStep {
-  return { ...step, mode, questions, questionRef: undefined };
+export function withLessonSectionMode(step: LessonStep): LessonStep {
+  return { ...step, mode: lessonMode(step) };
+}
+
+export function lessonSectionDisplay({ mode, instruction, questions = [], questionRef }: LessonStep, language: Language, fallback: boolean) {
+  const { instructionLanguage, questionIds } = content.lesson_section_display({ mode, instruction, questions, questionRef }, language, fallback) as {
+    instructionLanguage?: Language; questionIds: string[];
+  };
+  const visible = new Set(questionIds);
+  return { instructionLanguage, questions: questions.filter(question => visible.has(question.id)) };
 }
 
 export function removeLessonChoice(question: LessonQuestion, choiceId: string): LessonQuestion {

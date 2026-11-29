@@ -1,4 +1,4 @@
-import { lessonBody, savedLesson } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 function expectedLessonWidths(shell) {
@@ -228,7 +228,7 @@ export async function checkLessonEditorLayout(page) {
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), lesson);
   await page.goto('/lessons/' + lesson.id + '/edit');
   const outline = page.locator('#lesson-author-outline');
-  const settings = page.locator('.lesson-step-options');
+  const settings = page.locator('.lesson-management-actions');
   const document = page.locator('#lesson-author-writing');
   const model = page.locator('.lesson-scene-region');
   const saved = () => savedLesson(page, lesson.id);
@@ -332,10 +332,11 @@ export async function checkLessonEditorLayout(page) {
   assert(await outline.isVisible());
   assert.equal(await settings.count(), 0);
   await choose('Hai');
-  await document.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(document);
   assert(await outline.isVisible());
   assert(await settings.isVisible());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '', 'Adding a step opens a new draft');
+  assert.equal(await document.getByRole('tab', { name: 'Nội dung', exact: true }).getAttribute('aria-selected'), 'true');
   await page.getByLabel('Tên mục').fill('Bốn');
   await lessonBody(page).fill('Nội dung Bốn');
   assert.equal(await outline.locator('[data-lesson-step]').count(), 4, 'The added draft appears in the outline');

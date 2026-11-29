@@ -14,7 +14,6 @@ type Playback = {
   readingDurationMs: number;
   awaitingAnswers: boolean;
   nextLocked: boolean;
-  questionsOnly: boolean;
   showQuestions: boolean;
   correctQuestions: string[];
   rows: { read: boolean; locked: boolean }[];
@@ -25,7 +24,7 @@ function storedProgress(key: string) {
   catch { return "null"; }
 }
 
-export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly LessonStep[],
+export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly Pick<LessonStep, "id" | "mode" | "questionRef" | "questions">[],
   issues: ReadonlyMap<string, unknown>, initialStepId?: string) {
   const key = `soma.lesson-progress-v1:${lessonId}`;
   const preview = mode === "preview";

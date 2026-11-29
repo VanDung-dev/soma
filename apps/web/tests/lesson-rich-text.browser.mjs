@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
 
 export async function checkLessonRichText(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lessons');
   await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
   await page.getByLabel('Tên bài học').fill('Nội dung định dạng');
-  await page.locator('#lesson-author-writing').getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(page.locator('#lesson-author-writing'));
   await page.getByLabel('Tên mục').fill('Định dạng');
   const id = new URL(page.url()).pathname.split('/')[2];
   const saved = () => savedLesson(page, id);

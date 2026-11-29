@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
-import { savedLesson, selectLessonModel } from './lesson-editor-tools.mjs';
+import { addLessonSection, savedLesson, selectLessonModel } from './lesson-editor-tools.mjs';
 
 export async function checkLessonBackground(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -26,7 +26,7 @@ export async function checkLessonBackground(page) {
   }), 'Draw the actual viewer background before adding a model');
   assert(await page.locator('.lesson-scene-region').isHidden());
   const writing = page.locator('#lesson-author-writing');
-  await writing.locator('.lesson-editor-stepbar-actions > button').click();
+  await addLessonSection(writing);
   await page.getByLabel('Tên mục', { exact: true }).fill('Bước đầu tiên');
   assert(await emptyCanvas.evaluate(canvas => canvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
   assert(await page.locator('.lesson-scene-region').isHidden());

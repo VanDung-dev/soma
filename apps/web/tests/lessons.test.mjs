@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from './lesson-wasm.fixture.mjs';
 import { Catalog } from '../src/catalog/index.ts';
-import { lessonLanguageTag, lessonMode, updateLessonQuestions, lessonPreviewIssues, lessonSceneStep, lessonText, readLesson, validateLessonTargets } from '../src/lessons/shared/contract.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
 
 const text = en => ({ vi: '', en });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };
@@ -60,12 +60,36 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
     assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, questions }] }, true));
   }
   for (const mode of ['both', null, false]) assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode }] }, true));
-  assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode: 'content_questions' }] }), /instructions/);
+  assert.doesNotThrow(() => readLesson({ ...lesson, steps: [{ ...step, mode: 'content_questions' }] }));
   const inactive = { ...step, mode: 'content', instruction: text('Read'), questions: [{ ...question, prompt: text(''), choices: [], answerId: '' }] };
   assert.deepEqual(readLesson({ ...lesson, steps: [inactive] }).steps[0], inactive);
-  assert.equal(lessonMode(inactive), 'content');
-  assert.deepEqual(updateLessonQuestions(inactive, 'questions', [question]).questions, [question]);
+  assert.equal(lessonMode(inactive), 'content_questions');
+  assert.equal(withLessonSectionMode({ ...inactive, questions: [question] }).mode, 'content_questions');
+  assert.deepEqual(lessonSectionDisplay({ ...inactive, questions: [question] }, 'en', true).questions, []);
+});
 
+test('Rust derives section modes and hides whitespace without dropping draft data', () => {
+  const instruction = { vi: '<p> \u200b&nbsp;<br></p>', en: ' \n\u00a0', html: ['vi'] };
+  const question = { id: 'quiz-one', prompt: text('What is shown?'), choices: [
+    { id: 'a', text: text('One') }, { id: 'b', text: text('Two') },
+  ], answerId: 'a', explanation: text('') };
+  const blank = { id: 'quiz-empty', prompt: text(' \t\u00a0'), choices: [
+    { id: 'a', text: text('') }, { id: 'b', text: text(' ') },
+  ], answerId: '', explanation: text('') };
+  const step = withLessonSectionMode({ id: 'quiz', kind: 'text', title: text('Practice'), instruction, questions: [question, blank] });
+  assert.equal(step.mode, 'questions');
+  assert.deepEqual(lessonSectionDisplay(step, 'vi', true), { instructionLanguage: undefined, questions: [question] });
+  const lesson = { ...draft, title: text('Practice'), steps: [step] };
+  assert.deepEqual(readLesson(lesson).steps[0], step);
+  const pack = new LessonPackage(JSON.stringify(lesson));
+  try {
+    const reopened = LessonPackage.open('whitespace.lesson.br', pack.export());
+    try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
+  } finally { pack.free(); }
+  const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
+  assert.equal(translated.mode, 'content');
+  assert.deepEqual(lessonSectionDisplay(translated, 'vi', true), { instructionLanguage: 'en', questions: [] });
+  assert.deepEqual(lessonSectionDisplay(translated, 'vi', false), { instructionLanguage: undefined, questions: [] });
 });
 
 test('lesson models include every system needed by setup and authored scenes without duplicating shared parts', () => {
