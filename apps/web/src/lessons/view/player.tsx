@@ -4,12 +4,12 @@ import { useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { LineIcon } from "../../icons";
 import type { Lesson, LessonStep, LessonText } from "../shared/contract";
-import { emptyLessonText, lessonPreviewIssues, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
+import { emptyLessonText, lessonPreviewIssues, lessonQuestionDisplay, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
 import { lessonSectionAt, lessonSectionTitle, resolveLessonSectionScene } from "../shared/sections";
 import type { LessonReaderMode } from "../shared/sections";
 import { useLessonViewer } from "../shared/viewer";
 import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
-import { LessonQuestions } from "./questions";
+import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
 import { lessonHtml } from "../shared/rich-text";
 import { useLessonImages } from "../shared/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
@@ -42,8 +42,12 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   const [modelCollapsed, setModelCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
   const issues = useMemo(() => lessonPreviewIssues(lesson, modelMembers, id => catalog.members(id)), [catalog, lesson, modelMembers]);
-  const display = useMemo(() => lesson.steps.map(step => ({ id: step.id, mode: step.mode, questionRef: step.questionRef,
-    ...lessonSectionDisplay(step, contentLanguage, previewLocale === undefined) })), [contentLanguage, lesson.steps, previewLocale]);
+  const display = useMemo(() => lesson.steps.map(step => {
+    const fallback = previewLocale === undefined;
+    const { instructionLanguage, questions } = lessonSectionDisplay(step, contentLanguage, fallback);
+    return { id: step.id, mode: step.mode, questionRef: step.questionRef, instructionLanguage,
+      questions: questions.map(question => lessonQuestionDisplay(question, contentLanguage, fallback)) };
+  }), [contentLanguage, lesson.steps, previewLocale]);
   const [playback, updateProgress, progressUnsaved] = useLessonProgress(lesson.id, mode, display, issues, initialStepId);
   const { complete, index, read, reading, readingDurationMs, rows, nextLocked, showQuestions, correctQuestions, awaitingAnswers } = playback;
   const section = lessonSectionAt(lesson.steps, index);
@@ -67,6 +71,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
     } catch { return false; }
   }, [catalog, lesson, scene, modelMembers]);
   const questions = showQuestions ? display[index]?.questions ?? [] : [];
+  const attempt = useLessonQuestionAttempt(step.id, questions, correctQuestions);
+  const questionsDisabled = !preview && !!issue;
   const instructionLanguage = display[index]?.instructionLanguage;
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
     sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable });
@@ -91,6 +97,19 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   function move(next: number) {
     if (rows[next]?.locked) return;
     updateProgress({ kind: "jump", stepId: lesson.steps[next]?.id });
+  }
+
+  function checkOrRetry() {
+    if (attempt.checked) {
+      updateProgress({ kind: "reset_answers", stepId: step.id });
+      attempt.reset();
+      return;
+    }
+    const answers = questions.filter(question => question.canSubmit).map(({ id, answerIds }) => ({
+      questionId: id, answerIds, choiceIds: attempt.selections.get(id) ?? [],
+    }));
+    updateProgress({ kind: "check_answers", stepId: step.id, answers });
+    attempt.check();
   }
 
   const hasStep = lesson.steps.length > 0 && !complete;
@@ -159,10 +178,14 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
         {!lesson.steps.length && <button className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>}
         </>}
         <div className="lesson-reader-questions" hidden={complete || !questions.length}>
-          <LessonQuestions stepId={step.id} questions={questions} previewLocale={previewLocale} disabled={!preview && !!issue} correctQuestions={correctQuestions}
-            onAnswer={(questionId, answerId, choiceId) => updateProgress({ kind: "answer", stepId: step.id, questionId, answerId, choiceId })} />
+          <LessonQuestions stepId={step.id} questions={questions} previewLocale={previewLocale} disabled={questionsDisabled} attempt={attempt} />
         </div>
         </div>
+        {!complete && questions.length > 0 && <div className="lesson-question-actions">
+          <button type="button" className="lesson-button lesson-primary"
+            disabled={questionsDisabled || !questions.some(question => question.canSubmit)}
+            onClick={checkOrRetry}>{t(attempt.checked ? "lessons.redoQuestions" : "lessons.check")}</button>
+        </div>}
       </LessonContentPanel>}
   />;
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from './lesson-wasm.fixture.mjs';
 import { Catalog } from '../src/catalog/index.ts';
-import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
 
 const text = en => ({ vi: '', en });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };
@@ -68,6 +68,25 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   assert.deepEqual(lessonSectionDisplay({ ...inactive, questions: [question] }, 'en', true).questions, []);
 });
 
+test('multiple correct answers survive archive round trips and must reference distinct choices', () => {
+  const choices = ['a', 'b', 'c'].map(id => ({ id, text: text(id) }));
+  const question = { id: 'multi', prompt: text('Which two?'), choices, explanation: text(''), answerIds: ['a', 'c'] };
+  const lessonFor = question => ({ ...draft, title: text('Practice'), steps: [
+    { id: 'quiz', kind: 'text', title: text('Quiz'), instruction: text(''), mode: 'questions', questions: [question] },
+  ] });
+  const lesson = lessonFor(question);
+  assert.deepEqual(readLesson(lesson), lesson);
+  const pack = new LessonPackage(JSON.stringify(lesson));
+  try {
+    const reopened = LessonPackage.open('multi.lesson.br', pack.export());
+    try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
+  } finally { pack.free(); }
+  for (const invalid of [{ ...question, answerIds: ['a', 'a'] }, { ...question, answerIds: ['a', 'missing'] },
+    { ...question, answerId: 'a' }, { ...question, choices: choices.slice(0, 2), answerIds: ['a', 'b'] }]) {
+    assert.throws(() => readLesson(lessonFor(invalid), true));
+  }
+});
+
 test('Rust derives section modes and hides whitespace without dropping draft data', () => {
   const instruction = { vi: '<p> \u200b&nbsp;<br></p>', en: ' \n\u00a0', html: ['vi'] };
   const question = { id: 'quiz-one', prompt: text('What is shown?'), choices: [
@@ -90,6 +109,32 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
   assert.equal(translated.mode, 'content');
   assert.deepEqual(lessonSectionDisplay(translated, 'vi', true), { instructionLanguage: 'en', questions: [] });
   assert.deepEqual(lessonSectionDisplay(translated, 'vi', false), { instructionLanguage: undefined, questions: [] });
+});
+
+test('blank choices stay in the draft and are ignored in study and answer counts', () => {
+  const question = { id: 'test', prompt: text('Pick one'), explanation: text(''), answerId: 'a', choices: [
+    { id: 'a', text: text('First') },
+    { id: 'b', text: { vi: 'Thứ hai', en: '\u200b ' } },
+    { id: 'empty', text: { vi: '<p>&nbsp;<br></p>', en: ' \n', html: ['vi'] } },
+  ] };
+  const lessonFor = question => ({ ...draft, title: text('Practice'), steps: [
+    { id: 'quiz', kind: 'text', title: text('Quiz'), instruction: text(''), mode: 'questions', questions: [question] },
+  ] });
+  const lesson = lessonFor(question);
+  assert.deepEqual(readLesson(lesson), lesson);
+  const display = lessonQuestionDisplay(question, 'en', true);
+  assert.deepEqual(display.choices, [{ id: 'a', label: 'First' }, { id: 'b', label: 'Thứ hai' }]);
+  assert.equal(display.canSubmit, true);
+  assert.equal(lessonQuestionDisplay(question, 'vi', false).canSubmit, false);
+
+  const { answerId, ...fields } = question;
+  const blankMarkedCorrect = { ...fields, answerIds: [answerId, 'empty'] };
+  assert.doesNotThrow(() => readLesson(lessonFor(blankMarkedCorrect)));
+  assert.deepEqual(lessonQuestionDisplay(blankMarkedCorrect, 'en', true).answerIds, ['a']);
+  const bothMarkedCorrect = { ...fields, answerIds: ['a', 'b'] };
+  assert.doesNotThrow(() => readLesson(lessonFor(bothMarkedCorrect), true));
+  assert.throws(() => readLesson(lessonFor(bothMarkedCorrect)), /questions, choices and correct answers/);
+  assert.equal(lessonQuestionDisplay(bothMarkedCorrect, 'en', true).canSubmit, false);
 });
 
 test('lesson models include every system needed by setup and authored scenes without duplicating shared parts', () => {

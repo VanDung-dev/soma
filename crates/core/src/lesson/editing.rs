@@ -32,7 +32,20 @@ pub fn remove_choice(mut question: Value, choice_id: &str) -> Result<Value, &'st
         .as_array_mut()
         .ok_or("Invalid lesson question choices")?;
     choices.retain(|choice| choice["id"].as_str() != Some(choice_id));
-    if question["answerId"].as_str() == Some(choice_id) {
+    let can_choose_multiple = choices.len() >= 3;
+    if let Some(Value::Array(answers)) = question.get_mut("answerIds") {
+        answers.retain(|answer| answer.as_str() != Some(choice_id));
+        if answers.len() < 2 || !can_choose_multiple {
+            let answer = if answers.len() == 1 {
+                answers.pop().unwrap()
+            } else {
+                Value::String(String::new())
+            };
+            let fields = question.as_object_mut().unwrap();
+            fields.remove("answerIds");
+            fields.insert("answerId".into(), answer);
+        }
+    } else if question["answerId"].as_str() == Some(choice_id) {
         question["answerId"] = Value::String(String::new());
     }
     Ok(question)

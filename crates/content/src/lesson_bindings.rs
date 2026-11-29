@@ -207,6 +207,16 @@ pub fn lesson_section_display(
 }
 
 #[wasm_bindgen]
+pub fn lesson_question_display(
+    question: JsValue,
+    language: &str,
+    fallback: bool,
+) -> Result<JsValue, JsValue> {
+    let question = read(question)?;
+    value(&lesson::question_display(&question, language, fallback))
+}
+
+#[wasm_bindgen]
 pub fn lesson_scene_index(data: &str, index: usize) -> Result<i32, JsValue> {
     Ok(lesson::scene_index(&json(data)?, index).map_or(-1, |index| index as i32))
 }

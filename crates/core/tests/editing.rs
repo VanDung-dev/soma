@@ -33,3 +33,17 @@ fn removed_choice_clears_only_its_own_answer() {
         json!({"answerId":"","choices":[{"id":"b"}],"id":"question"})
     );
 }
+
+#[test]
+fn removing_a_choice_keeps_a_valid_answer_selection() {
+    let question =
+        json!({"answerIds":["a","b"],"choices":[{"id":"a"},{"id":"b"},{"id":"c"},{"id":"d"}]});
+    let three_choices = remove_choice(question.clone(), "d").unwrap();
+    assert_eq!(three_choices["answerIds"], json!(["a", "b"]));
+    let one_answer = remove_choice(question, "a").unwrap();
+    assert_eq!(one_answer["answerId"], "b");
+    assert!(one_answer.get("answerIds").is_none());
+    let two_choices = remove_choice(three_choices, "c").unwrap();
+    assert_eq!(two_choices["answerId"], "");
+    assert!(two_choices.get("answerIds").is_none());
+}

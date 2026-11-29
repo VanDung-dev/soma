@@ -11,9 +11,8 @@ export type LessonQuestion = {
   id: string;
   prompt: LessonText;
   choices: { id: string; text: LessonText }[];
-  answerId: string;
   explanation: LessonText;
-};
+} & ({ answerId: string; answerIds?: never } | { answerId?: never; answerIds: string[] });
 
 type StepContent = { id: string; title: LessonText; instruction: LessonText; showModel?: boolean; mode?: LessonMode; questions?: LessonQuestion[]; sceneRef?: string; questionRef?: string };
 export type LessonScene = { modelIds?: string[]; targetId: string; visibleIds?: string[]; view?: SceneView };
@@ -87,6 +86,27 @@ export function lessonSectionDisplay({ mode, instruction, questions = [], questi
 
 export function removeLessonChoice(question: LessonQuestion, choiceId: string): LessonQuestion {
   return content.lesson_remove_choice(question, choiceId);
+}
+
+export function lessonQuestionDisplay({ id, prompt, explanation, choices, answerId, answerIds }: LessonQuestion, language: Language, fallback: boolean) {
+  const display = content.lesson_question_display({ choices, answerId, answerIds }, language, fallback) as {
+    choices: [string, Language][]; answerIds: string[]; canSubmit: boolean;
+  };
+  const texts = new Map(choices.map(choice => [choice.id, choice.text]));
+  return { id, prompt, explanation, answerIds: display.answerIds, canSubmit: display.canSubmit,
+    choices: display.choices.map(([id, language]) => ({ id, label: texts.get(id)?.[language].trim() ?? "" })) };
+}
+
+export type LessonQuestionDisplay = ReturnType<typeof lessonQuestionDisplay>;
+
+export function selectLessonAnswer(current: readonly string[], id: string, checked: boolean, multiple: boolean): string[] {
+  if (!multiple) return [id];
+  return checked ? [...current, id] : current.filter(answer => answer !== id);
+}
+
+export function updateLessonAnswerIds(question: LessonQuestion, selected: string[]): LessonQuestion {
+  const { answerId, answerIds, ...fields } = question;
+  return selected.length > 1 ? { ...fields, answerIds: selected } : { ...fields, answerId: selected[0] ?? "" };
 }
 
 export function lessonSceneFields(scene: (LessonScene & { sceneRef?: string }) | undefined, modelIds: string[]): LessonScene & { sceneRef?: string } {

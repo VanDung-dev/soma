@@ -54,6 +54,7 @@ export async function checkLessonReader(page) {
   await choices.nth(1).check();
   await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
   assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isEnabled());
+  await page.getByRole('button', { name: 'Làm lại', exact: true }).click();
   await choices.first().check();
   await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
   assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isEnabled());

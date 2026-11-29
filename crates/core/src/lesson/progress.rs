@@ -16,7 +16,41 @@ pub struct Progress {
     #[serde(skip_serializing_if = "Option::is_none")]
     position: Option<Position>,
     read: Vec<String>,
-    answers: BTreeMap<String, String>,
+    answers: BTreeMap<String, AnswerIds>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum AnswerIds {
+    Single(String),
+    Multiple(Vec<String>),
+}
+
+impl AnswerIds {
+    fn ids(&self) -> &[String] {
+        match self {
+            Self::Single(id) => std::slice::from_ref(id),
+            Self::Multiple(ids) => ids,
+        }
+    }
+
+    fn matches(&self, selected: &Self) -> bool {
+        let mut expected = HashSet::new();
+        !self.ids().is_empty()
+            && self.ids().len() == selected.ids().len()
+            && self
+                .ids()
+                .iter()
+                .all(|id| !id.is_empty() && expected.insert(id.as_str()))
+            && selected.ids().iter().all(|id| expected.remove(id.as_str()))
+    }
+
+    fn into_stored(self) -> Self {
+        match self {
+            Self::Multiple(mut ids) if ids.len() == 1 => Self::Single(ids.pop().unwrap()),
+            selection => selection,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -36,9 +70,26 @@ pub enum Action {
     Answer {
         step_id: String,
         question_id: String,
-        answer_id: String,
-        choice_id: String,
+        #[serde(alias = "answerId")]
+        answer_ids: AnswerIds,
+        #[serde(alias = "choiceId")]
+        choice_ids: AnswerIds,
     },
+    CheckAnswers {
+        step_id: String,
+        answers: Vec<SubmittedAnswer>,
+    },
+    ResetAnswers {
+        step_id: String,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SubmittedAnswer {
+    question_id: String,
+    answer_ids: AnswerIds,
+    choice_ids: AnswerIds,
 }
 
 #[derive(Deserialize)]
@@ -54,7 +105,8 @@ pub struct Step {
 #[serde(rename_all = "camelCase")]
 struct Question {
     id: String,
-    answer_id: String,
+    #[serde(alias = "answerId")]
+    answer_ids: AnswerIds,
 }
 
 #[derive(Serialize)]
@@ -119,7 +171,9 @@ impl Progress {
                 .as_object()
                 .into_iter()
                 .flatten()
-                .filter_map(|(id, choice)| Some((id.clone(), choice.as_str()?.to_owned())))
+                .filter_map(|(id, choice)| {
+                    Some((id.clone(), serde_json::from_value(choice.clone()).ok()?))
+                })
                 .collect(),
         }
     }
@@ -153,14 +207,30 @@ impl Progress {
             Action::Answer {
                 step_id,
                 question_id,
-                answer_id,
-                choice_id,
+                answer_ids,
+                choice_ids,
             } => {
-                if answer_id != choice_id {
+                if !answer_ids.matches(&choice_ids) {
                     return None;
                 }
                 self.answers
-                    .insert(answer_key(&step_id, &question_id), choice_id);
+                    .insert(answer_key(&step_id, &question_id), choice_ids.into_stored());
+                Some(Position::Step(step_id))
+            }
+            Action::CheckAnswers { step_id, answers } => {
+                for answer in answers {
+                    let key = answer_key(&step_id, &answer.question_id);
+                    if answer.answer_ids.matches(&answer.choice_ids) {
+                        self.answers.insert(key, answer.choice_ids.into_stored());
+                    } else {
+                        self.answers.remove(&key);
+                    }
+                }
+                Some(Position::Step(step_id))
+            }
+            Action::ResetAnswers { step_id } => {
+                let prefix = format!("{step_id}/");
+                self.answers.retain(|key, _| !key.starts_with(&prefix));
                 Some(Position::Step(step_id))
             }
         };
@@ -175,7 +245,9 @@ impl Progress {
     ) -> Playback<'a> {
         let read: HashSet<_> = self.read.iter().map(String::as_str).collect();
         let is_answered = |step: &Step, question: &Question| {
-            self.answers.get(&answer_key(&step.id, &question.id)) == Some(&question.answer_id)
+            self.answers
+                .get(&answer_key(&step.id, &question.id))
+                .is_some_and(|selected| question.answer_ids.matches(selected))
         };
         let awaiting = |step: &Step| {
             step.questions()

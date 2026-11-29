@@ -42,7 +42,7 @@ function VisibilityCheckbox({ count, total, label, disabled, onChange }: {
     <input ref={ref} type="checkbox" aria-label={t("tree.showStructure", { name: label })} checked={checked}
       disabled={disabled || !total} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
       onChange={event => onChange(event.target.checked)} />
-    <span className="visibility-checkbox-icon" aria-hidden="true"><LineIcon name={checked ? "square-to-confirm-square-twotone-transition" : "confirm-square-twotone-to-square-transition"} size={24} /></span>
+    <span className="checkbox-icon visibility-checkbox-icon" aria-hidden="true"><LineIcon name={checked ? "square-to-confirm-square-twotone-transition" : "confirm-square-twotone-to-square-transition"} size={24} /></span>
   </label>;
 }
 

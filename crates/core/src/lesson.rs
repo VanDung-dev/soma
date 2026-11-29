@@ -303,6 +303,92 @@ fn questions_enabled(step: &Value) -> bool {
         && (step["mode"] == "questions" || authored_questions(step).next().is_some())
 }
 
+fn question_choices(question: &Value) -> impl Iterator<Item = (&str, &Value)> {
+    question["choices"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|choice| Some((choice["id"].as_str()?, &choice["text"])))
+}
+
+fn filled_choice_ids(question: &Value) -> impl Iterator<Item = &str> {
+    question_choices(question).filter_map(|(id, text)| localized(text, true).then_some(id))
+}
+
+fn question_answer_ids(question: &Value) -> impl Iterator<Item = &str> {
+    let answers = question["answerIds"].as_array();
+    answers
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .chain(
+            question["answerId"]
+                .as_str()
+                .filter(move |id| answers.is_none() && !id.is_empty()),
+        )
+}
+
+fn valid_answer_count(choices: usize, answers: usize) -> bool {
+    choices >= 2 && (answers == 1 || choices >= 3 && answers > 1)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QuestionDisplay<'a> {
+    choices: Vec<(&'a str, &'a str)>,
+    answer_ids: Vec<&'a str>,
+    can_submit: bool,
+}
+
+pub fn question_display<'a>(
+    question: &'a Value,
+    language: &'a str,
+    fallback: bool,
+) -> QuestionDisplay<'a> {
+    let other_language = if language == "vi" { "en" } else { "vi" };
+    let choices: Vec<_> = question_choices(question)
+        .filter_map(|(id, text)| {
+            if localized_content(text, language) {
+                Some((id, language))
+            } else if fallback && localized_content(text, other_language) {
+                Some((id, other_language))
+            } else {
+                None
+            }
+        })
+        .collect();
+    let filled: HashSet<_> = filled_choice_ids(question).collect();
+    let answer_ids: Vec<_> = question_answer_ids(question)
+        .filter(|id| filled.contains(id))
+        .collect();
+    let can_submit = valid_answer_count(choices.len(), answer_ids.len())
+        && answer_ids
+            .iter()
+            .all(|id| choices.iter().any(|(choice, _)| choice == id));
+    QuestionDisplay {
+        choices,
+        answer_ids,
+        can_submit,
+    }
+}
+
+fn valid_question_answer(question: &Value, choices: &HashSet<&str>) -> bool {
+    if let Some(answers) = question.get("answerIds") {
+        return question.get("answerId").is_none()
+            && choices.len() >= 3
+            && answers.as_array().is_some_and(|answers| {
+                let mut seen = HashSet::new();
+                answers.len() >= 2
+                    && answers.iter().all(|answer| {
+                        answer
+                            .as_str()
+                            .is_some_and(|id| choices.contains(id) && seen.insert(id))
+                    })
+            });
+    }
+    question["answerId"].is_string()
+}
+
 pub fn questions(value: &Value, required: bool) -> bool {
     let Some(questions) = value.as_array() else {
         return false;
@@ -317,16 +403,22 @@ pub fn questions(value: &Value, required: bool) -> bool {
             && ids.insert(question["id"].as_str().unwrap())
             && localized(&question["prompt"], required)
             && localized(&question["explanation"], false)
-            && question["answerId"].is_string()
             && question["choices"].as_array().is_some_and(|items| {
-                (!required || items.len() >= 2)
-                    && items.iter().all(|choice| {
-                        choice["id"]
-                            .as_str()
-                            .is_some_and(|id| !id.is_empty() && choices.insert(id))
-                            && localized(&choice["text"], required)
+                items.iter().all(|choice| {
+                    choice["id"]
+                        .as_str()
+                        .is_some_and(|id| !id.is_empty() && choices.insert(id))
+                        && localized(&choice["text"], false)
+                }) && valid_question_answer(question, &choices)
+                    && (!required || {
+                        let filled: HashSet<_> = filled_choice_ids(question).collect();
+                        valid_answer_count(
+                            filled.len(),
+                            question_answer_ids(question)
+                                .filter(|id| filled.contains(id))
+                                .count(),
+                        )
                     })
-                    && (!required || choices.contains(question["answerId"].as_str().unwrap()))
             })
     }) && (!required || has_question)
 }
