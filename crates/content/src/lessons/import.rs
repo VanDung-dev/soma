@@ -81,10 +81,12 @@ fn replace_image_sources(
     if aliases.is_empty() {
         return Ok(());
     }
-    if let Some(Value::String(path)) = lesson.get_mut("cover")
-        && let Some(replacement) = aliases.get(path.as_str())
-    {
-        path.clone_from(replacement);
+    for field in catalog::lesson::IMAGE_FIELDS {
+        if let Some(Value::String(path)) = lesson.get_mut(field)
+            && let Some(replacement) = aliases.get(path.as_str())
+        {
+            path.clone_from(replacement);
+        }
     }
     let mut pending = vec![lesson];
     while let Some(value) = pending.pop() {

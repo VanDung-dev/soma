@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
@@ -8,6 +8,7 @@ import { EditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
 import { LessonDetails } from "./details";
+import type { LessonImageField, LessonImageUpload } from "./cover-editor";
 import { LessonStepTabs } from "./step-tabs";
 import { LessonQuestionEditor } from "./question-editor";
 import { exportLesson, newLessonId } from "../shared/source";
@@ -16,6 +17,8 @@ import { useLessonSceneVisibleIds } from "../shared/viewer";
 import { LessonOutline } from "./outline";
 import { LessonContentPanel, LessonHeader, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { useLessonConfirm } from "../shared/confirm";
+import { useLessonImages } from "../shared/image-context";
+import { defaultImageCrop } from "../shared/image-crop";
 import { restoreSavedScene } from "./saved-scene";
 
 const RichEditor = lazy(() => import("./rich-editor"));
@@ -36,6 +39,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
 }) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
+  const images = useLessonImages();
   const [draft, setDraft] = useState<Lesson>(lesson);
   const [locale, setLocale] = useState<Language | undefined>(initialLocale);
   const [error, setError] = useState("");
@@ -43,6 +47,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [draftDirty, setDraftDirty] = useState(() => JSON.stringify(lesson) !== JSON.stringify(saved));
   const [sceneDirty, setSceneDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [imageUpload, setImageUpload] = useState<LessonImageUpload>();
+  const imageUploading = !!imageUpload?.stage;
   const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
   const [orderStatus, setOrderStatus] = useState("");
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
@@ -105,6 +111,26 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
 
   function updateDraft(patch: Partial<Lesson>) {
     return stage({ ...draft, ...patch });
+  }
+
+  const stageLessonImage = useEffectEvent((field: LessonImageField, path: string) => {
+    const cropField = field === "cover" ? "coverCrop" : "schoolLogoCrop";
+    updateDraft({ [field]: path, [cropField]: { ...defaultImageCrop } });
+  });
+
+  async function uploadLessonImage(field: LessonImageField, file: File) {
+    if (saving || imageUploading) return;
+    setImageUpload({ field, stage: "preparing" });
+    try {
+      const url = await images.add(file, stage => setImageUpload({ field, stage }));
+      const path = images.paths.get(url);
+      if (!path) throw new Error("Lesson image was not stored");
+      stageLessonImage(field, path);
+      setImageUpload(undefined);
+    } catch (cause) {
+      console.error("Lesson image upload failed", cause);
+      setImageUpload({ field, error: String(cause) });
+    }
   }
 
   function captureSceneDraft(captureUnchanged = false): Lesson | undefined {
@@ -234,13 +260,13 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   function exit() {
-    if (saving) return;
+    if (saving || imageUploading) return;
     const current = stageSceneDraft();
     if (current) onBack(current);
   }
 
   function preview() {
-    if (saving) return;
+    if (saving || imageUploading) return;
     const current = stageSceneDraft();
     if (current) onPreview(current, editorLanguage);
   }
@@ -255,7 +281,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   async function save() {
-    if (saving) return;
+    if (saving || imageUploading) return;
     const revision = editRevision.current;
     const capturedDraft = captureSceneDraft(true);
     if (!capturedDraft) return;
@@ -303,6 +329,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   async function exportDraft() {
+    if (imageUploading) return;
     setExporting(true);
     try {
       const current = stageSceneDraft();
@@ -354,9 +381,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     header={<LessonHeader title={lessonText(draft.title, language) || t("lessons.editor")}
       subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
       lesson={saved} headingRef={heading}
-      onBack={exit} backDisabled={saving}
+      onBack={exit} backDisabled={saving || imageUploading}
       navigation={<button className="lesson-button lesson-primary" aria-label={t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}
-          data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen} aria-busy={saving} onClick={save}>
+          data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen || imageUploading} aria-busy={saving} onClick={save}>
           <span className="lesson-action-full">{t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}</span>
           <span className="lesson-action-short">{t(isDirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
         </button>}
@@ -371,10 +398,10 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
               onClick={() => { if (isConfigured) setLocale(value); }}>{value.toUpperCase()}</button>;
           })}
         </div>
-        <button className="lesson-button" aria-label={t("lessons.export")} disabled={exporting || modelSettingsOpen} aria-busy={exporting} onClick={() => void exportDraft()}>
+        <button className="lesson-button" aria-label={t("lessons.export")} disabled={exporting || modelSettingsOpen || imageUploading} aria-busy={exporting} onClick={() => void exportDraft()}>
           <span className="lesson-action-full">{t("lessons.export")}</span><span className="lesson-action-short">{t("lessons.exportShort")}</span>
         </button>
-        <button className="lesson-button lesson-primary" aria-label={t("lessons.preview")} disabled={modelSettingsOpen} onClick={preview}>
+        <button className="lesson-button lesson-primary" aria-label={t("lessons.preview")} disabled={modelSettingsOpen || imageUploading} onClick={preview}>
           <span className="lesson-action-full">{t("lessons.preview")}</span><span className="lesson-action-short">{t("lessons.previewShort")}</span>
         </button>
       </>} />}
@@ -409,7 +436,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
           <input id="lesson-write-title" className="lesson-write-title" ref={titleField} value={active.title[editorLanguage]}
             placeholder={writingText("lessons.stepTitle")} lang={editorLanguage}
             onChange={event => updateActive({ ...active, title: { ...active.title, [editorLanguage]: event.target.value } })} />
-        </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft} />}
+        </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
+          imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
         {active?.questionRef && <p className="model-status model-error" role="status">{t("lessons.questionFileUnavailable")}</p>}
         {active && <LessonStepTabs key={active.id}
           initialTab={() => active.mode === "questions" || lessonMode(active) === "questions" ? "questions" : "content"}

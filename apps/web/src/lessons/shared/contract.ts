@@ -17,7 +17,7 @@ export type LessonQuestion = {
 type StepContent = { id: string; title: LessonText; instruction: LessonText; showModel?: boolean; mode?: LessonMode; questions?: LessonQuestion[]; sceneRef?: string; questionRef?: string };
 export type LessonScene = { modelIds?: string[]; targetId: string; visibleIds?: string[]; view?: SceneView };
 export type LessonStep = StepContent & ({ kind: "text" } | LessonScene & { kind: "observe" });
-export type LessonCoverCrop = { zoom: number; x: number; y: number };
+export type LessonImageCrop = { zoom: number; x: number; y: number };
 export type Lesson = {
   id: string;
   version: number;
@@ -26,8 +26,11 @@ export type Lesson = {
   title: LessonText;
   summary: LessonText;
   author?: string;
+  schoolName?: string;
+  schoolLogo?: string;
+  schoolLogoCrop?: LessonImageCrop;
   cover?: string;
-  coverCrop?: LessonCoverCrop;
+  coverCrop?: LessonImageCrop;
   modelId: string;
   modelIds?: string[];
   preloadModelIds?: string[];

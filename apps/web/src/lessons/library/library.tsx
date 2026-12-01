@@ -3,11 +3,10 @@ import type { ReactNode, Ref } from "react";
 import { useLanguage } from "../../i18n";
 import { LineIcon } from "../../icons";
 import { AlertCard } from "../../pages/alert-card";
-import { LessonCover } from "../editor/cover";
+import { LessonCoverMedia } from "../shared/cover";
 import type { Lesson } from "../shared/contract";
-import { lessonLanguageTag, lessonText } from "../shared/contract";
+import { lessonText } from "../shared/contract";
 import { lessonPlainText } from "../shared/rich-text";
-import { LessonTimestamps } from "../shared/timestamps";
 import "./library.css";
 
 const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
@@ -147,18 +146,13 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
       {lessons.length > 0 && <button type="button" className="lesson-button" onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}
     </div> : <ul className="lesson-library">
       {matching.map(lesson => {
-        const tag = lessonLanguageTag(lesson).replace("/", " / ").toUpperCase();
         const name = lessonText(lesson.title, language) || t("lessons.untitled");
-        const summary = lessonPlainText(lesson.summary, language) || t("lessons.noDescription");
+        const schoolName = lesson.schoolName?.trim();
         return <li className="lesson-card" key={lesson.id}>
-          <LessonCover lesson={lesson}>
-            <span className="lesson-cover-badge"><span className="sr-only">{t("lessons.languages")}: </span>{tag}</span>
-          </LessonCover>
+          <LessonCoverMedia lesson={lesson} className="lesson-card-media" />
           <div className="lesson-card-content">
             <h3>{name}</h3>
-            <p className="lesson-card-author">{t("lessons.author")}: {lesson.author?.trim() || t("lessons.authorUnknown")}</p>
-            <p className="lesson-card-summary">{summary}</p>
-            <LessonTimestamps lesson={lesson} />
+            {schoolName && <div className="lesson-school">{schoolName}</div>}
             <div className="lesson-card-actions">
               <button type="button" className="lesson-button lesson-primary" onClick={() => onStart(lesson)}>{t("lessons.start")}<LineIcon name="arrow-small-right" /></button>
               <button type="button" className="lesson-button" onClick={() => onEdit(lesson)}>{t("lessons.edit")}</button>

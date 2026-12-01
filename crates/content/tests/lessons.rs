@@ -62,6 +62,7 @@ fn imported_images_rewrite_rich_text_and_keep_only_new_referenced_files() {
     let original = json!({
         "author": cover,
         "cover": cover,
+        "schoolLogo": cover,
         "summary": {
             "vi": format!("<p>{cover}<IMG SRC='{encoded_cover}' alt='{cover}'><a href='{cover}'>Ảnh</a></p><!-- <img src=\"{cover}\"> -->"),
             "en": format!("<img src=\"{cover}\">"),
@@ -84,6 +85,7 @@ fn imported_images_rewrite_rich_text_and_keep_only_new_referenced_files() {
     )
     .unwrap();
     assert_eq!(lesson["cover"], stored);
+    assert_eq!(lesson["schoolLogo"], stored);
     assert_eq!(lesson["author"], original["author"]);
     assert_eq!(lesson["summary"]["en"], original["summary"]["en"]);
     assert_eq!(
@@ -108,6 +110,29 @@ fn files() -> Files {
         ),
         ("lesson.json".into(), draft().into_bytes()),
     ])
+}
+
+#[test]
+fn school_branding_round_trips_with_its_image() {
+    let mut lesson: Value = serde_json::from_str(&draft()).unwrap();
+    let logo = include_bytes!("../../../apps/web/public/home/anatomy.png");
+    let path = lessons::image_info(logo).unwrap().path;
+    lesson["schoolName"] = json!("Trường Soma");
+    lesson["schoolLogo"] = json!(path);
+    lesson["schoolLogoCrop"] = json!({"zoom":2.0,"x":12.5,"y":-3.0});
+
+    let mut package = Package::new(&lesson.to_string()).unwrap();
+    assert!(package.export().is_err());
+    package.add_image(path.clone(), logo.to_vec()).unwrap();
+    let reopened = Package::open("school.lesson.br", &package.export().unwrap()).unwrap();
+    assert_eq!(reopened.lesson, lesson);
+    assert_eq!(reopened.images[&path].as_slice(), logo.as_slice());
+
+    let mut invalid_crop = lesson.clone();
+    invalid_crop["schoolLogoCrop"]["zoom"] = json!(0.5);
+    assert!(Package::new(&invalid_crop.to_string()).is_err());
+    lesson["schoolLogo"] = json!("https://example.com/logo.png");
+    assert!(Package::new(&lesson.to_string()).is_err());
 }
 
 fn checksum(bytes: &mut [u8]) {

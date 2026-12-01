@@ -66,7 +66,7 @@ export async function checkLessons(page) {
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
   const savedCard = page.locator('.lesson-card').filter({ hasText: 'Bài kiểm thử' });
   await savedCard.waitFor();
-  assert.deepEqual(await timestampsIn(savedCard), visibleTimestamps);
+  assert.deepEqual(await timestampsIn(savedCard), []);
   const librarySearch = page.getByRole('searchbox', { name: 'Tìm bài học' });
   await librarySearch.fill('khong ton tai');
   await page.getByRole('status').filter({ hasText: 'Không tìm thấy bài học' }).waitFor();

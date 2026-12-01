@@ -13,6 +13,7 @@ pub const JSON_LIMIT: usize = 2 * 1024 * 1024;
 pub const LESSON_LIMIT: usize = ARCHIVE_LIMIT;
 pub const IMAGE_LIMIT: usize = 10 * 1024 * 1024;
 pub const IMAGE_COUNT_LIMIT: usize = 128;
+pub const IMAGE_FIELDS: [&str; 2] = ["cover", "schoolLogo"];
 
 #[derive(Debug, Clone, Serialize)]
 pub struct ValidationError {
@@ -438,12 +439,22 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
         })
         || !localized(&lesson["title"], !draft)
         || !localized(&lesson["summary"], false)
-        || lesson
-            .get("author")
-            .is_some_and(|author| !author.is_string())
-        || lesson
-            .get("cover")
-            .is_some_and(|cover| !cover.as_str().is_some_and(image_path))
+        || ["author", "schoolName"]
+            .into_iter()
+            .any(|field| lesson.get(field).is_some_and(|value| !value.is_string()))
+        || IMAGE_FIELDS.into_iter().any(|field| {
+            lesson
+                .get(field)
+                .is_some_and(|value| !value.as_str().is_some_and(image_path))
+        })
+        || lesson.get("schoolLogoCrop").is_some_and(|crop| {
+            !crop["zoom"]
+                .as_f64()
+                .is_some_and(|zoom| (1.0..=3.0).contains(&zoom))
+                || ["x", "y"]
+                    .into_iter()
+                    .any(|axis| !crop[axis].as_f64().is_some_and(f64::is_finite))
+        })
         || !lesson["modelId"].is_string()
         || lesson.get("modelIds").is_some_and(|value| !strings(value))
         || lesson
@@ -638,9 +649,12 @@ pub fn image_paths(lesson: &Value) -> BTreeSet<String> {
         }
     }
     let mut paths = BTreeSet::new();
-    if let Some(cover) = lesson["cover"].as_str().filter(|path| image_path(path)) {
-        paths.insert(cover.to_owned());
-    }
+    paths.extend(
+        IMAGE_FIELDS
+            .into_iter()
+            .filter_map(|field| lesson[field].as_str().filter(|path| image_path(path)))
+            .map(str::to_owned),
+    );
     for text in texts {
         for locale in text["html"]
             .as_array()

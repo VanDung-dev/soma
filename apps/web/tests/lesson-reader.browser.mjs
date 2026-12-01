@@ -30,8 +30,9 @@ export async function checkLessonReader(page) {
   const start = details.getByRole('button', { name: 'Vào học', exact: true });
   await details.getByRole('heading', { name: lesson.title.vi, exact: true }).waitFor();
   assert.equal(await detailsRow.getAttribute('aria-current'), 'true');
-  assert.equal(await details.locator('.lesson-reader-summary').innerText(), lesson.summary.vi);
+  assert.equal(await details.locator('.lesson-details-read-field').filter({ has: page.locator('.lesson-reader-summary') }).innerText(), lesson.summary.vi);
   assert.equal(await details.locator('.lesson-reader-author').textContent(), `Tác giả: ${lesson.author}`);
+  assert.equal(await details.locator('.lesson-language-selector').count(), 0);
   assert(await model.isHidden());
   await start.click();
   await page.getByRole('button', { name: 'Mục trước', exact: true }).click();

@@ -3,9 +3,9 @@ import type { Catalog } from "../../catalog/types";
 import { useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { LineIcon } from "../../icons";
-import type { Lesson, LessonStep, LessonText } from "../shared/contract";
-import { emptyLessonText, lessonLanguageTag, lessonPreviewIssues, lessonQuestionDisplay, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
-import { LessonCover } from "../editor/cover";
+import type { Lesson, LessonStep } from "../shared/contract";
+import { emptyLessonText, lessonPreviewIssues, lessonQuestionDisplay, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
+import { LessonDetailsContent } from "../shared/details";
 import { lessonSectionAt, lessonSectionTitle, resolveLessonSectionScene } from "../shared/sections";
 import type { LessonReaderMode } from "../shared/sections";
 import { useLessonViewer } from "../shared/viewer";
@@ -30,7 +30,6 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   const { language, t } = useLanguage();
   const preview = mode === "preview";
   const contentLanguage = previewLocale ?? language;
-  const readText = (value: LessonText) => lessonText(value, contentLanguage, previewLocale === undefined);
   const images = useLessonImages();
   const usesModel = lesson.steps.some(step => step.kind !== "text" && step.modelIds?.length !== 0)
     && lesson.steps.some(step => step.showModel !== false && (step.kind === "text" || step.modelIds?.length !== 0));
@@ -116,12 +115,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
   }
 
   const hasStep = !showDetails && !complete;
-  const lessonTitle = readText(lesson.title) || t("lessons.untitled");
+  const lessonTitle = lessonText(lesson.title, contentLanguage, previewLocale === undefined) || t("lessons.untitled");
   const author = lesson.author?.trim();
-  const otherLanguage = contentLanguage === "vi" ? "en" : "vi";
-  const titleLanguage = lesson.title[contentLanguage].trim() ? contentLanguage
-    : !previewLocale && lesson.title[otherLanguage].trim() ? otherLanguage : language;
-  const summaryLanguage = !previewLocale && !lesson.summary[contentLanguage].trim() ? otherLanguage : contentLanguage;
   return <LessonWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={hasStep} bodyRef={body} onScroll={resize} modelRegionId={modelId}
     background={<LessonModelCanvas viewer={viewer} className="lesson-model-canvas" inactive={!modelVisible}
       busy={!modelMissing && state.building && !state.error && !sceneFailed} />}
@@ -160,23 +155,14 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLoc
         onClick={applyScene}>{t("lessons.resetStudyScene")}</button>,
     }} />}
     document={showDetails ? <LessonContentPanel className="lesson-reader-details" aria-labelledby="lesson-details-title" data-preview={preview || undefined}>
-        <div className="information-content lesson-reader-body" ref={reader}>
-          <LessonCover lesson={lesson}>
-            <span className="lesson-cover-badge"><span className="sr-only">{t("lessons.languages")}: </span>{lessonLanguageTag(lesson).replace("/", " / ").toUpperCase()}</span>
-          </LessonCover>
-          <h2 id="lesson-details-title" ref={heading} tabIndex={-1} lang={titleLanguage}>{lessonTitle}</h2>
-          <p className="lesson-reader-author">{t("lessons.author")}: {author || t("lessons.authorUnknown")}</p>
-          {lesson.summary[summaryLanguage].trim()
-            ? <div className="lesson-reader-summary lesson-rich-content" lang={summaryLanguage}
-                dangerouslySetInnerHTML={{ __html: lessonHtml(lesson.summary, summaryLanguage, images.urls, false) }} />
-            : <p className="lesson-reader-summary">{t("lessons.noDescription")}</p>}
-          {lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={() => setDetailsOpen(false)}>
+        <LessonDetailsContent mode="read" lesson={lesson} language={contentLanguage} fallback={previewLocale === undefined}
+          title={lessonTitle} ref={reader} headingRef={heading}
+          actions={lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={() => setDetailsOpen(false)}>
             {t(hasSavedProgress || index > 0 || complete ? "lessons.continue" : "lessons.start")}
           </button> : <>
             <p>{t("lessons.previewNoContent")}</p>
             <button type="button" className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>
-          </>}
-        </div>
+          </>} />
       </LessonContentPanel> : <LessonContentPanel aria-labelledby="lesson-step-title" data-preview={preview || undefined}>
         <LessonStepNavigation position={section.position}
           onPrevious={complete ? undefined : () => section.previous ? move(index - 1) : setDetailsOpen(true)}

@@ -43,9 +43,9 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 
 ## Lesson editor
 
-- `LessonDetails` renders the language and summary fields and embeds the cover editor. Both pass changes back to the lesson draft through `onChange`. [Details form](apps/web/src/lessons/editor/details.tsx)
-- `LessonCoverEditor` handles file selection, drag and drop, replacement and cropping. It adds images through the shared lesson image provider and reports the cover path and crop to the draft. Its controls and crop dialog have a dedicated stylesheet. [Cover editor](apps/web/src/lessons/editor/cover-editor.tsx) · [Editor styles](apps/web/src/lessons/editor/cover-editor.css)
-- The editor preview and library cards share cover rendering and crop bounds. Their common cover styles live in the Lessons stylesheet. [Cover rendering](apps/web/src/lessons/editor/cover.tsx) · [Shared styles](apps/web/src/lessons/style.css)
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/lessons/shared/details.tsx) · [Details editor](apps/web/src/lessons/editor/details.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/lessons/editor/cover-editor.tsx) · [Editor styles](apps/web/src/lessons/editor/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/lessons/shared/cover.tsx) · [Shared styles](apps/web/src/lessons/style.css)
 
 ## Lesson storage and sharing
 

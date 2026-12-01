@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Lesson } from "./contract";
 import { useLanguage } from "../../i18n";
-import { checkImageCollection, loadLessonImages, readLessonImage, storeLessonImages } from "./images";
+import { checkImageCollection, loadLessonImage, loadLessonImages, readLessonImage, storeLessonImages } from "./images";
 import { lessonImagePaths } from "./rich-text";
 import type { LessonImageStage } from "./archive";
 
@@ -13,6 +13,26 @@ export function useLessonImages() {
   const value = useContext(context);
   if (!value) throw new Error("Lesson image context is missing");
   return value;
+}
+
+export function useLessonImageUrl(id: string, path?: string) {
+  const urls = useContext(context)?.urls;
+  const cached = path ? urls?.get(path) : undefined;
+  const [stored, setStored] = useState<{ id: string; path: string; url: string }>();
+  useEffect(() => {
+    setStored(undefined);
+    if (!path || cached) return;
+    let active = true;
+    let url = "";
+    void loadLessonImage(id, path).then(blob => {
+      if (active && blob) {
+        url = URL.createObjectURL(blob);
+        setStored({ id, path, url });
+      }
+    }, error => { console.error("Lesson image could not be loaded", error); });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [id, path, cached]);
+  return cached ?? (stored && stored.id === id && stored.path === path ? stored.url : undefined);
 }
 
 export function LessonImageProvider({ lesson, children }: { lesson: Lesson; children: ReactNode }) {
