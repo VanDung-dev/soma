@@ -31,7 +31,10 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
   issues: ReadonlyMap<string, unknown>, initialStepId?: string) {
   const key = `soma.lesson-progress-v1:${lessonId}`;
   const preview = mode === "preview";
-  const [progress, setProgress] = useState(() => initialize_lesson_progress(storedProgress(key), preview, initialStepId));
+  const [{ progress, hasSavedProgress }, setProgress] = useState(() => {
+    const stored = storedProgress(key);
+    return { progress: initialize_lesson_progress(stored, preview, initialStepId), hasSavedProgress: !preview && stored !== "null" };
+  });
   const [unsaved, setUnsaved] = useState(false);
   const latest = useRef(progress);
   const rules = useMemo(() => steps.map(({ id, mode, questionRef, questions }) => ({
@@ -44,7 +47,7 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
     const next = update_lesson_progress(latest.current, preview ? undefined : storedProgress(key), action);
     if (next === undefined) return false;
     latest.current = next;
-    setProgress(next);
+    setProgress(current => ({ ...current, progress: next }));
     if (!preview) {
       try { localStorage.setItem(key, next); setUnsaved(false); }
       catch { setUnsaved(true); }
@@ -52,5 +55,5 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
     return true;
   }
 
-  return [playback, update, unsaved] as const;
+  return [playback, update, unsaved, hasSavedProgress] as const;
 }

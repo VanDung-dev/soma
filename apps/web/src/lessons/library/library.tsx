@@ -156,8 +156,8 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
           </LessonCover>
           <div className="lesson-card-content">
             <h3>{name}</h3>
-            <p className="lesson-card-summary">{summary}</p>
             <p className="lesson-card-author">{t("lessons.author")}: {lesson.author?.trim() || t("lessons.authorUnknown")}</p>
+            <p className="lesson-card-summary">{summary}</p>
             <LessonTimestamps lesson={lesson} />
             <div className="lesson-card-actions">
               <button type="button" className="lesson-button lesson-primary" onClick={() => onStart(lesson)}>{t("lessons.start")}<LineIcon name="arrow-small-right" /></button>

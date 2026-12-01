@@ -13,6 +13,11 @@ export async function checkLessonEditorExperience(page) {
   const writing = page.locator('#lesson-author-writing');
   const frame = page.locator('.lesson-scene-region');
   assert.equal(await page.locator('.lesson-model:visible, .lesson-rich-editor, .structure-search:visible').count(), 0, 'Lesson details are a simple card form');
+  await page.locator('.lesson-author-bar .lesson-writing-language').getByText('Tiếng Việt', { exact: true }).waitFor();
+  assert.deepEqual(await writing.locator('.lesson-details-form').evaluate(form =>
+    [...form.querySelectorAll('.lesson-details-cover, .lesson-language-selector, #lesson-write-title, #lesson-author, #lesson-write-summary')]
+      .map(element => element.id || element.className)),
+  ['lesson-details-cover', 'lesson-language-select', 'lesson-write-title', 'lesson-author', 'lesson-write-summary']);
   await page.getByLabel('Tên bài học').fill('Thông tin và từng bước');
   await page.getByLabel('Mô tả ngắn').fill('Mô tả trên thẻ bài học.');
   const cover = await readFile(new URL('../public/home/anatomy.png', import.meta.url));
@@ -27,11 +32,26 @@ export async function checkLessonEditorExperience(page) {
   const card = page.locator('.lesson-card').filter({ hasText: 'Thông tin và từng bước' });
   await card.locator('img').waitFor();
   assert(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
+  assert.equal(await card.locator('h3 + .lesson-card-author + .lesson-card-summary').count(), 1);
   await page.reload();
   await card.locator('img').waitFor();
   await card.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
   assert.equal(await page.getByLabel('Mô tả ngắn').inputValue(), details.summary.vi);
   assert.equal(await page.locator('.lesson-rich-editor').count(), 0);
+  const coverFrame = locator => locator.evaluate(node => {
+    const cover = node.getBoundingClientRect();
+    const panel = node.closest('.lesson-content-panel').getBoundingClientRect();
+    return [cover.x - panel.x, cover.y - panel.y, cover.width, cover.height].map(Math.round);
+  });
+  const editorCoverFrame = await coverFrame(writing.locator('.lesson-cover'));
+  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  const readerDetails = page.locator('.lesson-reader-details');
+  const detailsCover = readerDetails.locator('.lesson-cover');
+  await detailsCover.locator('img').waitFor();
+  assert(await detailsCover.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
+  assert.deepEqual(await coverFrame(detailsCover), editorCoverFrame);
+  assert.equal(await readerDetails.locator('h2 + .lesson-reader-author + .lesson-reader-summary').count(), 1);
+  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await addLessonSection(writing);
   await page.getByLabel('Tên mục').fill('Hai dòng');
   assert.equal(await page.locator('#lesson-author-inspector, #lesson-toggle-inspector, #lesson-scene-structures').count(), 0);
@@ -177,6 +197,7 @@ export async function checkLessonEditorExperience(page) {
     })), expected);
     await imported.goto('/lessons/hidden-only/edit');
     await imported.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await imported.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
     await imported.getByRole('heading', { name: 'Chỉ nội dung', exact: true }).waitFor();
     assert.equal(await imported.locator('.lesson-model:visible, .lesson-preview-issue').count(), 0, 'Hidden-only lessons need no 3D model');
     await imported.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();

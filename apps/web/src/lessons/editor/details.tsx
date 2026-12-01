@@ -27,6 +27,9 @@ export function LessonDetails({ lesson, language, onChange }: {
     : lesson.summary[language];
 
   return <div className="lesson-details-form">
+    <div className="lesson-details-cover">
+      <LessonCoverEditor lesson={lesson} onChange={onChange} />
+    </div>
     <div className="lesson-language-selector" id="lesson-language-select" role="group" aria-label={t("lessons.languages")}>
       <span className="lesson-details-label">{t("lessons.languages")}</span>
       <div className="lesson-language-options">
@@ -56,6 +59,11 @@ export function LessonDetails({ lesson, language, onChange }: {
         </button>
       </div>
     </div>
+    <label htmlFor="lesson-write-title" lang={language}>{translateMessage("lessons.title", language)}
+      <input id="lesson-write-title" className="lesson-write-title" value={lesson.title[language]}
+        placeholder={translateMessage("lessons.title", language)} lang={language}
+        onChange={event => onChange({ title: { ...lesson.title, [language]: event.target.value } })} />
+    </label>
     <label htmlFor="lesson-author">{t("lessons.author")}
       <input id="lesson-author" type="text" value={lesson.author ?? ""}
         onChange={event => onChange({ author: event.target.value || undefined })} />
@@ -66,9 +74,5 @@ export function LessonDetails({ lesson, language, onChange }: {
         onChange({ summary: { ...lesson.summary, [language]: event.target.value, html: html?.length ? html : undefined } });
       }} />
     </label>
-    <div className="lesson-details-cover">
-      <span className="lesson-details-label">{t("lessons.cover")}</span>
-      <LessonCoverEditor lesson={lesson} onChange={onChange} />
-    </div>
   </div>;
 }

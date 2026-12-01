@@ -318,7 +318,6 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     } finally { setExporting(false); }
   }
 
-  const title = active?.title ?? draft.title;
   const writingLabel = active
     ? writingText("lessons.stepHeading", { current: position.current,
       title: lessonSectionTitle(active, editorLanguage, writingText("lessons.untitledSection")) })
@@ -353,7 +352,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
     header={<LessonHeader title={lessonText(draft.title, language) || t("lessons.editor")}
-      subtitle={t(isDirty ? "lessons.unsaved" : "lessons.saved")} lesson={saved} headingRef={heading}
+      subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
+      lesson={saved} headingRef={heading}
       onBack={exit} backDisabled={saving}
       navigation={<button className="lesson-button lesson-primary" aria-label={t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}
           data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen} aria-busy={saving} onClick={save}>
@@ -398,25 +398,18 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     scene={null}
     document={<LessonContentPanel className={`lesson-author-document lesson-author-document--${active ? "step" : "details"}`} id="lesson-author-writing" inert={modelSettingsOpen}
         aria-label={writingLabel}>
-        <LessonStepNavigation position={active ? position : undefined}
-          onPrevious={active ? () => select(previousStep?.id) : undefined} previousDisabled={!previousStep}
-          actions={<>
-            {active && nextStep && <button className="lesson-button"
-              onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>}
-            {(!draft.steps.length || (active && !nextStep))
-              && <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>}
-          </>} />
         <p className="lesson-save-status sr-only" role="status">{saveFailed ? t("lessons.saveError") : saveNotice}</p>
-        <p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>
-        <label className={active ? "sr-only" : "lesson-details-label"} htmlFor="lesson-write-title" lang={editorLanguage}>{writingText(active ? "lessons.stepTitle" : "lessons.title")}</label>
-        <input id="lesson-write-title" className="lesson-write-title" ref={titleField} value={title[editorLanguage]}
-          placeholder={writingText(active ? "lessons.stepTitle" : "lessons.title")} lang={editorLanguage}
-          onChange={event => {
-            const value = { ...title, [editorLanguage]: event.target.value };
-            if (active) updateActive({ ...active, title: value });
-            else updateDraft({ title: value });
-          }} />
-        {!active && <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft} />}
+        {active ? <>
+          <LessonStepNavigation position={position}
+            onPrevious={() => select(previousStep?.id)} previousDisabled={!previousStep}
+            actions={nextStep
+              ? <button className="lesson-button" onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>
+              : <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>} />
+          <label className="sr-only" htmlFor="lesson-write-title" lang={editorLanguage}>{writingText("lessons.stepTitle")}</label>
+          <input id="lesson-write-title" className="lesson-write-title" ref={titleField} value={active.title[editorLanguage]}
+            placeholder={writingText("lessons.stepTitle")} lang={editorLanguage}
+            onChange={event => updateActive({ ...active, title: { ...active.title, [editorLanguage]: event.target.value } })} />
+        </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft} />}
         {active?.questionRef && <p className="model-status model-error" role="status">{t("lessons.questionFileUnavailable")}</p>}
         {active && <LessonStepTabs key={active.id}
           initialTab={() => active.mode === "questions" || lessonMode(active) === "questions" ? "questions" : "content"}
@@ -426,7 +419,10 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
           </Suspense>}
           questions={<LessonQuestionEditor questions={active.questions ?? []} locale={editorLanguage}
             onChange={questions => updateActive(withLessonSectionMode({ ...active, questions, questionRef: undefined }))} />} />}
-        {!active && !draft.steps.length && <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>}
+        {!draft.steps.length && <>
+          <LessonStepNavigation actions={<button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>} />
+          <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>
+        </>}
         {active && <div className="lesson-management-actions">
           <button type="button" className="lesson-button lesson-model-settings-trigger" ref={modelSettingsTrigger}
             aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>

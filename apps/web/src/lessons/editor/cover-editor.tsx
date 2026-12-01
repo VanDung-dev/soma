@@ -158,42 +158,40 @@ export function LessonCoverEditor({ lesson, onChange }: {
         data-dragging={dragOver}
       >
         <LessonCoverView src={coverUrl} crop={lesson.coverCrop} alt={t("lessons.cover")}>
-          <span className="lesson-cover-badge" aria-label={t("lessons.coverRatio")}>21:9</span>
+          <div className="lesson-cover-actions">
+            <button type="button" className="lesson-button lesson-primary" onClick={() => setModalOpen(true)}>
+              {t("lessons.editCover")}
+            </button>
+            <label className="lesson-button lesson-cover-upload">
+              {t("lessons.changeCover")}
+              <input
+                type="file"
+                ref={fileInputRef}
+                aria-label={t("lessons.changeCover")}
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploading}
+                onChange={event => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  handleFile(file);
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="lesson-button"
+              disabled={uploading}
+              onClick={() => onChange({ cover: undefined, coverCrop: undefined })}
+            >
+              {t("lessons.removeCover")}
+            </button>
+          </div>
           {dragOver && (
             <div className="lesson-cover-drop-replace" aria-hidden="true">
               <span>{t("lessons.coverDropActive")}</span>
             </div>
           )}
         </LessonCoverView>
-
-        <div className="lesson-cover-actions">
-          <button type="button" className="lesson-button lesson-primary" onClick={() => setModalOpen(true)}>
-            {t("lessons.editCover")}
-          </button>
-          <label className="lesson-button lesson-cover-upload">
-            {t("lessons.changeCover")}
-            <input
-              type="file"
-              ref={fileInputRef}
-              aria-label={t("lessons.changeCover")}
-              accept="image/png,image/jpeg,image/webp"
-              disabled={uploading}
-              onChange={event => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                handleFile(file);
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            className="lesson-button"
-            disabled={uploading}
-            onClick={() => onChange({ cover: undefined, coverCrop: undefined })}
-          >
-            {t("lessons.removeCover")}
-          </button>
-        </div>
       </div>
     ) : (
       <div

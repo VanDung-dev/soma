@@ -201,6 +201,7 @@ export async function checkLessonQuestions(page) {
     await student.goto('/home');
     await student.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), original);
     await student.goto('/lessons/' + original.id);
+    await student.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
     await student.getByRole('heading', { name: 'Hai câu hỏi', exact: true }).waitFor();
     await student.locator('.lesson-player-stepbar button[data-reading]').waitFor();
     await student.clock.fastForward(16_000);

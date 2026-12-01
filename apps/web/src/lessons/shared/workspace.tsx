@@ -82,7 +82,7 @@ export function LessonHeader({
     </>}
     title={<div className={`lesson-heading ${editing ? "lesson-author-heading" : "lesson-player-heading"}`}>
       <h1 className={editing ? "app-menu-title" : undefined} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
-      <span>{subtitle}</span>
+      {subtitle}
       <LessonTimestamps lesson={lesson} />
     </div>}
     actions={actions} />;
