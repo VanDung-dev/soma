@@ -39,9 +39,21 @@ export async function checkLessonBackground(page) {
   await page.evaluate(async () => {
     const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
     const proto = AnatomyViewer.prototype, original = proto.apply_study_scene, reframe = proto.reframe;
+    const finish = proto.finish_reconstruction, render = proto.render;
     proto.apply_study_scene = function(...args) { window.backgroundViewer = this; if (args[2]) window.backgroundFrame = args[2]; return original.apply(this, args); };
     proto.reframe = function(...args) { window.backgroundFrame = args; return reframe.apply(this, args); };
-    window.restoreBackgroundViewer = () => { proto.apply_study_scene = original; proto.reframe = reframe; };
+    proto.finish_reconstruction = function() {
+      const result = finish.call(this);
+      if (this === window.backgroundViewer && this.visible_count() === 0) window.backgroundFadeFinished = true;
+      return result;
+    };
+    proto.render = function() {
+      if (this === window.backgroundViewer && document.querySelector('.lesson-editor > .model-canvas')?.inert) {
+        window.firstHiddenRenderFinishedFade ??= window.backgroundFadeFinished;
+      }
+      return render.call(this);
+    };
+    window.restoreBackgroundViewer = () => { proto.apply_study_scene = original; proto.reframe = reframe; proto.finish_reconstruction = finish; proto.render = render; };
   });
   const outline = page.locator('#lesson-author-outline');
   const details = () => outline.getByRole('button', { name: 'Thông tin bài học', exact: true }).click();
@@ -74,9 +86,11 @@ export async function checkLessonBackground(page) {
       await page.locator('.lesson-editor-hud').waitFor({ state: 'visible' });
       await checkLessonResetFocus(page, 'backgroundViewer', '.lesson-editor > .model-canvas canvas');
       if (process.env.SOMA_LESSON_VISUALS) await page.screenshot({ path: `/tmp/soma-background-step-${width}.png` });
+      await page.evaluate(() => { window.backgroundFadeFinished = false; window.firstHiddenRenderFinishedFade = undefined; });
       await details();
       await page.getByLabel('Tên bài học', { exact: true }).waitFor();
       await page.waitForFunction(() => window.backgroundViewer?.visible_count() === 0);
+      assert.equal(await page.evaluate(() => window.firstHiddenRenderFinishedFade), true, 'The first inactive frame ends the model fade');
       assert(await canvas.evaluate(canvas => canvas.parentElement.inert && !canvas.getContext('webgl2').isContextLost()));
       if (process.env.SOMA_LESSON_VISUALS) await page.screenshot({ path: `/tmp/soma-background-details-${width}.png` });
     }

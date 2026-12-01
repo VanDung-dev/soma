@@ -116,8 +116,8 @@ export class StudySession {
     this.retargetExplosion();
   };
 
-  changeVisibility = (ids: string[], shown: boolean) => {
-    const visibility = this.viewer?.changeVisibility(ids, shown);
+  changeVisibility = (ids: string[], shown: boolean, immediate?: boolean) => {
+    const visibility = this.viewer?.changeVisibility(ids, shown, immediate);
     if (!visibility) return false;
     this.update({ visibleIds: this.applyVisibility(visibility) });
     return true;

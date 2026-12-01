@@ -36,7 +36,7 @@ export interface StudyViewer {
   captureView(): SceneView | undefined;
   applyScene(ids: string[], view?: SceneView): VisibilityUpdate | undefined;
   select(id: string): boolean;
-  changeVisibility(ids: string[], shown: boolean): VisibilityUpdate | undefined;
+  changeVisibility(ids: string[], shown: boolean, immediate?: boolean): VisibilityUpdate | undefined;
   focus(ids: string[], folder: boolean): VisibilityUpdate | undefined;
   setExplosion(value: number, ids: string[]): boolean;
   retargetExplosion(value: number, ids: string[]): void;

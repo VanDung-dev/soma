@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Catalog } from "../../catalog/types";
 import type { OrientationAxesHandle } from "../../viewer/orientation-axes";
 import { StudySession } from "../../viewer/session";
@@ -104,9 +104,12 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
     return () => cancelAnimationFrame(animation);
   }, [visible, resize, session]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!visible || !sceneUsable) {
+      if (state.structureIds.length) session.changeVisibility(state.structureIds, false, true);
+      return;
+    }
     if (!ready) return;
-    if (!visible || !sceneUsable) { session.changeVisibility(state.structureIds, false); return; }
     const animation = requestAnimationFrame(() => {
       if (!applyScene() && !editing) setSceneFailed(true);
     });

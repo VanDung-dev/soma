@@ -452,12 +452,16 @@ export class ViewerRuntime implements StudyViewer {
     this.publishSeparation();
   }
 
-  changeVisibility(ids: string[], shown: boolean) {
+  changeVisibility(ids: string[], shown: boolean, immediate = false) {
     this.clearSnapTarget();
     if (!shown && ids.includes(this.movingId)) this.setMoving("");
     let visibility: VisibilityUpdate | undefined;
     const success = this.operate(viewer => {
-      visibility = viewer.change_study_visibility(ids, shown, this.animationTime());
+      visibility = viewer.change_study_visibility(ids, shown, immediate ? undefined : this.animationTime());
+      if (immediate) {
+        viewer.finish_reconstruction();
+        viewer.render();
+      }
     });
     return success ? visibility : undefined;
   }
