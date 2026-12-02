@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import type { Catalog } from "../catalog/types";
 import { useCatalog } from "../catalog/use-catalog";
 import { useLanguage } from "../i18n";
 import type { Language } from "../i18n";
 import { LessonEditor } from "./editor/editor";
+import type { LessonEditorExitHandle } from "./editor/editor";
 import type { Lesson } from "./shared/contract";
 import { LessonImageProvider } from "./shared/image-context";
 import { LessonScreen } from "./shared/screen";
@@ -20,9 +21,10 @@ export function LessonWorkspace({ lesson, authoring, studyVisible, onBack }: {
     saveFailed: boolean;
     onSave: (lesson: Lesson) => Promise<boolean>;
     onDraftChange: (lesson: Lesson) => void;
+    exitRef: Ref<LessonEditorExitHandle>;
   };
   studyVisible: boolean;
-  onBack: (draft?: Lesson) => void;
+  onBack: () => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const [authoringView, setAuthoringView] = useState<AuthoringView>({ mode: "edit" });
@@ -41,7 +43,7 @@ export function LessonWorkspace({ lesson, authoring, studyVisible, onBack }: {
     if (authoringView.mode === "edit") {
       return <LessonEditor catalog={catalog} lesson={lesson} saved={authoring.saved ?? lesson} selected={selected}
         onSelect={setSelected} saving={authoring.saving} saveFailed={authoring.saveFailed} initialLocale={authoringView.language}
-        onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} onPreview={(draft, language) => {
+        onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef} onPreview={(draft, language) => {
           authoring.onDraftChange({ ...draft, createdAt: authoring.saved?.createdAt, updatedAt: authoring.saved?.updatedAt });
           setAuthoringView({ mode: "preview", language });
         }} />;

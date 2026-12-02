@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createLesson } from './lesson-editor-tools.mjs';
 
 export async function checkLessonPlayerExit(page) {
   const text = vi => ({ vi, en: vi });
@@ -48,5 +49,48 @@ export async function checkLessonPlayerExit(page) {
     await page.waitForURL(/\/lessons$/);
     assert.deepEqual(errors, []);
     assert.equal(dialogs.length, 0);
+
+    const id = await createLesson(page);
+    const editPath = new URL(page.url()).pathname;
+    const titleField = page.getByRole('textbox', { name: 'Tên bài học', exact: true });
+    await titleField.waitFor();
+    const blocksUnload = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+    assert.equal(await blocksUnload(), false);
+    await titleField.fill('Bản nháp khi chuyển trang');
+    assert.equal(await blocksUnload(), true);
+
+    const confirm = page.locator('.lesson-confirm-dialog');
+    const stay = confirm.getByRole('button', { name: 'Tiếp tục soạn bài', exact: true });
+    await page.evaluate(() => history.back());
+    await stay.click();
+    await page.waitForURL(url => url.pathname === editPath);
+    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
+
+    const home = page.locator('.module-nav a[href="/home"]');
+    await home.click();
+    await stay.click();
+    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
+
+    const key = `soma.lesson-v1:${id}`;
+    const stored = await page.evaluate(key => {
+      const stored = localStorage.getItem(key);
+      const changed = JSON.parse(stored);
+      changed.title.vi = 'Bản đã lưu ở tab khác';
+      localStorage.setItem(key, JSON.stringify(changed));
+      return stored;
+    }, key);
+    const saveAndExit = confirm.getByRole('button', { name: 'Lưu và thoát', exact: true });
+    await home.click();
+    await saveAndExit.click();
+    await page.getByRole('alert').filter({ hasText: 'Không thể lưu thay đổi trên thiết bị này.' }).waitFor();
+    assert.equal(new URL(page.url()).pathname, editPath);
+    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
+    await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [key, stored]);
+
+    await home.click();
+    await saveAndExit.click();
+    await page.waitForURL(/\/home$/);
+    assert.equal(await page.evaluate(id => JSON.parse(localStorage.getItem(`soma.lesson-v1:${id}`)).title.vi, id), 'Bản nháp khi chuyển trang');
+    assert.equal(await blocksUnload(), false);
   } finally { page.off('pageerror', onError); page.off('dialog', onDialog); }
 }

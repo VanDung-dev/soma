@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import type { Ref } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
@@ -22,7 +23,13 @@ import { restoreSavedScene } from "./saved-scene";
 
 const RichEditor = lazy(() => import("./rich-editor"));
 
-export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFailed, initialLocale, onSelect, onChange, onDraftChange, onPreview, onBack }: {
+export type LessonEditorExitHandle = {
+  hasUnstagedChanges: () => boolean;
+  isUploading: () => boolean;
+  save: () => Promise<boolean>;
+};
+
+export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFailed, initialLocale, onSelect, onChange, onDraftChange, onPreview, onBack, exitRef }: {
   catalog: Catalog;
   lesson: Lesson;
   saved: Lesson;
@@ -34,7 +41,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   onChange: (lesson: Lesson) => Promise<boolean>;
   onDraftChange?: (lesson: Lesson) => void;
   onPreview: (lesson: Lesson, locale: Language) => void;
-  onBack: (lesson: Lesson) => void;
+  onBack: () => void;
+  exitRef?: Ref<LessonEditorExitHandle>;
 }) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
@@ -45,7 +53,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [draftDirty, setDraftDirty] = useState(() => JSON.stringify(lesson) !== JSON.stringify(saved));
   const [sceneDirty, setSceneDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const { imageUpload, imageUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
+  const { imageUpload, imageUploading: coverUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
+  const [contentImageUploading, setContentImageUploading] = useState(false);
+  const imageUploading = coverUploading || contentImageUploading;
   const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
   const [orderStatus, setOrderStatus] = useState("");
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
@@ -54,6 +64,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
   const [settingsScene, setSettingsScene] = useState<LessonScene & { modelIds: string[]; visibleIds: string[]; sceneRef?: string }>();
   const settingsSceneDirty = useRef(false);
+  const originalSettingsScene = useRef<typeof settingsScene>(undefined);
   const [modelControlsHost, setModelControlsHost] = useState<HTMLDivElement | null>(null);
   const [modelActionsHost, setModelActionsHost] = useState<HTMLDivElement | null>(null);
   const modelSettingsTrigger = useRef<HTMLButtonElement>(null);
@@ -89,6 +100,18 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       titleField.current?.focus();
     }
   }, [selected]);
+
+  useImperativeHandle(exitRef, () => ({
+    hasUnstagedChanges: () => sceneDirty || hasUnappliedSettings(),
+    isUploading: () => imageUploading,
+    save: async () => {
+      if (hasUnappliedSettings()) {
+        setError(t("lessons.applyModelSettingsBeforeExit"));
+        return false;
+      }
+      return save(false);
+    },
+  }));
 
   function stage(next: Lesson) {
     editRevision.current++;
@@ -165,6 +188,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     if (!settingsScene) return;
     const live = sceneHandle.current?.capture();
     if (!live) { setError(t("lessons.sceneSaveUnavailable")); return; }
+    editRevision.current++;
     settingsSceneDirty.current = false;
     setSettingsScene({ ...settingsScene, view: live.view });
     setModelReloadVersion(value => value + 1);
@@ -196,6 +220,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     if (settingsSceneDirty.current && !live) { setError(t("lessons.sceneSaveUnavailable")); return false; }
     const [nextModelIds, targetId, nextVisibleIds] = catalog.editLessonSceneVisibility(settingsScene.modelIds, settingsScene.targetId,
       settingsScene.visibleIds, edit);
+    editRevision.current++;
     settingsSceneDirty.current = false;
     setSettingsScene({ ...settingsScene, modelIds: nextModelIds, targetId,
       visibleIds: nextVisibleIds, view: live?.view ?? settingsScene.view, sceneRef: undefined });
@@ -203,6 +228,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   }
 
   function replaceSettingsScene(source: LessonScene, ids: string[], sceneRef?: string) {
+    editRevision.current++;
     settingsSceneDirty.current = false;
     setError("");
     setRevealPart(undefined);
@@ -215,8 +241,10 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     const live = sceneDirty ? sceneHandle.current?.capture() : undefined;
     if (!stageSceneDraft()) return;
     settingsSceneDirty.current = false;
-    setSettingsScene({ modelIds: [...modelIds], targetId: sceneTargetId,
-      visibleIds: [...(live?.visibleIds ?? visibleIds)], view: live?.view ?? scene?.view, sceneRef: active?.sceneRef });
+    const initial = { modelIds: [...modelIds], targetId: sceneTargetId,
+      visibleIds: [...(live?.visibleIds ?? visibleIds)], view: live?.view ?? scene?.view, sceneRef: active?.sceneRef };
+    originalSettingsScene.current = initial;
+    setSettingsScene(initial);
     setModelSettingsOpen(true);
   }
 
@@ -224,9 +252,14 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     setModelSettingsOpen(false);
     setSettingsScene(undefined);
     settingsSceneDirty.current = false;
+    originalSettingsScene.current = undefined;
     setRevealPart(undefined);
     setResetVersion(value => value + 1);
     requestAnimationFrame(() => (modelSettingsTrigger.current ?? heading.current)?.focus({ preventScroll: true }));
+  }
+
+  function hasUnappliedSettings() {
+    return modelSettingsOpen && (settingsSceneDirty.current || settingsScene !== originalSettingsScene.current);
   }
 
   function select(id?: string) {
@@ -235,12 +268,6 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     setSaveNotice("");
     setRevealPart(undefined);
     onSelect(id);
-  }
-
-  function exit() {
-    if (saving || imageUploading) return;
-    const current = stageSceneDraft();
-    if (current) onBack(current);
   }
 
   function preview() {
@@ -258,19 +285,19 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     replaceSettingsScene(source, copiedModels);
   }
 
-  async function save() {
-    if (saving || imageUploading) return;
+  async function save(captureUnchanged: boolean) {
+    if (saving || imageUploading) return false;
     const revision = editRevision.current;
-    const capturedDraft = captureSceneDraft(true);
-    if (!capturedDraft) return;
+    const capturedDraft = captureSceneDraft(captureUnchanged);
+    if (!capturedDraft) return false;
     const nextDraft = capturedDraft === draft ? draft : { ...capturedDraft, preloadModelIds: undefined };
     const success = await onChange(nextDraft);
-    if (success && editRevision.current === revision) {
-      setDraft(nextDraft);
-      setDraftDirty(false);
-      setSceneDirty(false);
-      setSaveNotice(t("lessons.lessonSaved"));
-    }
+    if (!success || editRevision.current !== revision) return false;
+    setDraft(nextDraft);
+    setDraftDirty(false);
+    setSceneDirty(false);
+    setSaveNotice(t("lessons.lessonSaved"));
+    return true;
   }
 
   function add() {
@@ -350,8 +377,11 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       sectionId={active?.id ?? draft.id} sceneRef={sceneHandle}
       revealPart={revealPart}
       onHideStructures={ids => modelSettingsOpen ? updateSettingsVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
-      onSceneChange={() => { if (modelSettingsOpen) settingsSceneDirty.current = true;
-        else { editRevision.current++; setSceneDirty(true); setSaveNotice(""); } }}
+      onSceneChange={() => {
+        editRevision.current++;
+        if (modelSettingsOpen) settingsSceneDirty.current = true;
+        else { setSceneDirty(true); setSaveNotice(""); }
+      }}
       onReloadModel={reloadModel} reloadVersion={modelReloadVersion} resetVersion={resetVersion}
       frame={sceneFrame} settingsControlsHost={modelControlsHost}
       settingsActionsHost={modelActionsHost}
@@ -359,9 +389,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     header={<LessonHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
       subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
       lesson={saved} headingRef={heading}
-      onBack={exit} backDisabled={saving || imageUploading}
+      onBack={onBack} backDisabled={saving || imageUploading}
       navigation={<button className="lesson-button lesson-primary" aria-label={t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}
-          data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen || imageUploading} aria-busy={saving} onClick={save}>
+          data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen || imageUploading} aria-busy={saving} onClick={() => void save(true)}>
           <span className="lesson-action-full">{t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}</span>
           <span className="lesson-action-short">{t(isDirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
         </button>}
@@ -419,6 +449,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
           initialTab={() => active.mode === "questions" || lessonMode(active) === "questions" ? "questions" : "content"}
           content={<Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>
             <RichEditor key={editorLanguage} value={active.instruction} language={editorLanguage} label={writingText("lessons.instruction")}
+              onImageUploadingChange={setContentImageUploading}
               onChange={instruction => updateActive(withLessonSectionMode({ ...active, instruction }))} />
           </Suspense>}
           questions={<LessonQuestionEditor questions={active.questions ?? []} locale={editorLanguage}

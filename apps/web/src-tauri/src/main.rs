@@ -10,12 +10,62 @@ mod window_minimum;
 #[cfg(any(target_os = "windows", test))]
 mod windows_size;
 
-use tauri::{AppHandle, Manager};
+use std::sync::Mutex;
+use tauri::{AppHandle, Manager, State, WebviewWindow, WindowEvent, ipc::Channel};
 #[cfg(target_os = "macos")]
 use tauri::{
-    WebviewWindow, Wry,
-    menu::{AboutMetadata, Menu, MenuItemKind, PredefinedMenuItem},
+    Wry,
+    menu::{AboutMetadata, Menu, MenuItem, MenuItemKind, PredefinedMenuItem},
 };
+
+#[cfg(target_os = "macos")]
+const QUIT_MENU_ID: &str = "soma-quit";
+
+#[derive(Default)]
+struct ExitRequests(Mutex<Option<Channel<bool>>>);
+
+impl ExitRequests {
+    fn request(&self, quit: bool) -> bool {
+        let Some(listener) = self.0.lock().ok().and_then(|listener| listener.clone()) else {
+            return false;
+        };
+        if let Err(error) = listener.send(quit) {
+            eprintln!("Could not request Soma exit confirmation: {error}");
+        }
+        true
+    }
+}
+
+#[tauri::command]
+fn listen_for_app_exit(
+    window: WebviewWindow,
+    on_request: Channel<bool>,
+    requests: State<'_, ExitRequests>,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the main window can listen for app exit".into());
+    }
+    let mut listener = requests
+        .inner()
+        .0
+        .lock()
+        .map_err(|error| error.to_string())?;
+    *listener = Some(on_request);
+    Ok(())
+}
+
+#[tauri::command]
+fn finish_app_exit(window: WebviewWindow, quit: bool) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Only the main window can confirm app exit".into());
+    }
+    if quit {
+        window.app_handle().exit(0);
+        Ok(())
+    } else {
+        window.destroy().map_err(|error| error.to_string())
+    }
+}
 
 #[tauri::command]
 fn get_catalog() -> Result<String, String> {
@@ -146,6 +196,13 @@ fn macos_menu(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
         )?;
         soma_menu.remove_at(0)?;
         soma_menu.insert(&about, 0)?;
+        let items = soma_menu.items()?;
+        if let Some(MenuItemKind::Predefined(quit)) = items.last() {
+            let quit =
+                MenuItem::with_id(app, QUIT_MENU_ID, quit.text()?, true, Some("CmdOrCtrl+Q"))?;
+            soma_menu.remove_at(items.len() - 1)?;
+            soma_menu.append(&quit)?;
+        }
     }
     Ok(menu)
 }
@@ -153,9 +210,22 @@ fn macos_menu(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
 fn main() -> Result<(), tauri::Error> {
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
-    let builder = builder.menu(macos_menu);
+    let builder = builder.menu(macos_menu).on_menu_event(|app, event| {
+        if event.id() == QUIT_MENU_ID && !app.state::<ExitRequests>().request(true) {
+            app.exit(0);
+        }
+    });
 
     builder
+        .manage(ExitRequests::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+                && window.state::<ExitRequests>().request(false)
+            {
+                api.prevent_close();
+            }
+        })
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -165,6 +235,8 @@ fn main() -> Result<(), tauri::Error> {
             settings::save_setting,
             get_catalog,
             open_attribution,
+            listen_for_app_exit,
+            finish_app_exit,
             wikipedia::wikipedia_proxy_url,
             lessons::list_saved_lessons,
             lessons::save_lesson,

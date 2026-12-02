@@ -89,6 +89,7 @@
     "lessons.saveLessonShort": {"vi":"Lưu","en":"Save"},
     "lessons.lessonSaved": {"vi":"Đã lưu bài học trên thiết bị.","en":"Lesson saved on this device."},
     "lessons.sceneSaveUnavailable": {"vi":"Đợi mô hình tải xong và khôi phục các bộ phận đã di chuyển trước khi lưu cảnh.","en":"Wait for the model to load and restore moved parts before saving the scene."},
+    "lessons.applyModelSettingsBeforeExit": {"vi":"Áp dụng thay đổi trong Thiết lập 3D trước khi lưu và thoát.","en":"Apply your changes in 3D settings before saving and exiting."},
     "lessons.sceneFileUnavailable": {"vi":"Không đọc được file cảnh 3D của mục này.","en":"The 3D scene file for this section could not be read."},
     "lessons.questionFileUnavailable": {"vi":"Không đọc được file câu hỏi của mục này.","en":"The question file for this section could not be read."},
     "lessons.isolatePart": {"vi":"Xem riêng bộ phận","en":"Isolate structure"},

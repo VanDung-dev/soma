@@ -47,8 +47,9 @@ const extraToolGroups = [
   },
 ] as const;
 
-export default function RichEditor({ value, language, label, onChange }: {
+export default function RichEditor({ value, language, label, onChange, onImageUploadingChange }: {
   value: LessonText; language: Language; label: string; onChange: (value: LessonText) => void;
+  onImageUploadingChange: (uploading: boolean) => void;
 }) {
   const { t, language: interfaceLanguage } = useLanguage();
   const images = useLessonImages();
@@ -84,6 +85,7 @@ export default function RichEditor({ value, language, label, onChange }: {
       const instance = editor;
       if (!sources.length || !instance || uploading) return;
       uploading = true;
+      onImageUploadingChange(true);
       instance.e.fire("updateToolbar");
       setImageFailed(false);
       try {
@@ -108,6 +110,7 @@ export default function RichEditor({ value, language, label, onChange }: {
       } finally {
         uploading = false;
         if (!disposed) {
+          onImageUploadingChange(false);
           setImageStage(undefined);
           instance.e.fire("updateToolbar");
         }
@@ -336,12 +339,13 @@ export default function RichEditor({ value, language, label, onChange }: {
     }
     return () => {
       disposed = true;
+      if (uploading) onImageUploadingChange(false);
       disposeToolbars?.();
       input.removeEventListener("change", insertImage);
       editor?.editor.removeEventListener("drop", onDrop, true);
       editor?.destruct();
     };
-  }, [labelId, language, interfaceLanguage, t]);
+  }, [labelId, language, interfaceLanguage, onImageUploadingChange, t]);
 
   return <div className="lesson-rich-editor">
     <span id={labelId} hidden>{label}</span>

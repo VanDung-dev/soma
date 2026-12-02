@@ -1,9 +1,11 @@
-import { useEffect, useEffectEvent, useState, type MouseEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LanguageProvider } from "./i18n";
 import { HomePage } from "./home/page";
 import { GamesPage } from "./games/page";
 import { LessonsPage } from "./lessons/page";
+import { useLessonHostExit } from "./lessons/exit";
+import type { LessonExitGuard } from "./lessons/exit";
 import { lessonEditId, lessonViewId } from "./lessons/routes";
 import { AnatomyPage } from "./anatomy/page";
 import "./viewer/style.css";
@@ -28,18 +30,55 @@ function AppRoute() {
   const workspace = workspacePath ? pageAtPath(workspacePath) : null;
   const settings = page === "settings";
   const desktop = isTauri();
+  const editId = lessonEditId(workspacePath);
+  const lessonExit = useRef<LessonExitGuard>(null);
+  const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
+  const historyUrl = useRef(window.location.href);
+  const checkingHistoryExit = useRef(false);
   const fontSize = useFontSize();
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || workspace === "anatomy");
+  useLessonHostExit(lessonExit, !!editId, desktop);
+
+  function exitGuardFor(next: string) {
+    if (!editId || pageAtPath(next) === "settings" || lessonEditId(next) === editId) return;
+    const guard = lessonExit.current;
+    if (guard?.needsAttention()) return guard;
+  }
+
+  const syncHistory = useEffectEvent(async () => {
+    if (checkingHistoryExit.current) return;
+    const guard = exitGuardFor(window.location.pathname);
+    if (guard) {
+      checkingHistoryExit.current = true;
+      try {
+        if (!await guard.confirmExit()) {
+          const nextPosition: number | undefined = window.history.state?.somaPosition;
+          if (nextPosition !== undefined && nextPosition !== historyPosition.current) {
+            window.history.go(historyPosition.current - nextPosition);
+          } else {
+            window.history.replaceState({ ...window.history.state, somaPosition: historyPosition.current }, "", historyUrl.current);
+          }
+          return;
+        }
+      } finally {
+        checkingHistoryExit.current = false;
+      }
+    }
+    const next = window.location.pathname;
+    historyPosition.current = window.history.state?.somaPosition ?? 0;
+    historyUrl.current = window.location.href;
+    setRoute(current => ({ path: next, workspacePath: pageAtPath(next) === "settings" ? current.workspacePath : next,
+      section: settingsSectionAt(window.location.hash) }));
+  });
   useEffect(() => {
-    const sync = () => {
-      const next = window.location.pathname;
-      setRoute(current => ({ path: next, workspacePath: pageAtPath(next) === "settings" ? current.workspacePath : next,
-        section: settingsSectionAt(window.location.hash) }));
-    };
+    if (!desktop && window.history.state?.somaPosition === undefined) {
+      window.history.replaceState({ ...window.history.state, somaPosition: historyPosition.current }, "");
+    }
+    const sync = () => { void syncHistory(); };
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
-  }, []);
+  }, [desktop]);
   const goTo = (next: string, nextSection: SettingsSection = "interface") => {
     const opensSettings = pageAtPath(next) === "settings";
     if (next === path && (!opensSettings || nextSection === section)) {
@@ -48,7 +87,11 @@ function AppRoute() {
     }
     if (!desktop) {
       if (settings && opensSettings) window.history.replaceState(window.history.state, "", settingsHref(nextSection));
-      else window.history.pushState(opensSettings ? { settingsFrom: workspacePath } : null, "", opensSettings ? settingsHref(nextSection) : next);
+      else {
+        const somaPosition = ++historyPosition.current;
+        window.history.pushState({ somaPosition, settingsFrom: opensSettings ? workspacePath : undefined }, "", opensSettings ? settingsHref(nextSection) : next);
+      }
+      historyUrl.current = window.location.href;
     }
     if (opensSettings) {
       for (const popover of document.querySelectorAll<HTMLElement>('.model-space [popover="auto"]:popover-open')) popover.hidePopover();
@@ -91,15 +134,22 @@ function AppRoute() {
       return;
     }
     if (link.target && link.target !== "_self") return;
-    if (!nextPage || (!desktop && !settings && nextPage !== "settings")) return;
+    const guard = exitGuardFor(url.pathname);
+    if (!nextPage || (!desktop && !settings && nextPage !== "settings" && !guard)) return;
     event.preventDefault();
     if (settings && link.classList.contains("module-settings")) { closeSettings(); return; }
-    goTo(url.pathname, settingsSectionAt(url.hash));
-    event.currentTarget.querySelector<HTMLAnchorElement>(`.module-nav a[href="/${nextPage}"]`)?.focus({ preventScroll: true });
+    const navLink = event.currentTarget.querySelector<HTMLAnchorElement>(`.module-nav a[href="/${nextPage}"]`);
+    const navigateToLink = () => {
+      goTo(url.pathname, settingsSectionAt(url.hash));
+      navLink?.focus({ preventScroll: true });
+    };
+    if (guard) void guard.confirmExit().then(allowed => { if (allowed) navigateToLink(); });
+    else navigateToLink();
   };
   return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}>
     <ModuleLayout page={page} onClick={navigate} settings={settings ? <SettingsPage section={section} fontSize={fontSize} /> : undefined}>
-    {Page ? <Page /> : workspace === "lessons" ? <LessonsPage editId={lessonEditId(workspacePath)} viewId={lessonViewId(workspacePath)} studyVisible={!settings} navigate={goTo} />
+    {Page ? <Page /> : workspace === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(workspacePath)}
+      studyVisible={!settings} navigate={goTo} exitRef={lessonExit} />
       : workspacePath && <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     </ModuleLayout>
   </CameraDevicesContext></GraphicsSettingsContext>;

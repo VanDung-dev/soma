@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Ref } from "react";
 import { getContent } from "../core";
 import { useLanguage } from "../i18n";
 import { emptyLessonText, LessonValidationError, lessonText, readLesson } from "./shared/contract";
@@ -12,14 +13,16 @@ import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLesso
 import { LessonImportIcon, LessonLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
 import { LessonScreen } from "./shared/screen";
+import type { LessonEditorExitHandle } from "./editor/editor";
+import type { LessonExitGuard } from "./exit";
 
-type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void };
+type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
 
 export function LessonsPage(props: LessonsPageProps) {
   return <LessonConfirmProvider><LessonsPageContent {...props} /></LessonConfirmProvider>;
 }
 
-function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsPageProps) {
+function LessonsPageContent({ editId, viewId, studyVisible, navigate, exitRef }: LessonsPageProps) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -33,6 +36,9 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
   const [exportingId, setExportingId] = useState<string>();
   const importBusy = useRef(false);
   const saveBusy = useRef(false);
+  const exitBusy = useRef(false);
+  const editorExit = useRef<LessonEditorExitHandle>(null);
+  const draftRevision = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -53,8 +59,10 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
   const activeId = editId || viewId;
   const editing = !!editId;
   const savedLesson = lessons.find(item => item.id === activeId);
-  const draft = editing && pending?.id === activeId ? pending : savedLesson;
+  const unsavedDraft = editing && pending?.id === editId ? pending : undefined;
+  const draft = unsavedDraft ?? savedLesson;
   useEffect(() => { title.current?.focus(); }, [editId, viewId]);
+  useImperativeHandle(exitRef, () => ({ needsAttention: needsExitAttention, confirmExit }));
 
   async function update(next: Lesson) {
     if (saveBusy.current) return false;
@@ -142,24 +150,48 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
     }
   }
 
-  async function leave(currentDraft?: Lesson) {
-    if (saveBusy.current) return;
-    const currentSaved = lessons.find(item => item.id === activeId);
-    const unsavedDraft = currentDraft ?? pending;
-    const hasUnsaved = unsavedDraft && (!currentSaved || JSON.stringify({ ...unsavedDraft, version: currentSaved.version }) !== JSON.stringify(currentSaved));
-    if (error === "save" || hasUnsaved) {
+  function stageDraft(next: Lesson) {
+    draftRevision.current++;
+    setPending(next);
+  }
+
+  function needsExitAttention() {
+    const hasUnsaved = unsavedDraft && (!savedLesson || JSON.stringify({ ...unsavedDraft, version: savedLesson.version }) !== JSON.stringify(savedLesson));
+    return editing && !!(exitBusy.current || saveBusy.current || error === "save" || hasUnsaved
+      || editorExit.current?.hasUnstagedChanges() || editorExit.current?.isUploading());
+  }
+
+  async function confirmExit() {
+    if (!needsExitAttention()) return true;
+    if (exitBusy.current || saveBusy.current || editorExit.current?.isUploading()) return false;
+    exitBusy.current = true;
+    try {
       const choice = await confirm(t("lessons.confirmDiscard"), t("lessons.exitWithoutSaving"), t("lessons.saveAndExit"), t("lessons.continueEditing"));
-      if (!choice) return;
-      if (choice === "save" && (!unsavedDraft || !await update(unsavedDraft))) return;
+      if (!choice) return false;
+      if (choice === "save") {
+        const revision = draftRevision.current;
+        const editor = editorExit.current;
+        const saved = editor ? await editor.save() : unsavedDraft && await update(unsavedDraft);
+        if (!saved || draftRevision.current !== revision || editorExit.current?.isUploading()) return false;
+      }
+      setPending(undefined);
+      setError(undefined);
+      return true;
+    } finally {
+      exitBusy.current = false;
     }
-    setPending(undefined);
-    setError(undefined);
-    navigate("/lessons");
+  }
+
+  async function leave() {
+    if (await confirmExit()) {
+      setError(undefined);
+      navigate("/lessons");
+    }
   }
 
   return <>
     {draft ? <LessonWorkspace key={draft.id} lesson={draft} studyVisible={studyVisible} onBack={leave}
-      authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: setPending } : undefined} />
+      authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
       : <LessonScreen mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>
           <h1 ref={title} tabIndex={-1}>{t("module.lessons")}</h1>
