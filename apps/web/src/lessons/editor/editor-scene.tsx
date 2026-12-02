@@ -7,7 +7,8 @@ import { useCatalog } from "../../catalog/use-catalog";
 import { ViewerHoldProgress } from "../../viewer/viewer-status";
 import { useLanguage } from "../../i18n";
 import type { SceneView } from "../../viewer/contracts";
-import type { LessonScene } from "../shared/contract";
+import { lessonSceneStep } from "../shared/contract";
+import type { Lesson, LessonScene } from "../shared/contract";
 import { useLessonViewer } from "../shared/viewer";
 import { LessonModelHud } from "../shared/model-hud";
 import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
@@ -27,6 +28,13 @@ type SceneProps = {
 };
 
 export type EditorSceneHandle = { capture: () => { view: SceneView; visibleIds: string[] } | undefined; resize: () => void };
+
+export function resolveEditorScene(lesson: Lesson, index: number): LessonScene | undefined {
+  const step = lesson.steps[index];
+  if (step && step.kind !== "text") return step;
+  const modelId = lesson.modelIds?.[0] || lesson.modelId;
+  return lessonSceneStep(lesson, Math.max(0, index)) ?? lesson.scene ?? (modelId ? { targetId: modelId } : undefined);
+}
 
 export function EditorScene(props: SceneProps) {
   const { t } = useLanguage();

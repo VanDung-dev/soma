@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LessonStep } from "../shared/contract";
+import type { LessonLocale } from "../shared/locale";
 import { lessonSectionTitle } from "../shared/sections";
 import { LessonSectionList } from "../shared/workspace";
 import { useLanguage } from "../../i18n";
@@ -8,10 +9,11 @@ import { useLanguage } from "../../i18n";
 type Drag = { id: string; from: number; to: number; slot: number; pointer?: number; x: number; y: number;
   preview?: { width: number; height: number; offsetX: number; offsetY: number } };
 
-export function LessonOutline({ steps, selected, onSelect, onMove, onRemove }: {
-  steps: LessonStep[]; selected?: string; onSelect: (id: string) => void; onMove: (from: number, to: number) => void; onRemove: () => void;
+export function LessonOutline({ steps, selected, locale, onSelect, onMove, onRemove }: {
+  steps: LessonStep[]; selected?: string; locale: LessonLocale;
+  onSelect: (id: string) => void; onMove: (from: number, to: number) => void; onRemove: () => void;
 }) {
-  const { language, t } = useLanguage();
+  const { t } = useLanguage();
   const list = useRef<HTMLOListElement>(null);
   const dragging = useRef<Drag | undefined>(undefined);
   const frame = useRef(0);
@@ -64,7 +66,7 @@ export function LessonOutline({ steps, selected, onSelect, onMove, onRemove }: {
   }
   return <>
     <p id="lesson-drag-instructions" className="sr-only">{t("lessons.dragInstructions")}</p>
-    <LessonSectionList steps={steps} selected={selected} language={language} onSelect={onSelect} ref={list} onKeyDown={event => {
+    <LessonSectionList steps={steps} selected={selected} locale={locale} onSelect={onSelect} ref={list} onKeyDown={event => {
       if (event.key === "Escape" && dragging.current) { event.preventDefault(); cancel(); }
       else if ((event.key === "Delete" || event.key === "Backspace") && !event.repeat && !event.nativeEvent.isComposing
         && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !dragging.current
@@ -121,7 +123,7 @@ export function LessonOutline({ steps, selected, onSelect, onMove, onRemove }: {
       style={{ left: drag.x - drag.preview.offsetX, top: drag.y - drag.preview.offsetY, width: drag.preview.width, height: drag.preview.height }}>
       <span className="lesson-drag-handle"><span>⠿</span></span>
       <div className="lesson-outline-row">
-        <strong className="lesson-outline-label">{lessonSectionTitle(draggedStep, language, t("lessons.untitledSection"))}</strong>
+        <strong className="lesson-outline-label">{lessonSectionTitle(draggedStep, locale, t("lessons.untitledSection"))}</strong>
       </div>
     </div>, document.body)}
     <p className="sr-only" role="status">{drag ? t("lessons.dragPosition", { position: drag.to + 1, total: steps.length }) : ""}</p>

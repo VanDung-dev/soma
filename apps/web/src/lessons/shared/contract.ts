@@ -1,6 +1,7 @@
 import * as content from "../../content/content.js";
 import type { Language } from "../../i18n";
 import type { SceneView } from "../../viewer/contracts";
+import { lessonTextLanguage } from "./locale.ts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
 
@@ -52,8 +53,8 @@ export class LessonValidationError extends Error {
   }
 }
 
-export function lessonText(value: LessonText, language: "vi" | "en", fallback = true) {
-  return value[language].trim() || (fallback ? value[language === "vi" ? "en" : "vi"].trim() : "");
+export function lessonText(value: LessonText, language: Language, fallback = true) {
+  return value[lessonTextLanguage(value, language, fallback)].trim();
 }
 
 export function lessonLanguageTag(lesson: Lesson): "vi" | "en" | "vi/en" {

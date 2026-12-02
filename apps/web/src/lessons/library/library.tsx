@@ -6,6 +6,7 @@ import { AlertCard } from "../../pages/alert-card";
 import { LessonCoverMedia } from "../shared/cover";
 import type { Lesson } from "../shared/contract";
 import { lessonText } from "../shared/contract";
+import { lessonDisplayLocale } from "../shared/locale";
 import { lessonPlainText } from "../shared/rich-text";
 import "./library.css";
 
@@ -39,10 +40,12 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
   const [fileError, setFileError] = useState("");
   const [notice, setNotice] = useState("");
   const busy = loading || saving || importing;
+  const locale = lessonDisplayLocale(language);
+  const lessonTitle = (lesson: Lesson) => lessonText(lesson.title, locale.language, locale.fallback) || t("lessons.untitled");
   const terms = searchable(query).trim().split(/\s+/).filter(Boolean);
   const matching = !terms.length ? lessons : lessons.filter(lesson => {
     const content = searchable([lesson.title.vi, lesson.title.en, lesson.author ?? "", lessonPlainText(lesson.summary, "vi"), lessonPlainText(lesson.summary, "en"),
-      lessonText(lesson.title, language) || t("lessons.untitled")].join(" "));
+      lessonTitle(lesson)].join(" "));
     return terms.every(term => content.includes(term));
   });
   async function receiveFiles(files: File[]) {
@@ -56,7 +59,7 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
     const lesson = await onImport(files[0]!);
     if (lesson) {
       setQuery("");
-      setNotice(t("lessons.imported", { name: lessonText(lesson.title, language) || t("lessons.untitled") }));
+      setNotice(t("lessons.imported", { name: lessonTitle(lesson) }));
     }
   }
   const dropFiles = useEffectEvent((files: File[]) => { void receiveFiles(files); });
@@ -146,10 +149,10 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
       {lessons.length > 0 && <button type="button" className="lesson-button" onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}
     </div> : <ul className="lesson-library">
       {matching.map(lesson => {
-        const name = lessonText(lesson.title, language) || t("lessons.untitled");
+        const name = lessonTitle(lesson);
         const schoolName = lesson.schoolName?.trim();
         return <li className="lesson-card" key={lesson.id}>
-          <LessonCoverMedia lesson={lesson} className="lesson-card-media" />
+          <LessonCoverMedia variant="card" lesson={lesson} />
           <div className="lesson-card-content">
             <h3>{name}</h3>
             {schoolName && <div className="lesson-school">{schoolName}</div>}

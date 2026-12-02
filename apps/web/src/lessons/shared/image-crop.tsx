@@ -1,8 +1,13 @@
 import { useState } from "react";
 import type { LessonImageCrop } from "./contract";
 
-export const lessonCoverAspect = 21 / 9;
-export const lessonLogoAspect = 1;
+export const lessonMediaFields = {
+  cover: { cropField: "coverCrop", frameAspect: 21 / 9 },
+  schoolLogo: { cropField: "schoolLogoCrop", frameAspect: 1 },
+} as const;
+
+export type LessonImageField = keyof typeof lessonMediaFields;
+
 export const defaultImageCrop: LessonImageCrop = { zoom: 1, x: 0, y: 0 };
 
 function imageDimensions(imageAspect: number | undefined, frameAspect: number) {

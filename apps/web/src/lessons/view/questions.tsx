@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { useLanguage } from "../../i18n";
-import type { Language } from "../../i18n";
 import type { LessonQuestionDisplay } from "../shared/contract";
+import type { LessonLocale } from "../shared/locale";
 import { lessonText, selectLessonAnswer } from "../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { lessonHtml } from "../shared/rich-text";
@@ -32,15 +32,14 @@ export function useLessonQuestionAttempt(stepId: string, questions: readonly Les
   };
 }
 
-export function LessonQuestions({ stepId, questions, previewLocale, disabled, attempt }: {
+export function LessonQuestions({ stepId, questions, locale: { language, fallback }, disabled, attempt }: {
   stepId: string;
   questions: readonly LessonQuestionDisplay[];
-  previewLocale?: Language;
+  locale: LessonLocale;
   disabled: boolean;
   attempt: ReturnType<typeof useLessonQuestionAttempt>;
 }) {
-  const { language, t } = useLanguage();
-  const contentLanguage = previewLocale ?? language;
+  const { t } = useLanguage();
   const images = useLessonImages();
   const headingPrefix = useId();
   const { selections, checked, correctIds, select } = attempt;
@@ -54,8 +53,8 @@ export function LessonQuestions({ stepId, questions, previewLocale, disabled, at
       const revealed = checked && canSubmit;
       const correct = revealed && correctIds.has(question.id);
       const headingId = `${headingPrefix}-${question.id}`;
-      const prompt = lessonText(question.prompt, contentLanguage, previewLocale === undefined);
-      const explanation = revealed ? lessonHtml(question.explanation, contentLanguage, images.urls, previewLocale === undefined).trim() : "";
+      const prompt = lessonText(question.prompt, language, fallback);
+      const explanation = revealed ? lessonHtml(question.explanation, language, images.urls, fallback).trim() : "";
       return <section className="lesson-question" key={key} aria-labelledby={headingId}>
         <h3 id={headingId}>{t("lessons.questionNumber", { number: index + 1 })}</h3>
         <fieldset className="lesson-choices" disabled={disabled || checked || !canSubmit} aria-labelledby={prompt ? undefined : headingId}

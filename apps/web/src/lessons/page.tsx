@@ -11,6 +11,7 @@ import "./shared/rich-content.css";
 import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./shared/images";
 import { LessonImportIcon, LessonLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
+import { LessonScreen } from "./shared/screen";
 
 type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void };
 
@@ -159,7 +160,7 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
   return <>
     {draft ? <LessonWorkspace key={draft.id} lesson={draft} studyVisible={studyVisible} onBack={leave}
       authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: setPending } : undefined} />
-      : <main className="lessons-screen" data-library={!activeId} data-editor={editing} data-player={!!viewId && !editing}>
+      : <LessonScreen mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>
           <h1 ref={title} tabIndex={-1}>{t("module.lessons")}</h1>
           <p role={loading ? "status" : "alert"}>{t(loading ? "lessons.loading" : error === "load" ? "lessons.indexError" : "lessons.notFound")}</p>
@@ -171,7 +172,7 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
           saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(lessonViewPath(lesson.id))}
           onEdit={lesson => { setError(pending?.id === lesson.id ? "save" : undefined); navigate(lessonEditPath(lesson.id)); }}
           onExport={lesson => { void handleExport(lesson); }} onRemove={remove} />}
-      </main>}
+      </LessonScreen>}
     {!activeId && dragging && <div className="lesson-library-drop-overlay" role="status">
       <span className="lesson-import-symbol" aria-hidden="true"><LessonImportIcon /></span><strong>{t(importing ? "lessons.importing" : loading ? "lessons.loading" : "lessons.dropToImport")}</strong><span>{t("lessons.importFileHint")}</span>
     </div>}

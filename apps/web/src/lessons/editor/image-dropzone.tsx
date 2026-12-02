@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { DragEvent, Ref } from "react";
 import { useLanguage } from "../../i18n";
+import { lessonMediaFields } from "../shared/image-crop";
+import type { LessonImageField } from "../shared/image-crop";
 
 export function useLessonImageDrop(onFile: (file: File) => void, disabled: boolean) {
   const [dragging, setDragging] = useState(false);
@@ -41,10 +43,10 @@ export function LessonImageInput({ label, disabled, onFile, ref }: {
     }} />;
 }
 
-export function LessonImageDropzone({ label, action, square, disabled, onFile, ref }: {
+export function LessonImageDropzone({ label, action, field, disabled, onFile, ref }: {
   label: string;
   action: string;
-  square?: boolean;
+  field: LessonImageField;
   disabled: boolean;
   onFile: (file: File) => void;
   ref?: Ref<HTMLButtonElement>;
@@ -55,8 +57,8 @@ export function LessonImageDropzone({ label, action, square, disabled, onFile, r
 
   return <>
     <LessonImageInput ref={input} label={label} disabled={disabled} onFile={onFile} />
-    <button ref={ref} type="button" className={`lesson-cover-dropzone${square ? " lesson-cover-dropzone--logo" : ""}`}
-      {...dropProps} data-dragging={dragging || undefined} disabled={disabled}
+    <button ref={ref} type="button" className={`lesson-cover-dropzone${field === "schoolLogo" ? " lesson-cover-dropzone--logo" : ""}`}
+      {...dropProps} style={{ aspectRatio: lessonMediaFields[field].frameAspect }} data-dragging={dragging || undefined} disabled={disabled}
       aria-label={action} onClick={() => input.current?.click()}>
       <span className="lesson-cover-dropzone-inner">
         <strong>{dragging ? t("lessons.coverDropActive") : action}</strong>

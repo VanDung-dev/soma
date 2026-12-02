@@ -5,12 +5,6 @@
 .lesson-library { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; max-width: 960px; margin: 0; padding: 0; list-style: none; }
 .lesson-card { padding: 20px; border-radius: var(--panel-radius); background: var(--panel-bg); box-shadow: inset 0 0 0 1px var(--line); }
 .lesson-card p, .lesson-step p { line-height: 1.55; }
-.lesson-cover, .lesson-cover-dropzone, .lesson-logo-preview { display: block; width: 100%; aspect-ratio: 21 / 9; position: relative; overflow: hidden; border-radius: var(--detail-radius); background: var(--surface); }
-:is(.lesson-details-cover, .lesson-reader-details) :is(.lesson-cover, .lesson-cover-dropzone, .lesson-logo-preview) { border-radius: var(--inner-radius); }
-.lesson-cover-viewport { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: center center; will-change: transform; }
-.lesson-cover-img { position: absolute; top: 50%; left: 50%; min-width: 100%; min-height: 100%; width: auto; height: auto; max-width: none; max-height: none; object-fit: cover; transform: translate(-50%, -50%); pointer-events: none; user-select: none; display: block; }
-:is(.lesson-details-cover, .lesson-card-media) { --lesson-cover-logo-size: min(144px, 30cqi); --lesson-cover-logo-inset: 5%; display: grid; container-type: inline-size; }
-:is(.lesson-school-logo-controls, .lesson-details-cover > .lesson-school-logo, .lesson-card-media > .lesson-school-logo) { margin-inline: var(--lesson-cover-logo-inset); margin-block-start: calc(var(--lesson-cover-logo-size) / -2); }
 .lesson-details-form label { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
 .lesson-details-form input[type="text"], .lesson-details-form textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--line-strong); border-radius: var(--detail-radius); color: var(--text); background: var(--surface); font: inherit; }
 .lesson-details-form textarea { min-height: 96px; resize: vertical; }
@@ -22,8 +16,6 @@
 .lesson-language-options .lesson-button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--selected-bg); font-weight: 650; }
 .lesson-details-label { font-size: 13px; }
 .lesson-school { display: flex; align-items: center; gap: 8px; color: var(--muted-dark); font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-.lesson-school-logo { position: relative; display: block; flex: none; width: var(--lesson-school-logo-size, 40px); aspect-ratio: 1; overflow: hidden; }
-:is(.lesson-details-cover, .lesson-card-media) > .lesson-school-logo { --lesson-school-logo-size: var(--lesson-cover-logo-size); z-index: 1; border-radius: var(--inner-radius); background: var(--surface); }
 .lesson-school-fields { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; font-size: 13px; }
 .lesson-school-fields legend { margin-bottom: 6px; padding: 0; }
 .lesson-button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); color: var(--text); background: var(--surface); font: inherit; }

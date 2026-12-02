@@ -1,24 +1,23 @@
-import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { emptyLessonText, LessonValidationError, lessonMode, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson, withLessonSectionMode } from "../shared/contract";
 import type { Lesson, LessonScene, LessonStep } from "../shared/contract";
-import { EditorScene } from "./editor-scene";
+import { EditorScene, resolveEditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
 import { LessonDetails } from "./details";
-import type { LessonImageField, LessonImageUpload } from "./cover-editor";
+import { useLessonCoverUpload } from "./cover-upload";
 import { LessonStepTabs } from "./step-tabs";
 import { LessonQuestionEditor } from "./question-editor";
 import { exportLesson, newLessonId } from "../shared/source";
-import { findLessonSection, lessonSectionAt, lessonSectionTitle, resolveLessonSectionScene } from "../shared/sections";
+import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "../shared/sections";
 import { useLessonSceneVisibleIds } from "../shared/viewer";
 import { LessonOutline } from "./outline";
-import { LessonContentPanel, LessonHeader, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
+import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { useLessonConfirm } from "../shared/confirm";
-import { useLessonImages } from "../shared/image-context";
-import { defaultImageCrop } from "../shared/image-crop";
+import { lessonDisplayLocale } from "../shared/locale";
 import { restoreSavedScene } from "./saved-scene";
 
 const RichEditor = lazy(() => import("./rich-editor"));
@@ -39,7 +38,6 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
 }) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
-  const images = useLessonImages();
   const [draft, setDraft] = useState<Lesson>(lesson);
   const [locale, setLocale] = useState<Language | undefined>(initialLocale);
   const [error, setError] = useState("");
@@ -47,8 +45,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [draftDirty, setDraftDirty] = useState(() => JSON.stringify(lesson) !== JSON.stringify(saved));
   const [sceneDirty, setSceneDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [imageUpload, setImageUpload] = useState<LessonImageUpload>();
-  const imageUploading = !!imageUpload?.stage;
+  const { imageUpload, imageUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
   const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
   const [orderStatus, setOrderStatus] = useState("");
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
@@ -61,6 +58,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [modelActionsHost, setModelActionsHost] = useState<HTMLDivElement | null>(null);
   const modelSettingsTrigger = useRef<HTMLButtonElement>(null);
   const editorLanguage = locale ?? language;
+  const outlineLocale = lessonDisplayLocale(language);
   const writingText: typeof t = (key, values) => translateMessage(key, editorLanguage, values);
   useEffect(() => {
     if (draft.languages?.length === 1 && editorLanguage !== draft.languages[0]) {
@@ -72,7 +70,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const index = findLessonSection(draft.steps, selected);
   const { step: active, previous: previousStep, next: nextStep, position } = lessonSectionAt(draft.steps, index);
   const primaryModelId = draft.modelIds?.[0] || draft.modelId;
-  const scene = useMemo(() => resolveLessonSectionScene(draft, index, "edit"), [draft, index]);
+  const scene = useMemo(() => resolveEditorScene(draft, index), [draft, index]);
   const modelIds = catalog.lessonSceneModels(draft, scene);
   const primarySceneModelId = modelIds[0] ?? primaryModelId;
   const visibleIds = useLessonSceneVisibleIds(catalog, scene);
@@ -111,26 +109,6 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
 
   function updateDraft(patch: Partial<Lesson>) {
     return stage({ ...draft, ...patch });
-  }
-
-  const stageLessonImage = useEffectEvent((field: LessonImageField, path: string) => {
-    const cropField = field === "cover" ? "coverCrop" : "schoolLogoCrop";
-    updateDraft({ [field]: path, [cropField]: { ...defaultImageCrop } });
-  });
-
-  async function uploadLessonImage(field: LessonImageField, file: File) {
-    if (saving || imageUploading) return;
-    setImageUpload({ field, stage: "preparing" });
-    try {
-      const url = await images.add(file, stage => setImageUpload({ field, stage }));
-      const path = images.paths.get(url);
-      if (!path) throw new Error("Lesson image was not stored");
-      stageLessonImage(field, path);
-      setImageUpload(undefined);
-    } catch (cause) {
-      console.error("Lesson image upload failed", cause);
-      setImageUpload({ field, error: String(cause) });
-    }
   }
 
   function captureSceneDraft(captureUnchanged = false): Lesson | undefined {
@@ -316,7 +294,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     steps.splice(to, 0, step);
     const nextDraft = { ...current, steps };
     stage(nextDraft);
-    setOrderStatus(t("lessons.stepMoved", { name: lessonSectionTitle(step, language, t("lessons.untitledSection")), position: to + 1 }));
+    setOrderStatus(t("lessons.stepMoved", { name: lessonSectionTitle(step, outlineLocale, t("lessons.untitledSection")), position: to + 1 }));
   }
 
   async function remove() {
@@ -347,7 +325,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
 
   const writingLabel = active
     ? writingText("lessons.stepHeading", { current: position.current,
-      title: lessonSectionTitle(active, editorLanguage, writingText("lessons.untitledSection")) })
+      title: lessonSectionTitle(active, lessonDisplayLocale(editorLanguage), writingText("lessons.untitledSection")) })
     : writingText("lessons.details");
   const sceneTargetId = scene && targets.some(target => target.id === scene.targetId) ? scene.targetId : primarySceneModelId;
   const displayModelIds = settingsScene?.modelIds ?? modelIds;
@@ -378,7 +356,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       frame={sceneFrame} settingsControlsHost={modelControlsHost}
       settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
-    header={<LessonHeader title={lessonText(draft.title, language) || t("lessons.editor")}
+    header={<LessonHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
       subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
       lesson={saved} headingRef={heading}
       onBack={exit} backDisabled={saving || imageUploading}
@@ -406,15 +384,13 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         </button>
       </>} />}
     outline={<LessonOutlinePanel id="lesson-author-outline">
-        <button className="lesson-outline-row lesson-outline-details" aria-current={!active ? "true" : undefined} onClick={() => select()}>
-          <span className="lesson-outline-label">{t("lessons.details")}</span>
-        </button>
+        <LessonOutlineDetails current={!active} onSelect={() => select()} />
         <div className="lesson-outline-section-heading">
           <h3>{t("lessons.sectionList")}</h3>
           <button type="button" className="controls-info lesson-outline-add" aria-label={t("lessons.addStep")}
             title={t("lessons.addStep")} onClick={add} />
         </div>
-        <LessonOutline steps={draft.steps} selected={selected} onSelect={select} onMove={move} onRemove={remove} />
+        <LessonOutline steps={draft.steps} selected={selected} locale={outlineLocale} onSelect={select} onMove={move} onRemove={remove} />
     </LessonOutlinePanel>}
     beforeContent={<p className="sr-only" role="status">{orderStatus}</p>}
     notices={(saveFailed || error || (active ? active.sceneRef : draft.sceneRef)) && <div className="lesson-author-alerts">

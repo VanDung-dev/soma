@@ -1,16 +1,13 @@
 import { useRef, useState } from "react";
 import { useLanguage } from "../../i18n";
 import type { Lesson } from "../shared/contract";
-import { LessonCroppedImage, lessonCoverAspect, lessonLogoAspect } from "../shared/image-crop";
-import { useLessonImageUrl } from "../shared/image-context";
+import { LessonMediaFrame, useLessonMedia } from "../shared/cover";
+import type { LessonImageField } from "../shared/image-crop";
 import { LessonImageProgress } from "../shared/image-progress";
-import type { LessonImageStage } from "../shared/archive";
+import type { LessonImageUpload } from "./cover-upload";
 import { LessonImageCropDialog } from "./image-crop-editor";
 import { LessonImageDropzone, useLessonImageDrop } from "./image-dropzone";
 import "./cover-editor.css";
-
-export type LessonImageField = "cover" | "schoolLogo";
-export type LessonImageUpload = { field: LessonImageField; stage?: LessonImageStage; error?: string };
 
 const imageLabels = {
   cover: {
@@ -35,11 +32,9 @@ export function LessonImageEditor({ lesson, field, upload, disabled, onFile, onC
   const [modalOpen, setModalOpen] = useState(false);
   const picker = useRef<HTMLButtonElement>(null);
   const logo = field === "schoolLogo";
-  const cropField = logo ? "schoolLogoCrop" : "coverCrop";
+  const media = useLessonMedia(lesson, field);
+  const { path, url, crop, cropField, frameAspect } = media;
   const labels = imageLabels[field];
-  const path = lesson[field];
-  const url = useLessonImageUrl(lesson.id, path);
-  const frameAspect = logo ? lessonLogoAspect : lessonCoverAspect;
   const currentUpload = upload?.field === field ? upload : undefined;
 
   function handleRemove() {
@@ -61,8 +56,7 @@ export function LessonImageEditor({ lesson, field, upload, disabled, onFile, onC
   return <div className={`lesson-image-editor ${logo ? "lesson-school-logo-controls" : "lesson-cover-editor"}`}>
     {path ? (
       <div className="lesson-cover-preview-card" {...dropProps}>
-        <div className={logo ? "lesson-logo-preview" : "lesson-cover"} style={{ aspectRatio: frameAspect }}>
-          {url && <LessonCroppedImage src={url} crop={lesson[cropField]} alt={t(labels.alt)} frameAspect={frameAspect} />}
+        <LessonMediaFrame media={media} alt={t(labels.alt)} editing>
           <div className="lesson-cover-actions">
             <button type="button" className="lesson-button lesson-primary" onClick={event => {
               event.currentTarget.focus({ preventScroll: true });
@@ -76,15 +70,15 @@ export function LessonImageEditor({ lesson, field, upload, disabled, onFile, onC
               <span>{t("lessons.coverDropActive")}</span>
             </div>
           )}
-        </div>
+        </LessonMediaFrame>
       </div>
     ) : (
-      <LessonImageDropzone square={logo} ref={picker} label={t(labels.alt)} action={t(labels.choose)} disabled={disabled} onFile={handleFile} />
+      <LessonImageDropzone field={field} ref={picker} label={t(labels.alt)} action={t(labels.choose)} disabled={disabled} onFile={handleFile} />
     )}
     {!modalOpen && feedback}
 
     {path && <LessonImageCropDialog compact={logo} title={t(labels.title)} closeLabel={t(labels.close)}
-      open={modalOpen} src={url} alt={t(labels.alt)} frameAspect={frameAspect} crop={lesson[cropField]}
+      open={modalOpen} src={url} alt={t(labels.alt)} frameAspect={frameAspect} crop={crop}
       actions={{ changeLabel: t(labels.change), removeLabel: t(labels.remove), disabled,
         onFile: handleFile, onRemove: handleRemove }} feedback={feedback}
       onApply={crop => onChange({ [cropField]: crop })} onClose={() => setModalOpen(false)} />}
