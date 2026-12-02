@@ -93,6 +93,9 @@ export async function checkLessonEditorExperience(page) {
   }, [...logo]);
   const logoPreview = writing.locator('.lesson-school-logo-controls .lesson-cover-preview-card');
   await logoPreview.locator('img').waitFor();
+  const editorCoverBounds = await writing.locator('.lesson-cover').boundingBox();
+  const editorLogoBounds = await logoPreview.boundingBox();
+  assert(Math.abs(editorLogoBounds.width - editorCoverBounds.width * 0.25) < 1);
   assert.equal(await writing.locator('.lesson-school').count(), 0);
   const logoActions = logoPreview.locator('.lesson-cover-actions');
   const editLogo = logoActions.getByRole('button', { name: 'Sửa ảnh', exact: true });
@@ -278,6 +281,7 @@ export async function checkLessonEditorExperience(page) {
     const cardCover = await importedCard.locator('.lesson-card-media > .lesson-cover').boundingBox();
     const cardLogo = await importedCard.locator('.lesson-card-media > .lesson-school-logo').boundingBox();
     assert.equal(cardLogo.width, cardLogo.height);
+    assert(Math.abs(cardLogo.width - cardCover.width * 0.25) < 1);
     assert(Math.abs(cardLogo.y + cardLogo.height / 2 - cardCover.y - cardCover.height) < 1);
     assert(Math.abs(cardLogo.x - cardCover.x - cardCover.width * 0.05) < 1);
     await importedCard.getByRole('button', { name: 'Vào học', exact: true }).click();
