@@ -50,7 +50,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   }), [contentLanguage, fallback, lesson.steps]);
   const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, mode, display, issues, initialStepId);
   const { complete, index, read, reading, readingDurationMs, rows, nextLocked, showQuestions, correctQuestions, awaitingAnswers } = playback;
-  const [detailsOpen, setDetailsOpen] = useState(!initialStepId && !hasSavedProgress);
+  const [detailsOpen, setDetailsOpen] = useState(!preview || !initialStepId);
   const showDetails = detailsOpen || !lesson.steps.length;
   const section = lessonSectionAt(lesson.steps, index);
   const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
@@ -153,7 +153,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
       actions: <button className="lesson-button lesson-player-reset" disabled={!ready || !sceneUsable}
         onClick={applyScene}>{t("lessons.resetStudyScene")}</button>,
     }} />}
-    document={showDetails ? <LessonContentPanel className="lesson-reader-details" aria-labelledby="lesson-details-title" data-preview={preview || undefined}>
+    document={showDetails ? <LessonContentPanel className="lesson-reader-details" aria-labelledby="lesson-details-title">
         <LessonReaderDetails lesson={lesson} locale={locale}
           title={lessonTitle} ref={reader} headingRef={heading}
           actions={lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={() => setDetailsOpen(false)}>
@@ -162,7 +162,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
             <p>{t("lessons.previewNoContent")}</p>
             <button type="button" className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>
           </>} />
-      </LessonContentPanel> : <LessonContentPanel aria-labelledby="lesson-step-title" data-preview={preview || undefined}>
+      </LessonContentPanel> : <LessonContentPanel aria-labelledby="lesson-step-title">
         <LessonStepNavigation position={section.position}
           onPrevious={complete ? undefined : () => section.previous ? move(index - 1) : setDetailsOpen(true)}
           actions={complete

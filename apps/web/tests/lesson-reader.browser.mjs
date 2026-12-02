@@ -119,6 +119,7 @@ export async function checkLessonReader(page) {
     const start = student.locator('.lesson-card').getByRole('button', { name: 'Vào học', exact: true });
     await start.click();
     const studentDetails = student.locator('.lesson-reader-details');
+    const resume = studentDetails.getByRole('button', { name: 'Tiếp tục', exact: true });
     await studentDetails.getByRole('heading', { name: study.title.vi, exact: true }).waitFor();
     await student.clock.fastForward(16_000);
     assert.equal(await student.evaluate(id => localStorage.getItem(`soma.lesson-progress-v1:${id}`), study.id), null);
@@ -160,6 +161,7 @@ export async function checkLessonReader(page) {
     await student.clock.fastForward(16_000);
     await next.and(read).waitFor();
     await student.reload();
+    await resume.click();
     await student.getByRole('heading', { name: 'Nhận diện', exact: true }).waitFor();
     assert(await student.getByRole('radio', { name: 'Cầu não', exact: true }).isChecked());
     await studentOutline.getByRole('button', { name: 'Nhận diện', exact: true }).locator(readMarker).waitFor();
@@ -181,6 +183,10 @@ export async function checkLessonReader(page) {
     assert.equal(await savedProgress(), beforePreview);
     await student.goto('/lessons');
     await start.click();
+    await resume.waitFor();
+    await student.clock.fastForward(16_000);
+    assert.equal(await savedProgress(), beforePreview);
+    await resume.click();
     await student.getByRole('heading', { name: 'Tổng kết', exact: true }).waitFor();
     const finish = student.getByRole('button', { name: 'Hoàn thành', exact: true });
     await finish.and(reading).waitFor();
@@ -189,6 +195,7 @@ export async function checkLessonReader(page) {
     await student.clock.fastForward(8_000);
     await finish.click();
     await student.reload();
+    await resume.click();
     await student.getByRole('heading', { name: 'Đã hoàn thành bài học', exact: true }).waitFor();
   } finally { await studentContext.close(); }
 }

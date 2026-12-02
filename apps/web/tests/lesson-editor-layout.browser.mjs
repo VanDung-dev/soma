@@ -113,7 +113,7 @@ export async function checkLessonResponsiveLayout(page) {
             if (original === null) root.removeAttribute('data-theme');
             else root.setAttribute('data-theme', original);
           }
-        }), ['rgb(255, 255, 255)', mode === 'view' ? 'rgb(255, 255, 255)' : 'rgb(46, 49, 47)']);
+        }), ['rgb(255, 255, 255)', 'rgb(46, 49, 47)']);
         if (!editor) {
           assert(await sheet.evaluate(node => Math.abs(node.getBoundingClientRect().bottom
             - node.parentElement.getBoundingClientRect().bottom) <= 1), 'Short content fills the reading area');
@@ -229,6 +229,7 @@ export async function checkLessonResponsiveLayout(page) {
   await page.goto('/lessons');
   await observeCamera();
   await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
+  await page.locator('.lesson-reader-details').getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   assert.deepEqual(await measure('view'), preview, 'View uses the same layout and camera frame as the preview');
 }
 
