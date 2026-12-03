@@ -110,10 +110,10 @@ export class StudySession {
     return true;
   };
 
-  pick = (id: string) => {
+  pick = (id: string, { retargetExplosion = true }: { retargetExplosion?: boolean } = {}) => {
     this.update({ readingId: id, readerExpanded: canReadStructure(this.state, id) && this.state.readerExpanded, targetId: undefined, focusedIds: [],
       ...(id ? this.record({ kind: "structure", id, focused: false }) : {}) });
-    this.retargetExplosion();
+    if (retargetExplosion) this.retargetExplosion();
   };
 
   changeVisibility = (ids: string[], shown: boolean, immediate?: boolean) => {

@@ -84,6 +84,23 @@ impl AnatomyViewer {
 }
 
 impl AnatomyViewer {
+    pub(super) fn focus_exploded_selection(&mut self, now: Option<f64>) -> Result<(), JsValue> {
+        if !self.exploding || self.explosion.amount() == 0.0 {
+            return Ok(());
+        }
+        self.cancel_camera_transition();
+        self.stop_explosion_follow();
+        if !self.scene.selected.is_empty() {
+            let before = self.camera.clone();
+            self.explosion_target.push(self.scene.selected.clone());
+            self.explosion_camera = Some(before.clone());
+            self.follow_explosion()?;
+            self.transition_camera(before, now);
+            self.shadow_cached.set(false);
+        }
+        Ok(())
+    }
+
     pub(super) fn update_explosion(
         &mut self,
         amount: f32,

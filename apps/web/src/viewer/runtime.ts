@@ -521,6 +521,12 @@ export class ViewerRuntime implements StudyViewer {
     if (this.viewer?.explosion_active()) this.setExplosion(value, ids);
   }
 
+  focusExplodedSelection() {
+    if (this.viewer?.explosion_active()) {
+      this.operate(viewer => viewer.inspect("focus-exploded-selection", this.animationTime()));
+    }
+  }
+
   centerReader(expanded: boolean, viewport: Viewport) {
     this.operate(viewer => {
       if (viewer.explosion_active()) viewer.reframe(...viewport);

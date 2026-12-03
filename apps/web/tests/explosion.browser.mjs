@@ -378,6 +378,27 @@ export async function checkExplosion() {
     const manualOverview = JSON.stringify(matrix);
     viewer.render_explosion(5432); pixels();
     assert(JSON.stringify(matrix) === manualOverview, 'Manual navigation must interrupt overview tracking');
+
+    viewer.set_explode(1, 5500, false, true); pixels();
+    const beforePick = JSON.stringify(matrix);
+    assert(pickCenter(0.55, offsets.at(-1)) === 'b', 'Pick a structure from the fully separated inventory');
+    viewer.inspect('focus-exploded-selection', 5500); pixels();
+    assert(JSON.stringify(matrix) === beforePick, 'Picking must start from the displayed camera');
+    assert(viewer.render_explosion(5516), 'Move the selected structure toward the center across frames');
+    const duringPick = JSON.stringify(matrix);
+    viewer.finish_explosion(); pixels();
+    const afterPick = JSON.stringify(matrix);
+    assert(duringPick !== beforePick && duringPick !== afterPick, 'Render an intermediate camera position');
+    const selectedOffset = offsets.at(-1);
+    centered([0.55 + selectedOffset[0], selectedOffset[1], selectedOffset[2]], [0, 0.2], 'Center the picked structure');
+
+    assert(viewer.pick(0, 0) === '', 'Click an empty part of the canvas');
+    viewer.inspect('focus-exploded-selection', 5532);
+    assert(!viewer.render_explosion(5548), 'Deselecting must not start a camera movement');
+    pixels();
+    assert(JSON.stringify(matrix) === afterPick && viewer.capture_view().explosion === 100,
+      'Deselecting must preserve both the camera and the separation amount');
+
     return { reassembledResetCycles: 3, preservedCamera: true, animatedCameraAdjustments: true, sphereAtEveryLevel: true,
       multipart: true, picking: true, outline: true, exactCameraAndImageRestore: true,
       interrupt: true, visibility: true, empty: true, focus: true, resize: true, validation: true,

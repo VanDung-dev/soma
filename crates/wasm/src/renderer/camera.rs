@@ -163,6 +163,9 @@ impl AnatomyViewer {
         if now.is_some_and(|time| !time.is_finite() || time < 0.0) {
             return Err(js_error("Invalid camera transition timestamp"));
         }
+        if action == "focus-exploded-selection" {
+            return self.focus_exploded_selection(now);
+        }
         let before = self.camera.clone();
         self.cancel_camera_transition();
         self.explosion_camera = None;

@@ -80,7 +80,10 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
           restoredVisibility.current = true;
           if (hiddenIds) session.restoreHiddenIds(hiddenIds);
         }
-      }, onPick: session.pick, onHide: ids => session.changeVisibility(ids, false), onFps: setFps, onHold: setHold, onSnap: setSnapTarget,
+      }, onPick: id => {
+        session.pick(id, { retargetExplosion: false });
+        viewer.focusExplodedSelection();
+      }, onHide: ids => session.changeVisibility(ids, false), onFps: setFps, onHold: setHold, onSnap: setSnapTarget,
       onOrientation: axes => orientation.current?.update(axes) });
     runtime.current = viewer; session.connect(viewer);
     void loadAnatomyHiddenIds().catch(error => {
