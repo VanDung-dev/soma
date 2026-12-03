@@ -359,6 +359,7 @@
     "lessons.confirmReplace": {"vi":"Bài học “{name}” đã tồn tại. Thay bản đang lưu bằng bài học nhập vào?","en":"The lesson “{name}” already exists. Replace the saved draft with the imported lesson?"},
     "lessons.replace": {"vi":"Thay thế","en":"Replace"},
     "lessons.continue": {"vi":"Tiếp tục","en":"Continue"},
+    "lessons.resumeSection": {"vi":"Tiếp tục · {title}","en":"Continue · {title}"},
     "lessons.exitWithoutSaving": {"vi":"Thoát không lưu","en":"Exit without saving"},
     "lessons.saveAndExit": {"vi":"Lưu và thoát","en":"Save and exit"}
   }

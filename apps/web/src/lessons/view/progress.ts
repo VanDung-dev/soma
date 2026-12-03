@@ -47,11 +47,16 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
     const next = update_lesson_progress(latest.current, preview ? undefined : storedProgress(key), action);
     if (next === undefined) return false;
     latest.current = next;
-    setProgress(current => ({ ...current, progress: next }));
+    let saved = false;
     if (!preview) {
-      try { localStorage.setItem(key, next); setUnsaved(false); }
+      try {
+        localStorage.setItem(key, next);
+        saved = true;
+        setUnsaved(false);
+      }
       catch { setUnsaved(true); }
     }
+    setProgress(current => ({ progress: next, hasSavedProgress: current.hasSavedProgress || saved }));
     return true;
   }
 

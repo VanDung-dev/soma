@@ -50,7 +50,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   }), [contentLanguage, fallback, lesson.steps]);
   const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, mode, display, issues, initialStepId);
   const { complete, index, read, reading, readingDurationMs, rows, nextLocked, showQuestions, correctQuestions, awaitingAnswers } = playback;
-  const [detailsOpen, setDetailsOpen] = useState(!preview || !initialStepId);
+  const [detailsOpen, setDetailsOpen] = useState(!initialStepId && !hasSavedProgress);
   const showDetails = detailsOpen || !lesson.steps.length;
   const section = lessonSectionAt(lesson.steps, index);
   const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
@@ -101,6 +101,11 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
     if (updateProgress({ kind: "jump", stepId: lesson.steps[next]?.id })) setDetailsOpen(false);
   }
 
+  function openLessonSection() {
+    if (preview || complete) setDetailsOpen(false);
+    else move(index);
+  }
+
   function checkOrRetry() {
     if (attempt.checked) {
       updateProgress({ kind: "reset_answers", stepId: step.id });
@@ -116,6 +121,11 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
 
   const hasStep = !showDetails && !complete;
   const lessonTitle = lessonText(lesson.title, contentLanguage, fallback) || t("lessons.untitled");
+  const sectionTitle = lessonSectionTitle(step, locale, t("lessons.untitledSection"));
+  const resuming = hasSavedProgress || index > 0 || complete;
+  const startLabel = !preview && !complete && resuming
+    ? t("lessons.resumeSection", { title: sectionTitle })
+    : t(resuming ? "lessons.continue" : "lessons.start");
   const author = lesson.author?.trim();
   return <LessonWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={hasStep} bodyRef={body} onScroll={resize} modelRegionId={modelId}
     background={<LessonModelCanvas viewer={viewer} className="lesson-model-canvas" inactive={!modelVisible}
@@ -156,8 +166,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
     document={showDetails ? <LessonContentPanel className="lesson-reader-details" aria-labelledby="lesson-details-title">
         <LessonReaderDetails lesson={lesson} locale={locale}
           title={lessonTitle} ref={reader} headingRef={heading}
-          actions={lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={() => setDetailsOpen(false)}>
-            {t(hasSavedProgress || index > 0 || complete ? "lessons.continue" : "lessons.start")}
+          actions={lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={openLessonSection}>
+            {startLabel}
           </button> : <>
             <p>{t("lessons.previewNoContent")}</p>
             <button type="button" className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>
@@ -182,7 +192,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
         </> : <>
         <h2 id="lesson-step-title" className="lesson-step-title" ref={heading} tabIndex={-1}
           lang={previewLanguage && step.title[previewLanguage].trim() ? previewLanguage : undefined}>
-          {lessonSectionTitle(step, locale, t("lessons.untitledSection"))}
+          {sectionTitle}
         </h2>
         {step.sceneRef && <p className="model-status" role="status">{t("lessons.sceneFileUnavailable")}</p>}
         {step.questionRef && <p className="model-status" role="status">{t("lessons.questionFileUnavailable")}</p>}

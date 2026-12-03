@@ -229,7 +229,6 @@ export async function checkLessonResponsiveLayout(page) {
   await page.goto('/lessons');
   await observeCamera();
   await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
-  await page.locator('.lesson-reader-details').getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   assert.deepEqual(await measure('view'), preview, 'View uses the same layout and camera frame as the preview');
 }
 

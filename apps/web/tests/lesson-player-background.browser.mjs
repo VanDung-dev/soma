@@ -27,8 +27,8 @@ export async function checkLessonPlayerBackground(page) {
     await page.goto('/lessons/' + lesson.id + (mode === 'preview' ? '/edit' : ''));
     if (mode === 'preview') {
       await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+      await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
     }
-    await page.locator('.lesson-reader-details').getByRole('button', { name: mode === 'preview' ? 'Vào học' : 'Tiếp tục', exact: true }).click();
     const player = page.locator('.lesson-player');
     const canvasHost = player.locator(':scope > .model-canvas');
     const canvas = canvasHost.locator('canvas');
