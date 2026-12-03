@@ -399,6 +399,26 @@ export async function checkExplosion() {
     assert(JSON.stringify(matrix) === afterPick && viewer.capture_view().explosion === 100,
       'Deselecting must preserve both the camera and the separation amount');
 
+    assert(pickCenter(0.55, offsets.at(-1)) === 'b', 'Select the structure again before reassembly');
+    viewer.inspect('focus-exploded-selection');
+    viewer.set_study_explosion(0, ['b'], undefined, 5564, true, false);
+    for (let time = 5580; viewer.explosion_active() && time <= 7000; time += 16) {
+      viewer.render_study_explosion(time); pixels();
+      const offset = offsets.at(-1);
+      centered([0.55 + offset[0], offset[1], offset[2]], [0, 0.2],
+        'Keep the selected structure centered as it moves back to its original position');
+    }
+    assert(!viewer.explosion_active() && viewer.selected_id() === 'b',
+      'Complete reassembly with the same structure selected');
+
+    viewer.set_study_explosion(1, ['b'], undefined, 7100, false, false); pixels();
+    viewer.pan(0.1, -0.1); pixels();
+    const beforeReassembly = JSON.stringify(matrix);
+    viewer.set_study_explosion(0, ['b'], undefined, 7116, true, false); pixels();
+    assert(JSON.stringify(matrix) === beforeReassembly, 'Resume camera tracking from the manually adjusted view');
+    viewer.finish_explosion(); viewer.render_study_explosion(7132); pixels();
+    centered([0.55, 0, 0], [0, 0.2], 'Restore focus on the selected structure after manual navigation');
+
     return { reassembledResetCycles: 3, preservedCamera: true, animatedCameraAdjustments: true, sphereAtEveryLevel: true,
       multipart: true, picking: true, outline: true, exactCameraAndImageRestore: true,
       interrupt: true, visibility: true, empty: true, focus: true, resize: true, validation: true,
