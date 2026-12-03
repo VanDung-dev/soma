@@ -198,7 +198,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
         <StructureSearch query={query} onChange={setQuery} disabled={building || error} empty={!!search && !search.bestId} />
         <div className="catalog-tree">
           <StructureTree catalog={catalog} visibleIds={visibleIds} selected={selected} targetId={targetId} reveal={reveal} disabled={building || error}
-            search={search} onVisibility={session.changeVisibility} onFocus={focusStructures} onSelect={session.browseStructure}
+            search={search} onVisibility={(ids, shown) => session.changeVisibility(ids, shown)} onFocus={focusStructures} onSelect={session.browseStructure}
             onTarget={session.browseTarget} />
         </div>
       </aside>
