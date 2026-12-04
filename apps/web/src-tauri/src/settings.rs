@@ -1,4 +1,5 @@
 use crate::storage::{read_file, write_file};
+use serde::Serialize;
 use serde_json::{Map, Value};
 use std::{
     fs::{self, File},
@@ -9,6 +10,8 @@ use tauri::{AppHandle, Manager};
 
 type Settings = Map<String, Value>;
 const LIMIT: usize = 64 * 1024;
+const UPDATE_PRERELEASE: &str = "updatePrerelease";
+const UPDATE_ON_STARTUP: &str = "updateCheckOnStartup";
 
 fn font_pt(value: &Value) -> Option<u16> {
     value
@@ -25,6 +28,7 @@ fn valid(name: &str, value: &Value) -> bool {
         "fontSize" => font_pt(value).is_some(),
         "graphics" | "shortcuts" => value.is_object(),
         "camera" => value.as_str().is_some_and(|id| id.len() <= 1024),
+        UPDATE_PRERELEASE | UPDATE_ON_STARTUP => value.is_boolean(),
         _ => false,
     }
 }
@@ -79,9 +83,54 @@ pub async fn load_settings(app: AppHandle, legacy: Settings) -> Result<Settings,
     Ok(settings)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatePreferences {
+    pub include_prerelease: bool,
+    pub check_on_startup: bool,
+}
+
+pub fn update_preferences(
+    app: &AppHandle,
+    include_prerelease: Option<bool>,
+    check_on_startup: Option<bool>,
+) -> Result<UpdatePreferences, String> {
+    let root = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|error| error.to_string())?;
+    update_preferences_at(&root, include_prerelease, check_on_startup)
+        .map_err(|error| error.to_string())
+}
+
+fn update_preferences_at(
+    root: &Path,
+    include_prerelease: Option<bool>,
+    check_on_startup: Option<bool>,
+) -> io::Result<UpdatePreferences> {
+    let incoming = [
+        (UPDATE_PRERELEASE, include_prerelease),
+        (UPDATE_ON_STARTUP, check_on_startup),
+    ]
+    .into_iter()
+    .filter_map(|(key, value)| value.map(|value| (key.into(), Value::Bool(value))))
+    .collect();
+    let settings = update_settings(root, incoming, true)?;
+    Ok(UpdatePreferences {
+        include_prerelease: settings
+            .get(UPDATE_PRERELEASE)
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        check_on_startup: settings
+            .get(UPDATE_ON_STARTUP)
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
+    })
+}
+
 #[tauri::command]
 pub async fn save_setting(app: AppHandle, name: String, value: Value) -> Result<(), String> {
-    if !valid(&name, &value) {
+    if matches!(name.as_str(), UPDATE_PRERELEASE | UPDATE_ON_STARTUP) || !valid(&name, &value) {
         return Err("Invalid application setting".into());
     }
     let root = app
@@ -103,6 +152,28 @@ pub async fn save_setting(app: AppHandle, name: String, value: Value) -> Result<
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn update_preferences_default_and_persist_independently() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let defaults = update_preferences_at(dir.path(), None, None)?;
+        assert!(!defaults.include_prerelease);
+        assert!(defaults.check_on_startup);
+
+        update_settings(
+            dir.path(),
+            Settings::from_iter([(UPDATE_PRERELEASE.into(), json!(true))]),
+            true,
+        )?;
+        let saved = update_preferences_at(dir.path(), None, Some(false))?;
+        assert!(saved.include_prerelease);
+        assert!(!saved.check_on_startup);
+
+        let reopened = update_preferences_at(dir.path(), Some(false), None)?;
+        assert!(!reopened.include_prerelease);
+        assert!(!reopened.check_on_startup);
+        Ok(())
+    }
 
     #[test]
     fn settings_migrate_once_and_update_independently() -> io::Result<()> {

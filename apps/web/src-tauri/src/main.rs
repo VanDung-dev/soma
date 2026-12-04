@@ -4,6 +4,8 @@ mod anatomy;
 mod lessons;
 mod settings;
 mod storage;
+mod update_releases;
+mod updater;
 mod wikipedia;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 mod window_minimum;
@@ -208,7 +210,13 @@ fn macos_menu(app: &AppHandle<Wry>) -> tauri::Result<Menu<Wry>> {
 }
 
 fn main() -> Result<(), tauri::Error> {
+    let context = tauri::generate_context!();
     let builder = tauri::Builder::default();
+    let builder = if updater::supported(context.config()) {
+        builder.plugin(tauri_plugin_updater::Builder::new().build())
+    } else {
+        builder
+    };
     #[cfg(target_os = "macos")]
     let builder = builder.menu(macos_menu).on_menu_event(|app, event| {
         if event.id() == QUIT_MENU_ID && !app.state::<ExitRequests>().request(true) {
@@ -218,6 +226,7 @@ fn main() -> Result<(), tauri::Error> {
 
     builder
         .manage(ExitRequests::default())
+        .manage(updater::UpdateState::default())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
@@ -233,6 +242,11 @@ fn main() -> Result<(), tauri::Error> {
             anatomy::save_anatomy_hidden_ids,
             settings::load_settings,
             settings::save_setting,
+            updater::get_update_settings,
+            updater::set_update_preferences,
+            updater::check_for_update,
+            updater::download_update,
+            updater::install_update,
             get_catalog,
             open_attribution,
             listen_for_app_exit,
@@ -264,5 +278,5 @@ fn main() -> Result<(), tauri::Error> {
             }
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
 }

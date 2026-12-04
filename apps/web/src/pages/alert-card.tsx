@@ -1,11 +1,12 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { LineIcon } from "../icons";
 
 type AlertAction = { label: string; onClick: () => void; primary?: boolean; disabled?: boolean };
 
-export function AlertCard({ title, message, actions, onCancel }: {
+export function AlertCard({ title, message, details, actions, onCancel }: {
   title: string;
   message: string;
+  details?: ReactNode;
   actions: AlertAction[];
   onCancel: () => void;
 }) {
@@ -24,6 +25,7 @@ export function AlertCard({ title, message, actions, onCancel }: {
       <div className="hand-camera-error-message">
         <h2 id={titleId}>{title}</h2>
         <p id={messageId}>{message}</p>
+        {details}
       </div>
       <div className="alert-card-actions lesson-confirm-actions">
         {actions.map((action, index) => <button key={index} type="button"

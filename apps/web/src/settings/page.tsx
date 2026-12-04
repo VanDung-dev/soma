@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { CameraDevicesContext } from "../anatomy/camera-devices";
 import { useLanguage } from "../i18n";
 import { useTheme } from "../theme";
 import { ControlsGuide } from "./guide";
 import { ShortcutControls } from "./shortcut-controls";
 import { GraphicsControls } from "./graphics-controls";
+import { UpdateControls, type useDesktopUpdates } from "./updates";
 import { type useFontSize } from "./font-size";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
 import "./style.css";
@@ -15,6 +17,7 @@ const sections = {
   shortcuts: "settings.shortcuts",
   camera: "settings.camera",
   guide: "settings.guide",
+  updates: "settings.updates",
   licenses: "settings.licenses",
 } as const;
 
@@ -22,6 +25,7 @@ export type SettingsSection = keyof typeof sections;
 const sectionNames = Object.keys(sections) as SettingsSection[];
 
 export function settingsSectionAt(hash: string): SettingsSection {
+  if (hash === "#updates" && !isTauri()) return "interface";
   return sectionNames.find(section => hash === `#${section}`) ?? "interface";
 }
 
@@ -62,8 +66,9 @@ function SettingsNumber({ id, value, min, max, unit, integer, description, onCha
   </div>;
 }
 
-export function SettingsPage({ section = "interface", fontSize }: {
-  section?: SettingsSection; fontSize: ReturnType<typeof useFontSize>;
+export function SettingsPage({ section = "interface", fontSize, updates, confirmUpdateInstall }: {
+  section?: SettingsSection; fontSize: ReturnType<typeof useFontSize>; updates: ReturnType<typeof useDesktopUpdates>;
+  confirmUpdateInstall: () => Promise<boolean>;
 }) {
   const { language, setLanguage, t } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -77,7 +82,7 @@ export function SettingsPage({ section = "interface", fontSize }: {
       <div className="settings-layout">
         <nav className="settings-navigation" aria-labelledby="settings-title">
           <h1 id="settings-title">{t("app.settings")}</h1>
-          {sectionNames.map(name => <a key={name} href={settingsHref(name)} aria-current={section === name ? "page" : undefined}>
+          {sectionNames.filter(name => name !== "updates" || isTauri()).map(name => <a key={name} href={settingsHref(name)} aria-current={section === name ? "page" : undefined}>
             {t(sections[name])}
           </a>)}
         </nav>
@@ -128,6 +133,7 @@ export function SettingsPage({ section = "interface", fontSize }: {
             <h3>{t("controls.guide.title")}</h3>
             <ControlsGuide />
           </div>}
+          {section === "updates" && <UpdateControls updates={updates} confirmInstall={confirmUpdateInstall} />}
           {section === "licenses" && <div className="settings-guide-content">
             <p>{t("settings.licenses.description")}</p>
             <h3>{t("settings.licenses.group.soma")}</h3>

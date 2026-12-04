@@ -29,6 +29,7 @@
 .settings-guide-content > h3 { margin: 14px 0 10px; font-size: 15px; }
 .settings-guide-content > h3:first-child { margin-top: 0; }
 .settings-guide-content > p { margin: 0 0 8px; }
+.settings-update-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .settings-section .guide-sections dl > div { background: var(--settings-row-bg); }
 .settings-guide-content > .settings-row + .settings-row { margin-top: var(--settings-row-gap); }
 .settings-document-link { display: inline-flex; align-items: center; text-decoration: none; }

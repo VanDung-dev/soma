@@ -15,6 +15,7 @@ import { PageMessage } from "./pages/workspace-layout";
 import { ThemeProvider } from "./theme";
 import { SettingsPage, settingsHref, settingsSectionAt, type SettingsSection } from "./settings/page";
 import { useFontSize } from "./settings/font-size";
+import { useDesktopUpdates } from "./settings/updates";
 import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphics-settings";
 import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
 import { shortcutAction } from "./shortcuts";
@@ -36,6 +37,7 @@ function AppRoute() {
   const historyUrl = useRef(window.location.href);
   const checkingHistoryExit = useRef(false);
   const fontSize = useFontSize();
+  const updates = useDesktopUpdates(desktop);
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || workspace === "anatomy");
   useLessonHostExit(lessonExit, !!editId, desktop);
@@ -147,7 +149,9 @@ function AppRoute() {
     else navigateToLink();
   };
   return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}>
-    <ModuleLayout page={page} onClick={navigate} settings={settings ? <SettingsPage section={section} fontSize={fontSize} /> : undefined}>
+    <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}
+      settings={settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates}
+      confirmUpdateInstall={() => lessonExit.current?.confirmExit() ?? Promise.resolve(true)} /> : undefined}>
     {Page ? <Page /> : workspace === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(workspacePath)}
       studyVisible={!settings} navigate={goTo} exitRef={lessonExit} />
       : workspacePath && <PageMessage title="app.notFound" description="app.notFoundDescription" />}

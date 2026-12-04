@@ -12,8 +12,9 @@ import "./workspace.css";
 
 export const WorkspaceActiveContext = createContext(true);
 
-export function ModuleLayout({ children, page, onClick, settings }: {
+export function ModuleLayout({ children, page, onClick, settings, updateAvailable }: {
   children: ReactNode; page: ReturnType<typeof pageAtPath>; onClick?: MouseEventHandler<HTMLDivElement>; settings?: ReactNode;
+  updateAvailable?: boolean;
 }) {
   const tauri = isTauri();
   const suppressContextMenu = tauri && import.meta.env.DEV;
@@ -86,6 +87,9 @@ export function ModuleLayout({ children, page, onClick, settings }: {
         <span className="module-nav-disabled" aria-disabled="true" aria-current={page === "games" ? "page" : undefined}>{t("module.games")}</span>
       </nav>
       <div className="module-preferences">
+        {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates">
+          {t("settings.updates.notice")}
+        </a>}
         <a ref={settingsLink} className="module-settings" href="/settings" aria-current={page === "settings" ? "page" : undefined}
           aria-label={t("app.settings")} aria-keyshortcuts={shortcutAriaLabel("settings")}
           title={`${t("app.settings")}${shortcutLabel("settings") ? ` (${shortcutLabel("settings")})` : ""}`}>
