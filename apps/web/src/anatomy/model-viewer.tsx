@@ -1,23 +1,23 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Catalog } from "./catalog/types";
-import { StructureTree } from "./structure-tree";
-import { StructureSearch, useStructureSearch } from "./structure-search";
-import { useCameraKeys } from "./use-camera-keys";
+import type { Catalog } from "../catalog/types";
+import { StructureTree } from "../catalog/structure-tree";
+import { StructureSearch, useStructureSearch } from "../catalog/structure-search";
+import { useCameraKeys } from "../viewer/use-camera-keys";
 import { MenuBar } from "./menu-bar";
-import { ViewerOrientation } from "./orientation-axes";
-import type { OrientationAxesHandle } from "./orientation-axes";
-import { ExplodeControls } from "./explode-controls";
+import { ViewerOrientation } from "../viewer/orientation-axes";
+import type { OrientationAxesHandle } from "../viewer/orientation-axes";
+import { ExplodeControls } from "../viewer/explode-controls";
 import { HandCameraControls } from "./hand-camera-controls";
 import { CameraDevicesContext, useCameraDevices } from "./camera-devices";
 import { WikipediaReader } from "./wikipedia-reader";
 import { OpenStaxLink, OpenStaxReading } from "./openstax-reference";
 import { useLanguage } from "../i18n";
 import { LineIcon } from "../icons";
-import { canReadStructure, StudySession } from "./study/session";
-import { ViewerRuntime } from "./viewer/runtime";
-import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "./viewer-status";
-import type { ViewerHold } from "./viewer/contracts";
-import { desktopPanelQuery, measureViewport } from "./viewer/layout";
+import { canReadStructure, StudySession } from "../viewer/session";
+import { ViewerRuntime } from "../viewer/runtime";
+import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../viewer/viewer-status";
+import type { ViewerHold } from "../viewer/contracts";
+import { desktopPanelQuery, measureViewport } from "./layout";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
 import { SidebarToggle } from "../pages/workspace-layout";
 import { WorkspaceActiveContext } from "../pages/module-layout";
@@ -80,7 +80,10 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
           restoredVisibility.current = true;
           if (hiddenIds) session.restoreHiddenIds(hiddenIds);
         }
-      }, onPick: session.pick, onHide: ids => session.changeVisibility(ids, false), onFps: setFps, onHold: setHold, onSnap: setSnapTarget,
+      }, onPick: id => {
+        session.pick(id, { retargetExplosion: false });
+        viewer.focusExplodedSelection();
+      }, onHide: ids => session.changeVisibility(ids, false), onFps: setFps, onHold: setHold, onSnap: setSnapTarget,
       onOrientation: axes => orientation.current?.update(axes) });
     runtime.current = viewer; session.connect(viewer);
     void loadAnatomyHiddenIds().catch(error => {
@@ -195,7 +198,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
         <StructureSearch query={query} onChange={setQuery} disabled={building || error} empty={!!search && !search.bestId} />
         <div className="catalog-tree">
           <StructureTree catalog={catalog} visibleIds={visibleIds} selected={selected} targetId={targetId} reveal={reveal} disabled={building || error}
-            search={search} onVisibility={session.changeVisibility} onFocus={focusStructures} onSelect={session.browseStructure}
+            search={search} onVisibility={(ids, shown) => session.changeVisibility(ids, shown)} onFocus={focusStructures} onSelect={session.browseStructure}
             onTarget={session.browseTarget} />
         </div>
       </aside>

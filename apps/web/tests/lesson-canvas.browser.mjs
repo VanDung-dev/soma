@@ -33,7 +33,7 @@ export async function checkLessonCanvas(page) {
   const canvasHost = page.locator('.lesson-editor > .model-canvas');
   const hud = region.locator('.lesson-editor-hud');
   const modelSettings = page.locator('#lesson-model-settings');
-  const openModelSettings = region.getByRole('button', { name: 'Thiết lập 3D', exact: true });
+  const openModelSettings = page.locator('#lesson-author-writing').getByRole('button', { name: 'Thiết lập 3D', exact: true });
   const slider = modelSettings.getByRole('slider', { name: 'Mức độ tách', exact: true });
   const choose = title => page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: title }).click();
   const settled = () => page.waitForFunction(() => window.lessonCanvasViewer && !window.lessonCanvasViewer.advance_camera(performance.now()));
@@ -64,13 +64,13 @@ export async function checkLessonCanvas(page) {
     await page.goto('/lessons/' + lesson.id + '/edit');
     await page.getByLabel('Tên bài học', { exact: true }).waitFor();
     await page.evaluate(async () => {
-      const { AnatomyViewer } = await (await import('/src/anatomy/core.ts')).getWasm();
+      const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
       const proto = AnatomyViewer.prototype;
-      const apply = proto.apply_scene, reframe = proto.reframe;
+      const apply = proto.apply_study_scene, reframe = proto.reframe;
       window.lessonCanvasFrames = [];
-      proto.apply_scene = function(...args) { window.lessonCanvasViewer = this; return apply.apply(this, args); };
+      proto.apply_study_scene = function(...args) { window.lessonCanvasViewer = this; if (args[2]) window.lessonCanvasFrames.push(args[2]); return apply.apply(this, args); };
       proto.reframe = function(...args) { window.lessonCanvasFrames.push(args); return reframe.apply(this, args); };
-      window.restoreLessonCanvas = () => { proto.apply_scene = apply; proto.reframe = reframe; };
+      window.restoreLessonCanvas = () => { proto.apply_study_scene = apply; proto.reframe = reframe; };
     });
     await choose('Quan sát');
     await page.locator('.lesson-editor > .model-canvas[aria-busy="true"]').waitFor();
@@ -134,7 +134,7 @@ export async function checkLessonCanvas(page) {
     assert(await canvasHost.locator('.model-selection-box').isHidden());
 
     await page.evaluate(async () => {
-      const { getCatalog } = await import('/src/anatomy/core.ts');
+      const { getCatalog } = await import('/src/core.ts');
       const catalog = await getCatalog();
       try { window.lessonCanvasPart = catalog.members('collection:cc46df69f8495544')[0]; }
       finally { catalog.free(); }

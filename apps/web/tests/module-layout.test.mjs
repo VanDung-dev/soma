@@ -12,7 +12,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const previousWindow = globalThis.window;
   try {
-    globalThis.window = { location: { pathname: '/' }, localStorage: { getItem: () => null } };
+    globalThis.window = { location: new URL('http://localhost/'), history: { state: null }, localStorage: { getItem: () => null } };
     const { App } = await server.ssrLoadModule('/src/app.tsx');
     const render = path => {
       globalThis.window.location.pathname = path;
@@ -90,7 +90,7 @@ test('desktop headers expose dragging and reserve platform window controls', asy
   const navigatorDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const tauriDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'isTauri');
   try {
-    globalThis.window = { location: { pathname: '/home' }, localStorage: { getItem: () => null } };
+    globalThis.window = { location: new URL('http://localhost/home'), history: { state: null }, localStorage: { getItem: () => null } };
     const { App } = await server.ssrLoadModule('/src/app.tsx');
     for (const [desktop, userAgent, macOS, windows] of [[false, 'Macintosh', false, false], [true, 'Windows NT', false, true],
       [true, 'Macintosh; Intel Mac OS X', true, false], [true, 'Linux', false, false]]) {

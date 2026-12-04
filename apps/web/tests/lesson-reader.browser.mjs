@@ -6,7 +6,7 @@ export async function checkLessonReader(page) {
   const brainstem = 'collection:285c4b2bbe57a435';
   const pons = 'collection:94f4f0afe3598035';
   const lesson = {
-    id: 'reader-browser-check', version: 1, title: text('Bài kiểm thử khung học'), summary: text(''),
+    id: 'reader-browser-check', version: 1, title: text('Bài kiểm thử khung học'), summary: text('Mô tả bài học.'), author: 'Người soạn',
     modelId: 'collection:cc46df69f8495544', steps: [
       { ...content, id: 'intro', kind: 'text', title: text('Giới thiệu'), instruction: text('Nội dung kiểm thử cuộn đọc độc lập.\n\n'.repeat(100)) },
       { ...content, id: 'brainstem', kind: 'observe', title: text('Quan sát thân não'), targetId: brainstem },
@@ -25,6 +25,19 @@ export async function checkLessonReader(page) {
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   const model = page.locator('.lesson-model');
   const reader = page.locator('.lesson-reader-body');
+  const details = page.locator('.lesson-reader-details');
+  const detailsRow = page.locator('.lesson-reader-outline').getByRole('button', { name: 'Thông tin bài học', exact: true });
+  const start = details.getByRole('button', { name: 'Vào học', exact: true });
+  await details.getByRole('heading', { name: lesson.title.vi, exact: true }).waitFor();
+  assert.equal(await detailsRow.getAttribute('aria-current'), 'true');
+  assert.equal(await details.locator('.lesson-details-read-field').filter({ has: page.locator('.lesson-reader-summary') }).innerText(), lesson.summary.vi);
+  assert.equal(await details.locator('.lesson-reader-author').textContent(), `Tác giả: ${lesson.author}`);
+  assert.equal(await details.locator('.lesson-language-selector').count(), 0);
+  assert(await model.isHidden());
+  await start.click();
+  await page.getByRole('button', { name: 'Mục trước', exact: true }).click();
+  await details.waitFor();
+  await start.click();
   await page.locator('.lesson-player > .model-canvas[aria-busy="false"]').waitFor();
   assert.equal(await model.locator('.structure-search, .explode-control').count(), 0);
   await page.evaluate(() => { window.lessonReaderCanvas = document.querySelector('.lesson-player > .model-canvas canvas'); });
@@ -54,6 +67,7 @@ export async function checkLessonReader(page) {
   await choices.nth(1).check();
   await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
   assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isEnabled());
+  await page.getByRole('button', { name: 'Làm lại', exact: true }).click();
   await choices.first().check();
   await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
   assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isEnabled());
@@ -82,6 +96,7 @@ export async function checkLessonReader(page) {
   await page.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), unfinished);
   await page.goto('/lessons/' + unfinished.id + '/edit');
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await start.click();
   await page.getByRole('heading', { name: 'Nhận diện', exact: true }).waitFor();
   assert(await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).isDisabled());
   await page.getByRole('status').filter({ hasText: 'thêm ít nhất hai phương án' }).waitFor();
@@ -101,8 +116,15 @@ export async function checkLessonReader(page) {
     const study = { ...lesson, id: 'reader-progress-check', modelId: '', steps: [lesson.steps[0], { ...lesson.steps[5], kind: 'text' }, lesson.steps[6]] };
     await student.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), study);
     await student.goto('/lessons');
-    const start = student.getByRole('button', { name: 'Vào học', exact: true });
+    const start = student.locator('.lesson-card').getByRole('button', { name: 'Vào học', exact: true });
     await start.click();
+    const studentDetails = student.locator('.lesson-reader-details');
+    const savedProgress = () => student.evaluate(id => localStorage.getItem(`soma.lesson-progress-v1:${id}`), study.id);
+    await studentDetails.getByRole('heading', { name: study.title.vi, exact: true }).waitFor();
+    await student.clock.fastForward(16_000);
+    assert.equal(await savedProgress(), null);
+    await studentDetails.getByRole('button', { name: 'Vào học', exact: true }).click();
+    assert.deepEqual(JSON.parse(await savedProgress()), { position: 'intro', read: [], answers: {} });
     const next = student.getByRole('button', { name: 'Mục tiếp theo', exact: true });
     const reading = student.locator('.lesson-player-stepbar button[data-reading]');
     const read = student.locator('.lesson-player-stepbar button[data-read]');
@@ -148,8 +170,8 @@ export async function checkLessonReader(page) {
     await reading.waitFor();
     await student.clock.fastForward(8_000);
     await student.getByRole('button', { name: 'Thoát', exact: true }).click();
-    const savedProgress = () => student.evaluate(id => localStorage.getItem(`soma.lesson-progress-v1:${id}`), study.id);
     const beforePreview = await savedProgress();
+    assert.equal(JSON.parse(beforePreview).position, 'summary');
     await student.goto(`/lessons/${study.id}/edit`);
     await student.getByRole('button', { name: 'Xem trước', exact: true }).click();
     await introRow.locator(readMarker).waitFor();

@@ -1,3 +1,4 @@
+use crate::data::{LessonModelSelection, LessonSceneSelection};
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::{HashMap, HashSet};
 use wasm_bindgen::prelude::*;
@@ -17,6 +18,22 @@ pub(crate) fn read<T: DeserializeOwned>(data: JsValue) -> Result<T, JsValue> {
 #[wasm_bindgen]
 pub struct CatalogData {
     data: crate::data::CatalogData,
+}
+
+#[wasm_bindgen]
+pub struct PreparedModelMetadata {
+    data: Option<crate::data::PreparedModelMetadata>,
+}
+
+#[wasm_bindgen]
+impl PreparedModelMetadata {
+    pub fn geometry_ids(&self) -> Result<JsValue, JsValue> {
+        let prepared = self
+            .data
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("Model metadata already applied"))?;
+        value(&prepared.geometry_ids())
+    }
 }
 
 #[wasm_bindgen]
@@ -44,8 +61,95 @@ impl CatalogData {
     pub fn members(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.members(id))
     }
+    pub fn lesson_scene_visible_ids(&self, scene: JsValue) -> Result<JsValue, JsValue> {
+        let scene: Option<LessonSceneSelection> = read(scene)?;
+        value(&self.data.lesson_scene_visible_ids(scene.as_ref()))
+    }
+    pub fn lesson_scene_models(
+        &self,
+        model_id: &str,
+        model_ids: JsValue,
+        scene: JsValue,
+    ) -> Result<JsValue, JsValue> {
+        let model_ids: Option<Vec<String>> = read(model_ids)?;
+        let scene: Option<LessonSceneSelection> = read(scene)?;
+        value(&self.data.lesson_scene_models(
+            model_id,
+            model_ids.as_deref().unwrap_or_default(),
+            scene.as_ref(),
+        ))
+    }
+    pub fn lesson_models(&self, lesson: JsValue) -> Result<JsValue, JsValue> {
+        let lesson: LessonModelSelection = read(lesson)?;
+        value(&self.data.lesson_models(&lesson))
+    }
+    pub fn lesson_targets(&self, model_ids: JsValue) -> Result<JsValue, JsValue> {
+        let model_ids: Vec<String> = read(model_ids)?;
+        value(&self.data.lesson_targets(&model_ids))
+    }
+    pub fn edit_lesson_scene_visibility(
+        &self,
+        model_ids: JsValue,
+        target_id: &str,
+        visible_ids: JsValue,
+        edit: JsValue,
+    ) -> Result<JsValue, JsValue> {
+        value(&self.data.edit_lesson_scene_visibility(
+            read(model_ids)?,
+            target_id,
+            read(visible_ids)?,
+            read(edit)?,
+        ))
+    }
     pub fn clear_metadata(&mut self) {
         self.data.clear_metadata();
+    }
+    pub fn model_metadata_paths(&self) -> Result<JsValue, JsValue> {
+        value(
+            &self
+                .data
+                .model_metadata_paths()
+                .map_err(|error| JsValue::from_str(&error))?,
+        )
+    }
+    pub fn ingest_model_metadata_files(&mut self, files: JsValue) -> Result<(), JsValue> {
+        self.data
+            .ingest_model_metadata_files(&read(files)?)
+            .map_err(|error| JsValue::from_str(&error))?;
+        self.finish()
+    }
+    pub fn model_load_plan(&self, requested: JsValue, loaded: JsValue) -> Result<JsValue, JsValue> {
+        let requested: Option<Vec<String>> = read(requested)?;
+        let loaded: Vec<String> = read(loaded)?;
+        value(
+            &self
+                .data
+                .model_load_plan(requested.as_deref(), &loaded)
+                .map_err(|error| JsValue::from_str(&error))?,
+        )
+    }
+    pub fn prepare_model_metadata(
+        &self,
+        roots: JsValue,
+        json: &str,
+    ) -> Result<PreparedModelMetadata, JsValue> {
+        let roots: Vec<String> = read(roots)?;
+        let data = self
+            .data
+            .prepare_model_metadata(&roots, json)
+            .map_err(|error| JsValue::from_str(&error))?;
+        Ok(PreparedModelMetadata { data: Some(data) })
+    }
+    pub fn ingest_model_metadata(
+        &mut self,
+        prepared: &mut PreparedModelMetadata,
+    ) -> Result<(), JsValue> {
+        let data = prepared
+            .data
+            .take()
+            .ok_or_else(|| JsValue::from_str("Model metadata already applied"))?;
+        self.data.ingest_model_metadata(data);
+        Ok(())
     }
     pub fn ingest_metadata(&mut self, root: &str, json: &str) -> Result<JsValue, JsValue> {
         value(

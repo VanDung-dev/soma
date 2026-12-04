@@ -25,7 +25,10 @@ export async function checkLessonPlayerBackground(page) {
       }));
     }, lesson);
     await page.goto('/lessons/' + lesson.id + (mode === 'preview' ? '/edit' : ''));
-    if (mode === 'preview') await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    if (mode === 'preview') {
+      await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+      await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
+    }
     const player = page.locator('.lesson-player');
     const canvasHost = player.locator(':scope > .model-canvas');
     const canvas = canvasHost.locator('canvas');
@@ -46,11 +49,11 @@ export async function checkLessonPlayerBackground(page) {
     assert(await model.isHidden());
     assert(await canvasHost.evaluate(node => node.inert && node.getBoundingClientRect().width === node.parentElement.getBoundingClientRect().width));
     await page.evaluate(async () => {
-      const { AnatomyViewer } = await (await import('/src/anatomy/core.ts')).getWasm();
-      const proto = AnatomyViewer.prototype, apply = proto.apply_scene, reframe = proto.reframe;
-      proto.apply_scene = function(...args) { window.playerViewer = this; return apply.apply(this, args); };
+      const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
+      const proto = AnatomyViewer.prototype, apply = proto.apply_study_scene, reframe = proto.reframe;
+      proto.apply_study_scene = function(...args) { window.playerViewer = this; if (args[2]) window.playerFrame = args[2]; return apply.apply(this, args); };
       proto.reframe = function(...args) { window.playerFrame = args; return reframe.apply(this, args); };
-      window.restorePlayer = () => { proto.apply_scene = apply; proto.reframe = reframe; };
+      window.restorePlayer = () => { proto.apply_study_scene = apply; proto.reframe = reframe; };
     });
     try {
       await next.click();

@@ -1,12 +1,12 @@
-import { createContext, useContext, useId, useState } from "react";
+import { createContext, useContext } from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from "react";
 import { LineIcon } from "../../icons";
 import { useLanguage } from "../../i18n";
-import type { Language } from "../../i18n";
 import { WorkspaceLayout, WorkspaceMenu } from "../../pages/workspace-layout";
 import type { Lesson, LessonStep } from "./contract";
+import type { LessonLocale } from "./locale";
+import type { LessonWorkspaceMode } from "./screen";
 import { lessonSectionTitle } from "./sections";
-import type { LessonWorkspaceMode } from "./sections";
 import { LessonTimestamps } from "./timestamps";
 
 const LessonWorkspaceModeContext = createContext<LessonWorkspaceMode>("edit");
@@ -82,7 +82,7 @@ export function LessonHeader({
     </>}
     title={<div className={`lesson-heading ${editing ? "lesson-author-heading" : "lesson-player-heading"}`}>
       <h1 className={editing ? "app-menu-title" : undefined} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
-      <span>{subtitle}</span>
+      {subtitle}
       <LessonTimestamps lesson={lesson} />
     </div>}
     actions={actions} />;
@@ -111,6 +111,12 @@ export function LessonOutlineRow({ label, indicator, ...props }: ButtonHTMLAttri
   </button>;
 }
 
+export function LessonOutlineDetails({ current, onSelect }: { current: boolean; onSelect: () => void }) {
+  const { t } = useLanguage();
+  return <button type="button" className="lesson-outline-row lesson-outline-details" aria-current={current ? "true" : undefined}
+    onClick={onSelect}><span className="lesson-outline-label">{t("lessons.details")}</span></button>;
+}
+
 type SectionRowOptions = {
   item?: HTMLAttributes<HTMLLIElement> & Record<`data-${string}`, string | boolean | undefined>;
   button?: ButtonHTMLAttributes<HTMLButtonElement>;
@@ -118,11 +124,10 @@ type SectionRowOptions = {
   indicator?: ReactNode;
 };
 
-export function LessonSectionList({ steps, selected, language, fallback = true, onSelect, configureRow, ref, onKeyDown }: {
+export function LessonSectionList({ steps, selected, locale, onSelect, configureRow, ref, onKeyDown }: {
   steps: readonly LessonStep[];
   selected?: string;
-  language: Language;
-  fallback?: boolean;
+  locale: LessonLocale;
   onSelect: (id: string, index: number) => void;
   configureRow: (step: LessonStep, index: number, title: string, current: boolean) => SectionRowOptions;
   ref?: Ref<HTMLOListElement>;
@@ -133,7 +138,7 @@ export function LessonSectionList({ steps, selected, language, fallback = true, 
   return <ol className="lesson-outline-list" ref={ref} onKeyDown={onKeyDown}>
     {steps.map((step, index) => {
       const current = step.id === selected;
-      const label = lessonSectionTitle(step, language, untitled, fallback);
+      const label = lessonSectionTitle(step, locale, untitled);
       const { item, button, controls, indicator } = configureRow(step, index, label, current);
       return <li key={step.id} className="lesson-outline-item" {...item}>
         {controls}
@@ -159,22 +164,6 @@ export function LessonStepNavigation({ position, onPrevious, previousDisabled, a
   </div>;
 }
 
-export function LessonContentPanel({ className, id, expandable, ...props }: HTMLAttributes<HTMLElement> & {
-  expandable?: boolean;
-}) {
-  const { t } = useLanguage();
-  const generatedId = useId();
-  const panelId = id ?? generatedId;
-  const [expanded, setExpanded] = useState(false);
-  const label = t(expanded ? "lessons.collapseWritingPanel" : "lessons.expandWritingPanel");
-
-  return <>
-    {expandable && <button type="button" className="panel-edge-toggle lesson-author-width-toggle"
-      aria-controls={panelId} aria-expanded={expanded} aria-label={label}
-      title={label} onClick={() => setExpanded(value => !value)}>
-      <LineIcon name="chevron-wide-right" size={24} />
-    </button>}
-    <section id={panelId} className={`lesson-content-panel workspace-panel-surface ${className ?? "lesson-step"}`}
-      data-expanded={expanded || undefined} {...props} />
-  </>;
+export function LessonContentPanel({ className, ...props }: HTMLAttributes<HTMLElement>) {
+  return <section className={`lesson-content-panel workspace-panel-surface ${className ?? "lesson-step"}`} {...props} />;
 }

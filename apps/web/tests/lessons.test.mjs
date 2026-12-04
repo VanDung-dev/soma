@@ -1,11 +1,43 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LessonPackage } from './lesson-wasm.fixture.mjs';
-import { lessonLanguageTag, lessonMode, updateLessonQuestions, lessonPreviewIssues, lessonSceneStep, lessonText, readLesson, validateLessonTargets } from '../src/lessons/shared/contract.ts';
-import { lessonModels } from '../src/lessons/shared/targets.ts';
+import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from './lesson-wasm.fixture.mjs';
+import { Catalog } from '../src/catalog/index.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
 
 const text = en => ({ vi: '', en });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };
+
+test('progress WASM restores legacy progress, merges saved answers and isolates preview', () => {
+  const steps = [{ id: 'intro', questions: [] }, { id: 'quiz', mode: 'questions', questions: [{ id: 'q', answerId: 'correct' }] }];
+  const saved = JSON.stringify({ position: 'removed', read: ['intro', 'quiz'], answers: {} });
+  const current = initialize_lesson_progress(saved, false, undefined);
+  const awaiting = lesson_playback(current, steps, [], false);
+  assert.equal(awaiting.index, 1);
+  assert.equal(awaiting.questionsOnly, true);
+  assert.equal(awaiting.readingDurationMs, 15000);
+  assert.equal(awaiting.awaitingAnswers, true);
+  assert.equal(awaiting.nextLocked, true);
+  const answer = { kind: 'answer', stepId: 'quiz', questionId: 'q', answerId: 'correct', choiceId: 'wrong' };
+  assert.equal(update_lesson_progress(current, saved, answer), undefined);
+
+  const elsewhere = JSON.stringify({ position: 'intro', read: ['intro'], answers: { 'quiz/q': 'correct' } });
+  const resumed = update_lesson_progress(current, elsewhere, { kind: 'jump', stepId: 'quiz' });
+  assert.deepEqual(lesson_playback(resumed, steps, [], false).correctQuestions, ['q']);
+  const finished = update_lesson_progress(resumed, elsewhere, { kind: 'finish' });
+  assert.equal(JSON.parse(finished).position, null);
+  assert.equal(lesson_playback(finished, steps, [], false).complete, true);
+  assert.equal(JSON.parse(update_lesson_progress(finished, undefined, { kind: 'jump', stepId: undefined })).position, undefined);
+
+  const preview = initialize_lesson_progress(finished, true, 'quiz');
+  assert.deepEqual(JSON.parse(preview), { position: 'quiz', read: ['intro', 'quiz'], answers: {} });
+  const draftState = lesson_playback(preview, steps, ['quiz'], true);
+  assert.equal(draftState.index, 1);
+  assert.equal(draftState.nextLocked, false);
+  assert.equal(draftState.reading, false);
+  assert.deepEqual(draftState.correctQuestions, []);
+  const answered = update_lesson_progress(preview, undefined, { ...answer, choiceId: 'correct' });
+  assert.deepEqual(lesson_playback(answered, steps, [], true).correctQuestions, ['q']);
+});
 
 test('multiple questions validate active modes and preserve inactive drafts', () => {
   const question = { id: 'question-one', prompt: text('Which part?'), choices: [
@@ -28,25 +60,122 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
     assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, questions }] }, true));
   }
   for (const mode of ['both', null, false]) assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode }] }, true));
-  assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode: 'content_questions' }] }), /instructions/);
+  assert.doesNotThrow(() => readLesson({ ...lesson, steps: [{ ...step, mode: 'content_questions' }] }));
   const inactive = { ...step, mode: 'content', instruction: text('Read'), questions: [{ ...question, prompt: text(''), choices: [], answerId: '' }] };
   assert.deepEqual(readLesson({ ...lesson, steps: [inactive] }).steps[0], inactive);
-  assert.equal(lessonMode(inactive), 'content');
-  assert.deepEqual(updateLessonQuestions(inactive, 'questions', [question]).questions, [question]);
+  assert.equal(lessonMode(inactive), 'content_questions');
+  assert.equal(withLessonSectionMode({ ...inactive, questions: [question] }).mode, 'content_questions');
+  assert.deepEqual(lessonSectionDisplay({ ...inactive, questions: [question] }, 'en', true).questions, []);
+});
 
+test('multiple correct answers survive archive round trips and must reference distinct choices', () => {
+  const choices = ['a', 'b', 'c'].map(id => ({ id, text: text(id) }));
+  const question = { id: 'multi', prompt: text('Which two?'), choices, explanation: text(''), answerIds: ['a', 'c'] };
+  const lessonFor = question => ({ ...draft, title: text('Practice'), steps: [
+    { id: 'quiz', kind: 'text', title: text('Quiz'), instruction: text(''), mode: 'questions', questions: [question] },
+  ] });
+  const lesson = lessonFor(question);
+  assert.deepEqual(readLesson(lesson), lesson);
+  const pack = new LessonPackage(JSON.stringify(lesson));
+  try {
+    const reopened = LessonPackage.open('multi.lesson.br', pack.export());
+    try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
+  } finally { pack.free(); }
+  for (const invalid of [{ ...question, answerIds: ['a', 'a'] }, { ...question, answerIds: ['a', 'missing'] },
+    { ...question, answerId: 'a' }, { ...question, choices: choices.slice(0, 2), answerIds: ['a', 'b'] }]) {
+    assert.throws(() => readLesson(lessonFor(invalid), true));
+  }
+});
+
+test('Rust derives section modes and hides whitespace without dropping draft data', () => {
+  const instruction = { vi: '<p> \u200b&nbsp;<br></p>', en: ' \n\u00a0', html: ['vi'] };
+  const question = { id: 'quiz-one', prompt: text('What is shown?'), choices: [
+    { id: 'a', text: text('One') }, { id: 'b', text: text('Two') },
+  ], answerId: 'a', explanation: text('') };
+  const blank = { id: 'quiz-empty', prompt: text(' \t\u00a0'), choices: [
+    { id: 'a', text: text('') }, { id: 'b', text: text(' ') },
+  ], answerId: '', explanation: text('') };
+  const step = withLessonSectionMode({ id: 'quiz', kind: 'text', title: text('Practice'), instruction, questions: [question, blank] });
+  assert.equal(step.mode, 'questions');
+  assert.deepEqual(lessonSectionDisplay(step, 'vi', true), { instructionLanguage: undefined, questions: [question] });
+  const lesson = { ...draft, title: text('Practice'), steps: [step] };
+  assert.deepEqual(readLesson(lesson).steps[0], step);
+  const pack = new LessonPackage(JSON.stringify(lesson));
+  try {
+    const reopened = LessonPackage.open('whitespace.lesson.br', pack.export());
+    try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
+  } finally { pack.free(); }
+  const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
+  assert.equal(translated.mode, 'content');
+  assert.deepEqual(lessonSectionDisplay(translated, 'vi', true), { instructionLanguage: 'en', questions: [] });
+  assert.deepEqual(lessonSectionDisplay(translated, 'vi', false), { instructionLanguage: undefined, questions: [] });
+});
+
+test('blank choices stay in the draft and are ignored in study and answer counts', () => {
+  const question = { id: 'test', prompt: text('Pick one'), explanation: text(''), answerId: 'a', choices: [
+    { id: 'a', text: text('First') },
+    { id: 'b', text: { vi: 'Thứ hai', en: '\u200b ' } },
+    { id: 'empty', text: { vi: '<p>&nbsp;<br></p>', en: ' \n', html: ['vi'] } },
+  ] };
+  const lessonFor = question => ({ ...draft, title: text('Practice'), steps: [
+    { id: 'quiz', kind: 'text', title: text('Quiz'), instruction: text(''), mode: 'questions', questions: [question] },
+  ] });
+  const lesson = lessonFor(question);
+  assert.deepEqual(readLesson(lesson), lesson);
+  const display = lessonQuestionDisplay(question, 'en', true);
+  assert.deepEqual(display.choices, [{ id: 'a', label: 'First' }, { id: 'b', label: 'Thứ hai' }]);
+  assert.equal(display.canSubmit, true);
+  assert.equal(lessonQuestionDisplay(question, 'vi', false).canSubmit, false);
+
+  const { answerId, ...fields } = question;
+  const blankMarkedCorrect = { ...fields, answerIds: [answerId, 'empty'] };
+  assert.doesNotThrow(() => readLesson(lessonFor(blankMarkedCorrect)));
+  assert.deepEqual(lessonQuestionDisplay(blankMarkedCorrect, 'en', true).answerIds, ['a']);
+  const bothMarkedCorrect = { ...fields, answerIds: ['a', 'b'] };
+  assert.doesNotThrow(() => readLesson(lessonFor(bothMarkedCorrect), true));
+  assert.throws(() => readLesson(lessonFor(bothMarkedCorrect)), /questions, choices and correct answers/);
+  assert.equal(lessonQuestionDisplay(bothMarkedCorrect, 'en', true).canSubmit, false);
 });
 
 test('lesson models include every system needed by setup and authored scenes without duplicating shared parts', () => {
-  const catalog = { roots: [{ id: 'bones' }, { id: 'muscles' }, { id: 'joints' }],
-    members: id => ({ bones: ['jaw'], muscles: ['masseter'], joints: ['jaw', 'joint'], head: ['jaw', 'masseter'] })[id] ?? [] };
-  const lesson = { ...draft, modelId: 'bones', scene: { targetId: 'head' } };
-  assert.deepEqual(lessonModels(catalog, lesson), ['bones', 'muscles']);
-  assert.deepEqual(lessonModels(catalog, { ...lesson, steps: [{ kind: 'observe', targetId: 'joints', visibleIds: ['joint'] }] }), ['bones', 'muscles', 'joints']);
-  assert.deepEqual(lessonModels(catalog, { ...lesson, scene: { targetId: 'bones', visibleIds: [] } }), ['bones']);
-  assert.deepEqual(lessonModels(catalog, { ...lesson, modelIds: ['bones', 'joints'] }), ['bones', 'joints', 'muscles']);
-  assert.deepEqual(lessonModels(catalog, { ...lesson, preloadModelIds: ['joints', 'bones'] }), ['joints', 'bones', 'muscles']);
-  assert.deepEqual(lessonModels(catalog, { ...lesson, modelId: '', modelIds: [], scene: undefined }), []);
-  assert.deepEqual(lessonModels(catalog, draft), []);
+  const [jaw, masseter, joint] = ['za:0000000000000001', 'za:0000000000000002', 'za:0000000000000003'];
+  const target = (id, group, structure_ids, parent_id) => ({ id, title: id, source_name: id, group_id: `${group}-group`, structure_ids, parent_id });
+  const root = (id, ids, structureIds = ids) => ({ ...target(id, id, structureIds),
+    model: { path: `models/z-anatomy/${id}.glb`, scope: id, structure_ids: ids } });
+  const data = CatalogData.from_json(JSON.stringify({ schema_version: 1,
+    groups: ['bones', 'muscles', 'joints'].map(id => ({ id: `${id}-group`, title: id })),
+    targets: [root('bones', [jaw], [jaw, masseter]), root('muscles', [masseter]), root('joints', [jaw, joint]),
+      target('head', 'bones', [jaw, masseter], 'bones'), target('skull', 'bones', [jaw], 'head'),
+      target('empty', 'bones', [], 'bones'), target('jaw', 'bones', [jaw], 'bones')],
+  }));
+  const catalog = new Catalog(data);
+  try {
+    const lesson = { ...draft, modelId: 'bones', scene: { targetId: 'head' } };
+    assert.deepEqual(catalog.lessonModels(lesson), ['bones', 'muscles']);
+    assert.deepEqual(catalog.lessonModels({ ...lesson, steps: [{ kind: 'observe', targetId: 'joints', visibleIds: [joint] }] }), ['bones', 'muscles', 'joints']);
+    assert.deepEqual(catalog.lessonModels({ ...lesson, scene: { targetId: 'head', visibleIds: [] } }), ['bones']);
+    assert.deepEqual(catalog.lessonModels({ ...lesson, modelIds: ['bones', 'joints'] }), ['bones', 'joints', 'muscles']);
+    assert.deepEqual(catalog.lessonModels({ ...lesson, preloadModelIds: ['joints', 'bones'] }), ['joints', 'bones', 'muscles']);
+    assert.deepEqual(catalog.lessonModels({ ...lesson, modelId: '', modelIds: [], scene: undefined }), []);
+    assert.deepEqual(catalog.lessonModels({ ...draft, steps: [{ kind: 'text', targetId: 'joints', visibleIds: 3 }] }), []);
+    assert.deepEqual(catalog.lessonModels(draft), []);
+    assert.deepEqual(catalog.lessonSceneModels(lesson, { targetId: 'head', modelIds: [] }), []);
+    assert.deepEqual(catalog.lessonSceneModels(lesson, { targetId: 'head', modelIds: ['joints'] }), ['joints']);
+    assert.deepEqual(catalog.lessonSceneVisibleIds(lesson.scene), [jaw, masseter]);
+    assert.deepEqual(catalog.lessonSceneVisibleIds({ targetId: 'head', visibleIds: [] }), []);
+    assert.deepEqual(catalog.lessonSceneVisibleIds(), []);
+    assert.deepEqual(catalog.lessonTargets(['joints', 'bones', 'head', 'missing']).map(target => target.id),
+      ['joints', 'bones', 'head', 'jaw', 'skull']);
+    assert.deepEqual(catalog.editLessonSceneVisibility(['joints', 'bones'], 'skull', [jaw], {
+      kind: 'toggle', ids: catalog.members('joints'), shown: false, target: 'joints',
+    }), [['bones'], 'skull', []]);
+    assert.deepEqual(catalog.editLessonSceneVisibility(['joints', 'bones'], 'skull', [joint], {
+      kind: 'toggle', ids: catalog.members('bones'), shown: false, target: 'bones',
+    }), [['joints'], 'joints', [joint]]);
+    assert.deepEqual(catalog.editLessonSceneVisibility(['bones'], 'head', [jaw, masseter], {
+      kind: 'toggle', ids: catalog.members('bones'), shown: true, target: 'bones',
+    }), [['bones', 'muscles'], 'head', [jaw, masseter]]);
+  } finally { catalog.free(); }
 });
 
 test('lesson setup preserves its scene before any steps exist and validates scene data', () => {
@@ -104,13 +233,15 @@ test('authored views survive JSON serialization and reject invalid camera and ex
 test('reading sections inherit the preceding scene with a stable initial fallback', () => {
   const intro = { id: 'intro', kind: 'text' };
   const skull = { id: 'skull', kind: 'observe', targetId: 'skull', visibleIds: ['1', '2'] };
+  const unassigned = { id: 'unassigned', kind: 'observe', modelIds: [], targetId: '' };
   const notes = { id: 'notes', kind: 'text' };
   const quiz = { id: 'quiz', kind: 'observe', targetId: 'jaw' };
   const summary = { id: 'summary', kind: 'text' };
-  const lesson = { ...draft, steps: [intro, skull, notes, quiz, summary] };
+  const lesson = { ...draft, steps: [intro, skull, unassigned, notes, quiz, summary] };
   assert.equal(lessonSceneStep(lesson, 0), skull);
-  assert.equal(lessonSceneStep(lesson, 4), quiz);
-  assert.equal(lessonSceneStep(lesson, 2), skull, 'Jumping back must not inherit the last visited quiz');
+  assert.equal(lessonSceneStep(lesson, 5), quiz);
+  assert.equal(lessonSceneStep(lesson, 2), undefined, 'An empty model selection does not inherit another scene');
+  assert.equal(lessonSceneStep(lesson, 3), skull, 'Jumping back must not inherit the last visited quiz or the empty scene');
   assert.equal(lessonSceneStep(lesson, 1), skull);
   assert.equal(lessonSceneStep({ ...draft, steps: [intro, notes] }, 1), undefined);
 });
@@ -143,6 +274,7 @@ test('draft preview identifies unfinished sections without changing content or e
     { id: 'read', kind: 'text', title: text('Read'), instruction: text('Notes') },
     { id: 'observe', kind: 'observe', title: text(''), instruction: text(''), targetId: '' },
     { id: 'quiz', kind: 'observe', title: text('Quiz'), instruction: text('Pick'), targetId: '' },
+    { id: 'unassigned', kind: 'observe', title: text('Text only'), instruction: text('Read'), modelIds: [], targetId: '' },
   ] };
   const original = structuredClone(lesson);
   const issues = lessonPreviewIssues(lesson, [], () => []);
@@ -150,6 +282,7 @@ test('draft preview identifies unfinished sections without changing content or e
   assert.equal(issues.get('observe').reason, 'stepText');
   assert.equal(issues.get('observe').step, 2);
   assert.equal(issues.get('quiz').reason, 'target');
+  assert.equal(issues.has('unassigned'), false);
   assert.deepEqual(lesson, original);
   assert.throws(() => readLesson(lesson), /needs a title and instructions/);
   assert.deepEqual([...lessonPreviewIssues(draft, [], () => [])], []);

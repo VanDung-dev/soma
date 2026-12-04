@@ -1,47 +1,64 @@
-import { useRef, useState } from "react";
-import type { LessonReaderMode } from "../shared/sections";
+import { useMemo, useRef, useState } from "react";
+import { initialize_lesson_progress, lesson_playback, update_lesson_progress } from "../../content/content.js";
+import type { LessonQuestionDisplay, LessonStep } from "../shared/contract";
+import type { LessonReaderMode } from "../shared/screen";
 
-type LessonProgress = {
-  position?: string | null;
-  read: string[];
-  answers: Record<string, string>;
+type ProgressAction = { kind: "jump"; stepId?: string } | { kind: "finish" } | { kind: "read"; stepId: string }
+  | { kind: "check_answers"; stepId: string; answers: { questionId: string; answerIds: readonly string[]; choiceIds: readonly string[] }[] }
+  | { kind: "reset_answers"; stepId: string };
+
+type Playback = {
+  index: number;
+  complete: boolean;
+  read: boolean;
+  reading: boolean;
+  readingDurationMs: number;
+  awaitingAnswers: boolean;
+  nextLocked: boolean;
+  showQuestions: boolean;
+  correctQuestions: string[];
+  rows: { read: boolean; locked: boolean }[];
 };
 
-function loadProgress(key: string): LessonProgress {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<LessonProgress> | null;
-    return {
-      position: typeof saved?.position === "string" || saved?.position === null ? saved.position : undefined,
-      read: Array.isArray(saved?.read) ? saved.read.filter(id => typeof id === "string") : [],
-      answers: Object.fromEntries(Object.entries(saved?.answers ?? {}).filter(([, choice]) => typeof choice === "string")),
-    };
-  } catch { return { read: [], answers: {} }; }
+function storedProgress(key: string) {
+  try { return localStorage.getItem(key) ?? "null"; }
+  catch { return "null"; }
 }
 
-export function useLessonProgress(lessonId: string, mode: LessonReaderMode, initialStepId?: string) {
+export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly (Pick<LessonStep, "id" | "mode" | "questionRef"> & {
+  questions: readonly LessonQuestionDisplay[];
+})[],
+  issues: ReadonlyMap<string, unknown>, initialStepId?: string) {
   const key = `soma.lesson-progress-v1:${lessonId}`;
-  const recording = mode === "view";
-  const [progress, setProgress] = useState<LessonProgress>(() => {
-    const saved = loadProgress(key);
-    return recording ? saved : { position: initialStepId, read: saved.read, answers: {} };
+  const preview = mode === "preview";
+  const [{ progress, hasSavedProgress }, setProgress] = useState(() => {
+    const stored = storedProgress(key);
+    return { progress: initialize_lesson_progress(stored, preview, initialStepId), hasSavedProgress: !preview && stored !== "null" };
   });
   const [unsaved, setUnsaved] = useState(false);
   const latest = useRef(progress);
+  const rules = useMemo(() => steps.map(({ id, mode, questionRef, questions }) => ({
+    id, mode, questionRef, questions: questions.map(({ id, answerIds, canSubmit }) => ({ id, answerIds: canSubmit ? answerIds : [] })),
+  })), [steps]);
+  const invalid = useMemo(() => [...issues.keys()], [issues]);
+  const playback = useMemo(() => lesson_playback(progress, rules, invalid, preview) as Playback, [progress, rules, invalid, preview]);
 
-  function update(change: (current: LessonProgress) => LessonProgress) {
-    let current = latest.current;
-    if (recording) {
-      const stored = loadProgress(key);
-      current = { ...current, read: [...new Set([...stored.read, ...current.read])], answers: { ...current.answers, ...stored.answers } };
-    }
-    const next = change(current);
+  function update(action: ProgressAction) {
+    const next = update_lesson_progress(latest.current, preview ? undefined : storedProgress(key), action);
+    if (next === undefined) return false;
     latest.current = next;
-    setProgress(next);
-    if (recording) {
-      try { localStorage.setItem(key, JSON.stringify(next)); setUnsaved(false); }
+    let saved = false;
+    if (!preview) {
+      try {
+        localStorage.setItem(key, next);
+        saved = true;
+        setUnsaved(false);
+      }
       catch { setUnsaved(true); }
     }
+    setProgress(current => ({ progress: next, hasSavedProgress: current.hasSavedProgress || saved }));
+    return true;
   }
 
-  return [progress, update, unsaved] as const;
+  return [playback, update, unsaved, hasSavedProgress] as const;
 }

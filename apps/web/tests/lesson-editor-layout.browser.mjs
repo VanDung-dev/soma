@@ -1,4 +1,4 @@
-import { lessonBody, savedLesson } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 function expectedLessonWidths(shell) {
@@ -20,7 +20,7 @@ export async function checkLessonResponsiveLayout(page) {
     id: 'responsive-lesson-check', version: 1, title: text('Bài học co giãn'), summary: text(''), modelId,
     steps: [
       { id: 'observe', kind: 'observe', title: text('Quan sát'), instruction: text('Nội dung quan sát.'), targetId: modelId },
-      { id: 'read', kind: 'text', showModel: false, title: text('Đọc'), instruction: text('Nội dung kiểm tra cuộn.\n\n'.repeat(100)) },
+      { id: 'read', kind: 'observe', modelIds: [], targetId: '', title: text('Đọc'), instruction: text('Nội dung kiểm tra cuộn.\n\n'.repeat(100)) },
     ],
   };
   const sizes = [[1280, 800], [1440, 900], [1600, 1000], [1920, 1200]];
@@ -33,7 +33,7 @@ export async function checkLessonResponsiveLayout(page) {
     for (const panel of ['editorOutline', 'readerOutline']) localStorage.setItem(`soma.lessons.panel:${panel}`, 'false');
   }, lesson);
   const observeCamera = () => page.evaluate(async () => {
-    const { getWasm } = await import('/src/anatomy/core.ts');
+    const { getWasm } = await import('/src/core.ts');
     const { AnatomyViewer } = await getWasm();
     const reframe = AnatomyViewer.prototype.reframe;
     AnatomyViewer.prototype.reframe = function (...frame) {
@@ -49,6 +49,15 @@ export async function checkLessonResponsiveLayout(page) {
   const content = editor => page.locator(editor ? '#lesson-author-writing' : '.lesson-player .lesson-step');
   const choose = (editor, title) => outline(editor).locator('.lesson-outline-row').filter({ hasText: title }).click();
   const bounds = async locator => Object.values(await locator.boundingBox()).map(value => Math.round(value));
+  const checkStepActions = async () => {
+    const writing = content(true);
+    const [setup, remove] = await Promise.all([
+      writing.getByRole('button', { name: 'Thiết lập 3D', exact: true }),
+      writing.getByRole('button', { name: 'Xóa mục', exact: true }),
+    ].map(bounds));
+    assert.equal(setup[1], remove[1], 'The section actions share a row');
+    assert(setup[0] + setup[2] <= remove[0], '3D settings stay to the left of Delete');
+  };
   const requireAutoFit = async () => {
     const result = await page.evaluate(async () => {
       for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
@@ -73,7 +82,8 @@ export async function checkLessonResponsiveLayout(page) {
     assert(result.center.every(value => Math.abs(value - 0.5) < 0.04), `Fit centered within the 3D frame: ${JSON.stringify(result)}`);
     assert(result.fill > 0.77 && result.fill <= 0.86, `Fit within 85% of the 3D frame, allowing for geometry and rasterization: ${JSON.stringify(result)}`);
   };
-  const measure = async editor => {
+  const measure = async mode => {
+    const editor = mode === 'edit';
     await page.locator('.model-canvas[aria-busy="false"] canvas').waitFor({ state: 'attached' });
     const shell = page.locator('.lesson-workspace-shell');
     assert.equal(await shell.locator(':scope > .lesson-header').count(), 1);
@@ -81,6 +91,7 @@ export async function checkLessonResponsiveLayout(page) {
     assert.equal(await shell.locator('.lesson-workspace-main > .lesson-content-panel > .lesson-step-navigation').count(), 1);
     const frame = model(editor).locator('.model-focus-frame');
     assert.equal(await shell.locator('.lesson-header .sidebar-toggle').count(), 0);
+    assert.equal(await shell.locator('.lesson-author-width-toggle').count(), 0);
     const results = [];
     for (const size of [...sizes, ...sizes.slice(0, -1).reverse()]) {
       const [width, height] = size;
@@ -90,20 +101,23 @@ export async function checkLessonResponsiveLayout(page) {
       if (results.length === 0) {
         const sheet = content(editor).locator('.lesson-content-sheet');
         await sheet.waitFor();
-        assert.equal(await sheet.evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(255, 255, 255)');
+        assert.deepEqual(await sheet.evaluate(node => {
+          const root = node.ownerDocument.documentElement;
+          const original = root.getAttribute('data-theme');
+          try {
+            return ['light', 'dark'].map(theme => {
+              root.dataset.theme = theme;
+              return getComputedStyle(node).backgroundColor;
+            });
+          } finally {
+            if (original === null) root.removeAttribute('data-theme');
+            else root.setAttribute('data-theme', original);
+          }
+        }), ['rgb(255, 255, 255)', 'rgb(46, 49, 47)']);
         if (!editor) {
           assert(await sheet.evaluate(node => Math.abs(node.getBoundingClientRect().bottom
             - node.parentElement.getBoundingClientRect().bottom) <= 1), 'Short content fills the reading area');
         }
-        const toggle = shell.locator('.lesson-author-width-toggle');
-        await toggle.click();
-        const [expandedX, , expandedWidth] = await bounds(content(editor));
-        const [collapsedX, , collapsedWidth] = panels[2];
-        assert.equal(expandedX + expandedWidth, collapsedX + collapsedWidth, 'Expansion keeps the right edge in place');
-        assert(Math.abs(expandedWidth - collapsedWidth * 1.6) <= 1, 'Expansion widens the content panel by 60%');
-        assert.deepEqual(await bounds(frame), panels[3], 'Expansion keeps the model frame in place');
-        await toggle.click();
-        assert.deepEqual(await bounds(content(editor)), panels[2], 'Collapse restores the content panel');
       }
       const [modelX, modelY, paneWidth, paneHeight] = panels[1];
       const [statusX, statusY, statusWidth, statusHeight] = await bounds(model(editor).locator('.lesson-model-hud > .model-status').first());
@@ -139,6 +153,9 @@ export async function checkLessonResponsiveLayout(page) {
         assert.deepEqual(await bounds(controls), controlsBounds, 'The model controls stay in place while the tree scrolls');
         assert.deepEqual(await bounds(actions), actionsBounds, 'The header actions stay in place while the tree scrolls');
         await settings.getByRole('button', { name: 'Hủy', exact: true }).click();
+        const closingTree = page.locator('.lesson-model-settings[data-open="false"] > .lesson-scene-tree');
+        assert.equal(await closingTree.evaluate(node => Math.round(node.getBoundingClientRect().height)), treeBounds[3],
+          'Closing 3D settings keeps the structure tree height stable');
       }
       if (width === 1280) await requireAutoFit();
       results.push({ panels, statusBottom, creditInset });
@@ -162,12 +179,7 @@ export async function checkLessonResponsiveLayout(page) {
       assert(document.y + document.height <= height, `Writing or reading stays within ${width}×${height}`);
       if (editor) {
         assert.equal((await outline(editor).boundingBox()).width, (await expectedLessonWidths(shell))[0], `Proportional outline width at ${width}px`);
-        for (const tool of await model(editor).locator('.lesson-model-settings-trigger').all()) {
-          const button = await tool.boundingBox();
-          if (!button) continue;
-          assert(button.x >= scene.x && button.x + button.width <= scene.x + scene.width + 1,
-            `The 3D toolbar stays inside its pane at ${width}px`);
-        }
+        await checkStepActions();
       } else {
         assert((await page.locator('.lesson-reader-body').boundingBox()).height >= 200, `Usable reading height at ${width}px`);
       }
@@ -183,18 +195,19 @@ export async function checkLessonResponsiveLayout(page) {
       const main = button.closest('.lesson-workspace-body').querySelector('.lesson-workspace-main');
       button.click();
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const controls = main.querySelectorAll(':scope > :is(.lesson-content-panel, .lesson-author-width-toggle)');
-      return [main, ...controls].flatMap(element => element.getAnimations()).length;
+      const panel = main.querySelector(':scope > .lesson-content-panel');
+      return [...main.getAnimations(), ...panel.getAnimations()].length;
     });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    assert.equal(layoutAnimations, 0, 'Changing section does not animate the content panel or its toggle');
+    assert.equal(layoutAnimations, 0, 'Changing section does not animate the content panel');
     await model(editor).waitFor({ state: 'hidden' });
     const [contentX, , contentWidth] = await bounds(content(editor));
     const [mainX, , mainWidth] = await bounds(shell.locator('.lesson-workspace-main'));
     assert.equal(contentWidth, (await expectedLessonWidths(shell))[2]);
     assert(Math.abs(2 * (contentX - mainX) + contentWidth - mainWidth) <= 1,
       'A step with 3D hidden stays centered in the space next to the outline');
-    if (!editor) {
+    if (editor) await checkStepActions();
+    else {
       assert(await page.locator('.lesson-reader-body').evaluate(node => {
         node.scrollTop = node.scrollHeight;
         return node.scrollTop > 0;
@@ -205,18 +218,18 @@ export async function checkLessonResponsiveLayout(page) {
   };
 
   await choose(true, 'Quan sát');
-  await measure(true);
+  await measure('edit');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   await choose(false, 'Quan sát');
-  const preview = await measure(false);
+  const preview = await measure('preview');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lessons');
   await observeCamera();
   await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
-  assert.deepEqual(await measure(false), preview, 'View uses the same layout and camera frame as the preview');
+  assert.deepEqual(await measure('view'), preview, 'View uses the same layout and camera frame as the preview');
 }
 
 export async function checkLessonEditorLayout(page) {
@@ -231,7 +244,7 @@ export async function checkLessonEditorLayout(page) {
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), lesson);
   await page.goto('/lessons/' + lesson.id + '/edit');
   const outline = page.locator('#lesson-author-outline');
-  const settings = page.locator('.lesson-step-options');
+  const settings = page.locator('.lesson-management-actions');
   const document = page.locator('#lesson-author-writing');
   const model = page.locator('.lesson-scene-region');
   const saved = () => savedLesson(page, lesson.id);
@@ -335,10 +348,11 @@ export async function checkLessonEditorLayout(page) {
   assert(await outline.isVisible());
   assert.equal(await settings.count(), 0);
   await choose('Hai');
-  await document.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(document);
   assert(await outline.isVisible());
   assert(await settings.isVisible());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '', 'Adding a step opens a new draft');
+  assert.equal(await document.getByRole('tab', { name: 'Nội dung', exact: true }).getAttribute('aria-selected'), 'true');
   await page.getByLabel('Tên mục').fill('Bốn');
   await lessonBody(page).fill('Nội dung Bốn');
   assert.equal(await outline.locator('[data-lesson-step]').count(), 4, 'The added draft appears in the outline');

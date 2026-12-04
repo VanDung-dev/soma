@@ -1,26 +1,28 @@
-import { useEffect, useRef, useState } from "react";
-import { getContent } from "../anatomy/core";
+import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { Ref } from "react";
+import { getContent } from "../core";
 import { useLanguage } from "../i18n";
 import { emptyLessonText, LessonValidationError, lessonText, readLesson } from "./shared/contract";
 import type { Lesson } from "./shared/contract";
 import { LessonWorkspace } from "./workspace";
 import { lessonEditPath, lessonViewPath } from "./routes";
-import { exportLesson, importLesson, listLessons, newLessonId, removeLesson, saveLesson } from "./shared/source";
+import { exportLesson, importLesson, listLessons, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "./shared/source";
 import "./style.css";
 import "./shared/rich-content.css";
-import { checkImageCollection, loadLessonImages, retainLessonImages, storeLessonImages } from "./shared/images";
-import { lessonJob } from "./shared/archive";
-import { lessonImagePaths } from "./shared/rich-text";
+import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./shared/images";
 import { LessonImportIcon, LessonLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
+import { LessonScreen } from "./shared/screen";
+import type { LessonEditorExitHandle } from "./editor/editor";
+import type { LessonExitGuard } from "./exit";
 
-type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void };
+type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
 
 export function LessonsPage(props: LessonsPageProps) {
   return <LessonConfirmProvider><LessonsPageContent {...props} /></LessonConfirmProvider>;
 }
 
-function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsPageProps) {
+function LessonsPageContent({ editId, viewId, studyVisible, navigate, exitRef }: LessonsPageProps) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -34,6 +36,9 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
   const [exportingId, setExportingId] = useState<string>();
   const importBusy = useRef(false);
   const saveBusy = useRef(false);
+  const exitBusy = useRef(false);
+  const editorExit = useRef<LessonEditorExitHandle>(null);
+  const draftRevision = useRef(0);
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -54,18 +59,21 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
   const activeId = editId || viewId;
   const editing = !!editId;
   const savedLesson = lessons.find(item => item.id === activeId);
-  const draft = editing && pending?.id === activeId ? pending : savedLesson;
+  const unsavedDraft = editing && pending?.id === editId ? pending : undefined;
+  const draft = unsavedDraft ?? savedLesson;
   useEffect(() => { title.current?.focus(); }, [editId, viewId]);
+  useImperativeHandle(exitRef, () => ({ needsAttention: needsExitAttention, confirmExit }));
 
   async function update(next: Lesson) {
     if (saveBusy.current) return false;
     saveBusy.current = true;
     setSaving(true);
     const previous = lessons.find(lesson => lesson.id === next.id);
-    const revised = previous ? { ...next, version: previous.version + 1 } : next;
-    const updatedAt = Date.now();
-    const saved = { ...revised, createdAt: previous ? previous.createdAt : updatedAt, updatedAt };
+    let revised = next;
     try {
+      const revision = nextLessonRevision(next.version, previous, Date.now());
+      revised = previous ? { ...next, version: revision.version } : next;
+      const saved = { ...revised, ...revision };
       await saveLesson(saved, previous);
       setLessons(current => previous ? current.map(lesson => lesson.id === saved.id ? saved : lesson) : [...current, saved]);
       setPending(current => current === pending ? undefined : current);
@@ -100,22 +108,7 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
       if (previous && !await confirm(t("lessons.confirmReplace", { name: lessonText(previous.title, language) || t("lessons.untitled") }), t("lessons.replace"))) return;
       const storedImages = await loadLessonImages(lesson.id);
       const previousPaths = new Set(storedImages.keys());
-      let importedLesson = lesson;
-      if (images.size) {
-        const referencedExisting = previous ? lessonImagePaths(previous) : new Set<string>();
-        const existing = [...storedImages].filter(([path]) => referencedExisting.has(path));
-        const result = await lessonJob({ operation: "deduplicate",
-          incoming: await Promise.all([...images].map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])),
-          existing: await Promise.all(existing.map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])) });
-        const aliases = new Map(result.aliases ?? []);
-        if (aliases.size) importedLesson = JSON.parse([...aliases].reduce((json, [from, to]) => json.replaceAll(from, to), JSON.stringify(lesson))) as Lesson;
-      }
-      const available = new Map([...storedImages, ...images]);
-      const paths = lessonImagePaths(importedLesson);
-      const retained = new Map([...paths].map(path => [path, available.get(path)!] as const).filter(([, blob]) => !!blob));
-      if (retained.size !== paths.size) throw new Error("Imported lesson references a missing image.");
-      checkImageCollection(retained);
-      const additions = new Map([...retained].filter(([path]) => !storedImages.has(path)));
+      const { importedLesson, additions } = await prepareImportedLesson(lesson, previous, storedImages, images);
       if (additions.size) await storeLessonImages(lesson.id, additions);
       try { await saveLesson(importedLesson, previous); }
       catch (error) {
@@ -157,25 +150,49 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
     }
   }
 
-  async function leave(currentDraft?: Lesson) {
-    if (saveBusy.current) return;
-    const currentSaved = lessons.find(item => item.id === activeId);
-    const unsavedDraft = currentDraft ?? pending;
-    const hasUnsaved = unsavedDraft && (!currentSaved || JSON.stringify({ ...unsavedDraft, version: currentSaved.version }) !== JSON.stringify(currentSaved));
-    if (error === "save" || hasUnsaved) {
+  function stageDraft(next: Lesson) {
+    draftRevision.current++;
+    setPending(next);
+  }
+
+  function needsExitAttention() {
+    const hasUnsaved = unsavedDraft && (!savedLesson || JSON.stringify({ ...unsavedDraft, version: savedLesson.version }) !== JSON.stringify(savedLesson));
+    return editing && !!(exitBusy.current || saveBusy.current || error === "save" || hasUnsaved
+      || editorExit.current?.hasUnstagedChanges() || editorExit.current?.isUploading());
+  }
+
+  async function confirmExit() {
+    if (!needsExitAttention()) return true;
+    if (exitBusy.current || saveBusy.current || editorExit.current?.isUploading()) return false;
+    exitBusy.current = true;
+    try {
       const choice = await confirm(t("lessons.confirmDiscard"), t("lessons.exitWithoutSaving"), t("lessons.saveAndExit"), t("lessons.continueEditing"));
-      if (!choice) return;
-      if (choice === "save" && (!unsavedDraft || !await update(unsavedDraft))) return;
+      if (!choice) return false;
+      if (choice === "save") {
+        const revision = draftRevision.current;
+        const editor = editorExit.current;
+        const saved = editor ? await editor.save() : unsavedDraft && await update(unsavedDraft);
+        if (!saved || draftRevision.current !== revision || editorExit.current?.isUploading()) return false;
+      }
+      setPending(undefined);
+      setError(undefined);
+      return true;
+    } finally {
+      exitBusy.current = false;
     }
-    setPending(undefined);
-    setError(undefined);
-    navigate("/lessons");
+  }
+
+  async function leave() {
+    if (await confirmExit()) {
+      setError(undefined);
+      navigate("/lessons");
+    }
   }
 
   return <>
     {draft ? <LessonWorkspace key={draft.id} lesson={draft} studyVisible={studyVisible} onBack={leave}
-      authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: setPending } : undefined} />
-      : <main className="lessons-screen" data-library={!activeId} data-editor={editing} data-player={!!viewId && !editing}>
+      authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
+      : <LessonScreen mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>
           <h1 ref={title} tabIndex={-1}>{t("module.lessons")}</h1>
           <p role={loading ? "status" : "alert"}>{t(loading ? "lessons.loading" : error === "load" ? "lessons.indexError" : "lessons.notFound")}</p>
@@ -187,7 +204,7 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate }: LessonsP
           saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(lessonViewPath(lesson.id))}
           onEdit={lesson => { setError(pending?.id === lesson.id ? "save" : undefined); navigate(lessonEditPath(lesson.id)); }}
           onExport={lesson => { void handleExport(lesson); }} onRemove={remove} />}
-      </main>}
+      </LessonScreen>}
     {!activeId && dragging && <div className="lesson-library-drop-overlay" role="status">
       <span className="lesson-import-symbol" aria-hidden="true"><LessonImportIcon /></span><strong>{t(importing ? "lessons.importing" : loading ? "lessons.loading" : "lessons.dropToImport")}</strong><span>{t("lessons.importFileHint")}</span>
     </div>}

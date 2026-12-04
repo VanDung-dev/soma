@@ -1,4 +1,4 @@
-import { getWasm } from '../src/anatomy/core.ts';
+import { getWasm } from '../src/core.ts';
 
 // Run in Vite: (await import('/tests/explosion.browser.mjs')).checkExplosion()
 export async function checkExplosion() {
@@ -378,6 +378,47 @@ export async function checkExplosion() {
     const manualOverview = JSON.stringify(matrix);
     viewer.render_explosion(5432); pixels();
     assert(JSON.stringify(matrix) === manualOverview, 'Manual navigation must interrupt overview tracking');
+
+    viewer.set_explode(1, 5500, false, true); pixels();
+    const beforePick = JSON.stringify(matrix);
+    assert(pickCenter(0.55, offsets.at(-1)) === 'b', 'Pick a structure from the fully separated inventory');
+    viewer.inspect('focus-exploded-selection', 5500); pixels();
+    assert(JSON.stringify(matrix) === beforePick, 'Picking must start from the displayed camera');
+    assert(viewer.render_explosion(5516), 'Move the selected structure toward the center across frames');
+    const duringPick = JSON.stringify(matrix);
+    viewer.finish_explosion(); pixels();
+    const afterPick = JSON.stringify(matrix);
+    assert(duringPick !== beforePick && duringPick !== afterPick, 'Render an intermediate camera position');
+    const selectedOffset = offsets.at(-1);
+    centered([0.55 + selectedOffset[0], selectedOffset[1], selectedOffset[2]], [0, 0.2], 'Center the picked structure');
+
+    assert(viewer.pick(0, 0) === '', 'Click an empty part of the canvas');
+    viewer.inspect('focus-exploded-selection', 5532);
+    assert(!viewer.render_explosion(5548), 'Deselecting must not start a camera movement');
+    pixels();
+    assert(JSON.stringify(matrix) === afterPick && viewer.capture_view().explosion === 100,
+      'Deselecting must preserve both the camera and the separation amount');
+
+    assert(pickCenter(0.55, offsets.at(-1)) === 'b', 'Select the structure again before reassembly');
+    viewer.inspect('focus-exploded-selection');
+    viewer.set_study_explosion(0, ['b'], undefined, 5564, true, false);
+    for (let time = 5580; viewer.explosion_active() && time <= 7000; time += 16) {
+      viewer.render_study_explosion(time); pixels();
+      const offset = offsets.at(-1);
+      centered([0.55 + offset[0], offset[1], offset[2]], [0, 0.2],
+        'Keep the selected structure centered as it moves back to its original position');
+    }
+    assert(!viewer.explosion_active() && viewer.selected_id() === 'b',
+      'Complete reassembly with the same structure selected');
+
+    viewer.set_study_explosion(1, ['b'], undefined, 7100, false, false); pixels();
+    viewer.pan(0.1, -0.1); pixels();
+    const beforeReassembly = JSON.stringify(matrix);
+    viewer.set_study_explosion(0, ['b'], undefined, 7116, true, false); pixels();
+    assert(JSON.stringify(matrix) === beforeReassembly, 'Resume camera tracking from the manually adjusted view');
+    viewer.finish_explosion(); viewer.render_study_explosion(7132); pixels();
+    centered([0.55, 0, 0], [0, 0.2], 'Restore focus on the selected structure after manual navigation');
+
     return { reassembledResetCycles: 3, preservedCamera: true, animatedCameraAdjustments: true, sphereAtEveryLevel: true,
       multipart: true, picking: true, outline: true, exactCameraAndImageRestore: true,
       interrupt: true, visibility: true, empty: true, focus: true, resize: true, validation: true,
@@ -392,8 +433,8 @@ export async function checkExplosion() {
 
 export async function checkExplosionControls() {
   const { AnatomyViewer } = await getWasm(), proto = AnatomyViewer.prototype;
-  const original = proto.set_explode, originalMode = proto.set_explode_mode;
-  const originalRender = proto.render_explosion;
+  const original = proto.set_study_explosion, originalReset = proto.reset_study_scene;
+  const originalRender = proto.render_study_explosion;
   const media = window.matchMedia;
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const wait = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -408,15 +449,28 @@ export async function checkExplosionControls() {
     return media.call(this, query === '(prefers-reduced-motion: reduce)'
       ? reduced ? '(min-width: 0px)' : '(max-width: 0px)' : query);
   };
-  proto.set_explode_mode = function(value) {
-    enabled = value; switches.push(value); return originalMode.call(this,value);
+  const modeChanged = (viewer, previous) => {
+    enabled = viewer.explosion_active();
+    if (enabled !== previous) switches.push(enabled);
   };
-  proto.set_explode = function(value, time, animate, fitOverview, targets) {
-    amount = value; overview = fitOverview; trackedIds = (typeof targets === "string" ? JSON.parse(targets) : targets ?? []);
-    assert(animate === !reduced, 'Respect reduced motion'); return original.call(this,value,time,animate,fitOverview,targets);
+  proto.reset_study_scene = function(...args) {
+    const previous = this.explosion_active(), result = originalReset.apply(this, args);
+    modeChanged(this, previous);
+    return result;
   };
-  proto.render_explosion = function(time) {
-    const moving = originalRender.call(this,time);
+  proto.set_study_explosion = function(value, targets, frame, time, animate, moving) {
+    const previous = this.explosion_active();
+    const result = original.call(this, value, targets, frame, time, animate, moving);
+    modeChanged(this, previous);
+    if (result && (previous || enabled)) {
+      amount = value; trackedIds = targets; overview = !trackedIds.length;
+      assert(animate === !reduced, 'Respect reduced motion');
+    }
+    return result;
+  };
+  proto.render_study_explosion = function(time) {
+    const previous = this.explosion_active(), moving = originalRender.call(this,time);
+    modeChanged(this, previous);
     if (amount === 0) {
       movingReturn ||= moving;
       if (!moving) finishReturn?.();
@@ -544,8 +598,8 @@ export async function checkExplosionControls() {
     clearTimeout(timeout); reduced = true;
     input('0');
     for (const back = document.querySelector('.app-menu-history .history-back'); !back.disabled;) { back.click(); await wait(); }
-    window.matchMedia = media; proto.set_explode = original; proto.set_explode_mode = originalMode;
-    proto.render_explosion = originalRender;
+    window.matchMedia = media; proto.set_study_explosion = original; proto.reset_study_scene = originalReset;
+    proto.render_study_explosion = originalRender;
   }
 }
 

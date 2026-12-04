@@ -5,6 +5,7 @@ import { lessonJob } from "./archive";
 import type { LessonImageStage } from "./archive";
 import { LESSON_STORAGE_PREFIX } from "./contract";
 import type { Lesson } from "./contract";
+import { lessonImagePaths } from "./rich-text";
 
 export type LessonImages = Map<string, Blob>;
 
@@ -148,4 +149,23 @@ export async function readLessonImage(blob: Blob, onProgress?: (stage: LessonIma
 
 export function checkImageCollection(images: LessonImages) {
   content.validate_lesson_images([...images].map(([path, blob]) => [path, blob.size]));
+}
+
+export async function prepareImportedLesson(lesson: Lesson, previous: Lesson | undefined, stored: LessonImages, incoming: LessonImages) {
+  const json = JSON.stringify(lesson);
+  const sizes: [string, number][] = [...stored].map(([path, blob]) => [path, blob.size]);
+  if (!incoming.size) {
+    content.imported_lesson_image_additions(json, sizes, []);
+    return { importedLesson: lesson, additions: new Map<string, Blob>() };
+  }
+  const referenced = previous && lessonImagePaths(previous);
+  const existing = [...stored].filter(([path]) => referenced?.has(path));
+  const readImageBytes = (entries: Iterable<[string, Blob]>) => Promise.all(Array.from(entries, async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> =>
+    [path, new Uint8Array(await blob.arrayBuffer())]));
+  const [existingBytes, incomingBytes] = await Promise.all([readImageBytes(existing), readImageBytes(incoming)]);
+  const result = await lessonJob({ operation: "prepare-import", json, stored: sizes, existing: existingBytes, incoming: incomingBytes });
+  return {
+    importedLesson: JSON.parse(result.json!) as Lesson,
+    additions: new Map(result.additions!.map(path => [path, incoming.get(path)!])),
+  };
 }

@@ -1,4 +1,4 @@
-import { lessonBody, savedLesson, saveLessonDraft, selectLessonModel } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLessonScenes(page) {
@@ -11,7 +11,7 @@ export async function checkLessonScenes(page) {
   const saved = () => savedLesson(page);
   const add = async (title, instruction) => {
     assert.equal(await page.getByRole('button', { name: 'Quan sát 3D', exact: true }).count(), 0);
-    await page.locator('#lesson-author-writing').getByRole('button', { name: 'Thêm mục', exact: true }).click();
+    await addLessonSection(page.locator('#lesson-author-writing'));
     await page.getByLabel('Tên mục').fill(title);
     await lessonBody(page).fill(instruction);
   };
@@ -25,7 +25,7 @@ export async function checkLessonScenes(page) {
   await page.mouse.wheel(0, -100);
   const settings = page.locator('.lesson-model-settings[data-open="true"]');
   const openSettings = async () => {
-    await frame.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
+    await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
     await settings.getByRole('button', { name: 'Hủy', exact: true }).and(settings.locator(':focus')).waitFor();
   };
   const applySettings = () => settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
@@ -76,13 +76,13 @@ export async function checkLessonScenes(page) {
 
   const beforeLearning = await saved();
   await page.evaluate(async () => {
-    const { AnatomyViewer } = await (await import('/src/anatomy/core.ts')).getWasm();
-    const applyScene = AnatomyViewer.prototype.apply_scene;
-    AnatomyViewer.prototype.apply_scene = function (...args) {
+    const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
+    const applyScene = AnatomyViewer.prototype.apply_study_scene;
+    AnatomyViewer.prototype.apply_study_scene = function (...args) {
       window.lessonScenesViewer = this;
       return applyScene.apply(this, args);
     };
-    window.restoreLessonScenesViewer = () => { AnatomyViewer.prototype.apply_scene = applyScene; };
+    window.restoreLessonScenesViewer = () => { AnatomyViewer.prototype.apply_study_scene = applyScene; };
   });
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   const player = page.locator('.lesson-player');
@@ -138,14 +138,15 @@ export async function checkLessonScenes(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await player.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await frame.getByText(`${first.visibleIds.length}/${first.visibleIds.length} cấu trúc đang hiện`, { exact: true }).waitFor();
-  const mode = page.getByRole('group', { name: 'Hiển thị trong mục', exact: true });
-  await mode.getByRole('button', { name: 'Nội dung và câu hỏi', exact: true }).click();
+  await page.getByRole('tab', { name: 'Câu hỏi', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click();
+  await page.getByLabel('Đề bài', { exact: true }).fill('Bạn đang nhìn mục này từ phía nào?');
   await saveLessonDraft(page);
   assert.equal((await saved()).steps[0].questions.length, 1);
   assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
-  await mode.getByRole('button', { name: 'Nội dung', exact: true }).click();
-  await saveLessonDraft(page);
+  await page.getByRole('tab', { name: 'Nội dung', exact: true }).click();
   assert.equal((await saved()).steps[0].kind, 'observe');
+  assert.equal((await saved()).steps[0].mode, 'content_questions');
   assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
   assert.equal(await page.locator('#lesson-author-inspector').count(), 0);
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();

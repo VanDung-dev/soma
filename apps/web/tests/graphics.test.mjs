@@ -6,7 +6,7 @@ test('graphics preferences validate saved values and tolerate unavailable storag
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const previousWindow = globalThis.window;
   try {
-    const { readGraphicsSettings, defaultGraphics } = await server.ssrLoadModule('/src/anatomy/viewer/graphics.ts');
+    const { readGraphicsSettings, defaultGraphics } = await server.ssrLoadModule('/src/viewer/graphics.ts');
     for (const value of [null, 'invalid', '{}', '{"quality":"ultra","frameRate":-1,"grid":"false"}']) {
       globalThis.window = { localStorage: { getItem: () => value } };
       assert.deepEqual(readGraphicsSettings(), defaultGraphics);
@@ -45,7 +45,7 @@ test('viewer coalesces redraws, reacts to display scaling, and stops when idle o
   const original = { requestAnimationFrame: globalThis.requestAnimationFrame, cancelAnimationFrame: globalThis.cancelAnimationFrame,
     performance: globalThis.performance, document: globalThis.document, window: globalThis.window, ResizeObserver: globalThis.ResizeObserver };
   try {
-    const { ViewerRuntime } = await server.ssrLoadModule('/src/anatomy/viewer/runtime.ts');
+    const { ViewerRuntime } = await server.ssrLoadModule('/src/viewer/runtime.ts');
     let now = 0, nextId = 0, draws = 0, remaining = 0, timerId = 0;
     const pending = new Map(), timers = new Map(), reports = [], grids = [], renderSizes = [], orientations = [];
     let axes = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
@@ -69,6 +69,7 @@ test('viewer coalesces redraws, reacts to display scaling, and stops when idle o
       onOrientation: axes => orientations.push(axes) });
     runtime.viewer = {
       advance_camera: () => false, advance_reconstruction: () => false,
+      explosion_active: () => false,
       camera_axes: () => axes.slice(),
       render: () => draws++, render_reconstruction: () => { draws++; return --remaining > 0; },
       set_graphics: (_shadow, _lighting, grid, width, height) => { grids.push(grid); renderSizes.push([width, height]); }, selected_id: () => '', free() {},

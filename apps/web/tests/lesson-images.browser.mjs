@@ -3,14 +3,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { chooseLessonImage, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
 
 export async function checkLessonImages(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lessons');
   await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
   await page.getByLabel('Tên bài học').fill('Bài học có ảnh');
-  await page.locator('#lesson-author-writing').getByRole('button', { name: 'Thêm mục', exact: true }).click();
+  await addLessonSection(page.locator('#lesson-author-writing'));
   await page.getByLabel('Tên mục').fill('Quan sát ảnh');
   await lessonBody(page).fill('Hình minh họa được lưu cùng bài học.');
   const id = new URL(page.url()).pathname.split('/')[2];

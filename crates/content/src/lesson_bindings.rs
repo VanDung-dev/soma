@@ -27,21 +27,78 @@ fn text_files(files: lessons::Files) -> Result<Vec<(String, String)>, JsValue> {
 }
 
 #[wasm_bindgen]
-pub fn split_lesson_draft(data: &str, previous: Option<String>) -> Result<JsValue, JsValue> {
-    let mut lesson = lesson::parse(data, true).map_err(js_error)?;
-    let mut previous = previous
+pub fn prepare_browser_lesson_draft(
+    data: &str,
+    previous: Option<String>,
+    images: JsValue,
+) -> Result<JsValue, JsValue> {
+    let lesson = lesson::parse(data, true).map_err(js_error)?;
+    let previous = previous
         .as_deref()
         .map(|data| lesson::parse(data, true))
         .transpose()
         .map_err(js_error)?;
-    let (current, retained) =
-        lessons::externalize_lesson_tables(&mut lesson, previous.as_mut()).map_err(js_error)?;
-    let content = lessons::externalize_lesson_content(&mut lesson).map_err(js_error)?;
-    value(&(
-        serde_json::to_string(&lesson).map_err(js_error)?,
-        text_files(current)?,
-        text_files(retained)?,
-        text_files(content)?,
+    let image_paths = lesson::image_paths(&lesson);
+    let images: Vec<(String, usize)> = read(images)?;
+    let image_bytes = images
+        .iter()
+        .filter(|(path, _)| image_paths.contains(path))
+        .try_fold(0usize, |total, (_, bytes)| total.checked_add(*bytes))
+        .ok_or_else(|| js_error("Lesson resources exceed 60 MiB"))?;
+    let lessons::DraftFiles {
+        metadata,
+        tables,
+        retained,
+        mut content,
+    } = lessons::prepare_draft(lesson, previous, image_bytes).map_err(js_error)?;
+    let paths: Vec<_> = content.keys().chain(tables.keys()).cloned().collect();
+    let mut compacted = lessons::Files::new();
+    content.extend(retained);
+    for (path, table) in tables {
+        if let Some(existing) = content.get_mut(&path) {
+            existing.extend_from_slice(&table);
+            compacted.insert(path, table);
+        } else {
+            content.insert(path, table);
+        }
+    }
+    #[derive(serde::Serialize)]
+    #[serde(rename_all = "camelCase")]
+    struct BrowserDraft {
+        metadata: String,
+        contents: Vec<(String, String)>,
+        compacted: Vec<(String, String)>,
+        paths: Vec<String>,
+        image_paths: std::collections::BTreeSet<String>,
+    }
+    value(&BrowserDraft {
+        metadata,
+        contents: text_files(content)?,
+        compacted: text_files(compacted)?,
+        paths,
+        image_paths,
+    })
+}
+
+#[wasm_bindgen]
+pub fn lesson_draft_matches(
+    current: Option<String>,
+    expected: Option<String>,
+) -> Result<bool, JsValue> {
+    lesson::draft::same_draft(current.as_deref(), expected.as_deref()).map_err(js_error)
+}
+
+#[wasm_bindgen]
+pub fn next_lesson_revision(
+    version: JsValue,
+    previous: JsValue,
+    now: JsValue,
+) -> Result<JsValue, JsValue> {
+    let previous: Option<lesson::draft::DraftRevision> = read(previous)?;
+    value(&lesson::draft::next_revision(
+        read(version)?,
+        previous,
+        read(now)?,
     ))
 }
 
@@ -91,8 +148,99 @@ pub fn lesson_preview_issues(
 }
 
 #[wasm_bindgen]
+pub fn initialize_lesson_progress(
+    stored: Option<String>,
+    preview: bool,
+    initial_step_id: Option<String>,
+) -> Result<String, JsValue> {
+    let progress = lesson::progress::Progress::from_storage(stored.as_deref());
+    let progress = if preview {
+        progress.preview(initial_step_id)
+    } else {
+        progress
+    };
+    serde_json::to_string(&progress).map_err(js_error)
+}
+
+#[wasm_bindgen]
+pub fn update_lesson_progress(
+    current: &str,
+    stored: Option<String>,
+    action: JsValue,
+) -> Result<Option<String>, JsValue> {
+    let current = lesson::progress::Progress::from_storage(Some(current));
+    let stored = stored
+        .as_deref()
+        .map(|data| lesson::progress::Progress::from_storage(Some(data)));
+    current
+        .update(stored, read(action)?)
+        .map(|progress| serde_json::to_string(&progress).map_err(js_error))
+        .transpose()
+}
+
+#[wasm_bindgen]
+pub fn lesson_playback(
+    current: &str,
+    steps: JsValue,
+    issues: JsValue,
+    preview: bool,
+) -> Result<JsValue, JsValue> {
+    let current = lesson::progress::Progress::from_storage(Some(current));
+    let steps: Vec<lesson::progress::Step> = read(steps)?;
+    let issues = read(issues)?;
+    value(&current.playback(&steps, &issues, preview))
+}
+
+#[wasm_bindgen]
+pub fn lesson_section_mode(step: JsValue) -> Result<String, JsValue> {
+    Ok(lesson::section_mode(&read(step)?).to_owned())
+}
+
+#[wasm_bindgen]
+pub fn lesson_section_display(
+    step: JsValue,
+    language: &str,
+    fallback: bool,
+) -> Result<JsValue, JsValue> {
+    let step = read(step)?;
+    value(&lesson::section_display(&step, language, fallback))
+}
+
+#[wasm_bindgen]
+pub fn lesson_question_display(
+    question: JsValue,
+    language: &str,
+    fallback: bool,
+) -> Result<JsValue, JsValue> {
+    let question = read(question)?;
+    value(&lesson::question_display(&question, language, fallback))
+}
+
+#[wasm_bindgen]
 pub fn lesson_scene_index(data: &str, index: usize) -> Result<i32, JsValue> {
     Ok(lesson::scene_index(&json(data)?, index).map_or(-1, |index| index as i32))
+}
+
+#[wasm_bindgen]
+pub fn lesson_scene_fields(scene: JsValue, model_ids: Vec<String>) -> Result<JsValue, JsValue> {
+    let scene: Option<Value> = read(scene)?;
+    value(&lesson::editing::scene_fields(
+        &scene.unwrap_or_default(),
+        model_ids,
+    ))
+}
+
+#[wasm_bindgen]
+pub fn lesson_scene_snapshot_fields(previous: &str, requested: &str) -> Result<JsValue, JsValue> {
+    value(&lesson::editing::scene_snapshot_fields(
+        &json(previous)?,
+        &json(requested)?,
+    ))
+}
+
+#[wasm_bindgen]
+pub fn lesson_remove_choice(question: JsValue, choice_id: &str) -> Result<JsValue, JsValue> {
+    value(&lesson::editing::remove_choice(read(question)?, choice_id).map_err(js_error)?)
 }
 
 #[wasm_bindgen]
@@ -135,9 +283,74 @@ pub fn lesson_image_info(bytes: &[u8]) -> Result<JsValue, JsValue> {
     value(&lessons::image_info(bytes).map_err(js_error)?)
 }
 
+#[derive(serde::Deserialize)]
+struct ImageEntry(
+    String,
+    #[serde(with = "serde_wasm_bindgen::preserve")] js_sys::Uint8Array,
+);
+
+impl ImageEntry {
+    fn into_bytes(self) -> (String, Vec<u8>) {
+        (self.0, self.1.to_vec())
+    }
+}
+
 #[wasm_bindgen]
-pub fn lesson_image_fingerprint(bytes: &[u8]) -> Result<String, JsValue> {
-    lessons::image_fingerprint(bytes).map_err(js_error)
+pub fn lesson_image_aliases(existing: JsValue, incoming: JsValue) -> Result<JsValue, JsValue> {
+    let existing: Vec<ImageEntry> = read(existing)?;
+    let incoming: Vec<ImageEntry> = read(incoming)?;
+    value(
+        &lessons::image_aliases(
+            existing.into_iter().map(ImageEntry::into_bytes),
+            incoming.into_iter().map(ImageEntry::into_bytes),
+        )
+        .map_err(js_error)?,
+    )
+}
+
+#[wasm_bindgen]
+pub fn prepare_lesson_import(
+    data: &str,
+    stored: JsValue,
+    existing: JsValue,
+    incoming: JsValue,
+) -> Result<JsValue, JsValue> {
+    #[derive(serde::Serialize)]
+    struct PreparedImport {
+        json: String,
+        additions: Vec<String>,
+    }
+
+    let stored: Vec<(String, usize)> = read(stored)?;
+    let existing: Vec<ImageEntry> = read(existing)?;
+    let incoming: Vec<ImageEntry> = read(incoming)?;
+    let (lesson, additions) = lessons::prepare_image_import(
+        json(data)?,
+        stored.into_iter().collect(),
+        existing.into_iter().map(ImageEntry::into_bytes),
+        incoming.into_iter().map(ImageEntry::into_bytes),
+    )
+    .map_err(js_error)?;
+    value(&PreparedImport {
+        json: serde_json::to_string(&lesson).map_err(js_error)?,
+        additions,
+    })
+}
+
+#[wasm_bindgen]
+pub fn imported_lesson_image_additions(
+    data: &str,
+    existing: JsValue,
+    incoming: JsValue,
+) -> Result<Vec<String>, JsValue> {
+    let existing: Vec<(String, usize)> = read(existing)?;
+    let incoming: Vec<(String, usize)> = read(incoming)?;
+    lessons::imported_image_additions(
+        &json(data)?,
+        existing.into_iter().collect(),
+        incoming.into_iter().collect(),
+    )
+    .map_err(js_error)
 }
 
 #[wasm_bindgen]

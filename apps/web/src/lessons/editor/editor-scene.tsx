@@ -1,13 +1,14 @@
 import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import type { ReactNode, Ref } from "react";
+import type { Ref } from "react";
 import { createPortal } from "react-dom";
-import type { Catalog } from "../../anatomy/catalog/types";
-import { ExplodeControls } from "../../anatomy/explode-controls";
-import { useCatalog } from "../../anatomy/use-catalog";
-import { ViewerHoldProgress } from "../../anatomy/viewer-status";
+import type { Catalog } from "../../catalog/types";
+import { ExplodeControls } from "../../viewer/explode-controls";
+import { useCatalog } from "../../catalog/use-catalog";
+import { ViewerHoldProgress } from "../../viewer/viewer-status";
 import { useLanguage } from "../../i18n";
-import type { SceneView } from "../../anatomy/viewer/contracts";
-import type { LessonScene } from "../shared/contract";
+import type { SceneView } from "../../viewer/contracts";
+import { lessonSceneStep } from "../shared/contract";
+import type { Lesson, LessonScene } from "../shared/contract";
 import { useLessonViewer } from "../shared/viewer";
 import { LessonModelHud } from "../shared/model-hud";
 import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
@@ -15,10 +16,9 @@ import { LessonStructureTools } from "./structure-tools";
 
 type SceneProps = {
   modelIds: string[]; scene: LessonScene; sectionId: string; frame: HTMLElement; inactive: boolean;
-  settingsButton: ReactNode;
   settingsControlsHost: HTMLElement | null;
   settingsActionsHost: HTMLElement | null;
-  onChangeScene: (ids: string[]) => void;
+  onHideStructures: (ids: string[]) => void;
   sceneRef?: Ref<EditorSceneHandle>;
   revealPart?: { id: string; target?: boolean };
   onSceneChange?: () => void;
@@ -29,21 +29,28 @@ type SceneProps = {
 
 export type EditorSceneHandle = { capture: () => { view: SceneView; visibleIds: string[] } | undefined; resize: () => void };
 
+export function resolveEditorScene(lesson: Lesson, index: number): LessonScene | undefined {
+  const step = lesson.steps[index];
+  if (step && step.kind !== "text") return step;
+  const modelId = lesson.modelIds?.[0] || lesson.modelId;
+  return lessonSceneStep(lesson, Math.max(0, index)) ?? lesson.scene ?? (modelId ? { targetId: modelId } : undefined);
+}
+
 export function EditorScene(props: SceneProps) {
   const { t } = useLanguage();
   const { catalog, failed } = useCatalog("Lesson scene catalog failed");
 
   if (catalog) return <Scene key={props.reloadVersion} catalog={catalog} {...props} />;
-  return createPortal(<LessonModelHud className="lesson-editor-hud" showCredit={false} actions={!props.inactive && props.settingsButton}
+  return createPortal(<LessonModelHud className="lesson-editor-hud" showCredit={false}
     status={<p className={`model-status${failed ? " model-error" : ""}`} role={failed ? "alert" : "status"}>
       {t(failed ? "lessons.targetError" : "viewer.status.loading")}
     </p>} />, props.frame);
 }
 
-function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsButton, settingsControlsHost, settingsActionsHost, onChangeScene, sceneRef, revealPart, onSceneChange, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
+function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost, onHideStructures, sceneRef, revealPart, onSceneChange, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
   const { language, t } = useLanguage();
   const viewer = useLessonViewer({ catalog, modelIds, scene, visible: !inactive, sectionId, resetVersion,
-    authoring: { onVisibilityChange: onChangeScene, onCameraChange: onSceneChange } });
+    authoring: { onHide: onHideStructures, onCameraChange: onSceneChange } });
   const { ids, ready, session, state, hold, snapTarget, resize } = viewer;
   const hudState = useMemo(() => {
     const requested = new Set(modelIds.flatMap(id => catalog.members(id)));
@@ -85,7 +92,6 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsB
     {createPortal(<div className="lesson-editor-scene lesson-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
       {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(".lesson-editor")!)}
       <LessonModelSurface viewer={viewer} hud={{ className: "lesson-editor-hud", state: hudState, totalSystems: modelIds.length,
-        actions: !inactive && settingsButton,
         beforeStatus: <>
           {snapPart && <p className="model-status model-snap-hint" role="status">{t("viewer.snapHint", { name: snapPart.names[language] })}</p>}
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}

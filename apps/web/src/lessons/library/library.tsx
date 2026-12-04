@@ -3,11 +3,11 @@ import type { ReactNode, Ref } from "react";
 import { useLanguage } from "../../i18n";
 import { LineIcon } from "../../icons";
 import { AlertCard } from "../../pages/alert-card";
-import { LessonCover } from "../editor/cover";
+import { LessonCoverMedia } from "../shared/cover";
 import type { Lesson } from "../shared/contract";
-import { lessonLanguageTag, lessonText } from "../shared/contract";
+import { lessonText } from "../shared/contract";
+import { lessonDisplayLocale } from "../shared/locale";
 import { lessonPlainText } from "../shared/rich-text";
-import { LessonTimestamps } from "../shared/timestamps";
 import "./library.css";
 
 const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
@@ -40,10 +40,12 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
   const [fileError, setFileError] = useState("");
   const [notice, setNotice] = useState("");
   const busy = loading || saving || importing;
+  const locale = lessonDisplayLocale(language);
+  const lessonTitle = (lesson: Lesson) => lessonText(lesson.title, locale.language, locale.fallback) || t("lessons.untitled");
   const terms = searchable(query).trim().split(/\s+/).filter(Boolean);
   const matching = !terms.length ? lessons : lessons.filter(lesson => {
     const content = searchable([lesson.title.vi, lesson.title.en, lesson.author ?? "", lessonPlainText(lesson.summary, "vi"), lessonPlainText(lesson.summary, "en"),
-      lessonText(lesson.title, language) || t("lessons.untitled")].join(" "));
+      lessonTitle(lesson)].join(" "));
     return terms.every(term => content.includes(term));
   });
   async function receiveFiles(files: File[]) {
@@ -57,7 +59,7 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
     const lesson = await onImport(files[0]!);
     if (lesson) {
       setQuery("");
-      setNotice(t("lessons.imported", { name: lessonText(lesson.title, language) || t("lessons.untitled") }));
+      setNotice(t("lessons.imported", { name: lessonTitle(lesson) }));
     }
   }
   const dropFiles = useEffectEvent((files: File[]) => { void receiveFiles(files); });
@@ -147,18 +149,13 @@ export function LessonLibrary({ lessons, loading, saving, importing, error, expo
       {lessons.length > 0 && <button type="button" className="lesson-button" onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}
     </div> : <ul className="lesson-library">
       {matching.map(lesson => {
-        const tag = lessonLanguageTag(lesson).replace("/", " / ").toUpperCase();
-        const name = lessonText(lesson.title, language) || t("lessons.untitled");
-        const summary = lessonPlainText(lesson.summary, language) || t("lessons.noDescription");
+        const name = lessonTitle(lesson);
+        const schoolName = lesson.schoolName?.trim();
         return <li className="lesson-card" key={lesson.id}>
-          <LessonCover lesson={lesson}>
-            <span className="lesson-cover-badge"><span className="sr-only">{t("lessons.languages")}: </span>{tag}</span>
-          </LessonCover>
+          <LessonCoverMedia variant="card" lesson={lesson} />
           <div className="lesson-card-content">
             <h3>{name}</h3>
-            <p className="lesson-card-summary">{summary}</p>
-            <p className="lesson-card-author">{t("lessons.author")}: {lesson.author?.trim() || t("lessons.authorUnknown")}</p>
-            <LessonTimestamps lesson={lesson} />
+            {schoolName && <div className="lesson-school">{schoolName}</div>}
             <div className="lesson-card-actions">
               <button type="button" className="lesson-button lesson-primary" onClick={() => onStart(lesson)}>{t("lessons.start")}<LineIcon name="arrow-small-right" /></button>
               <button type="button" className="lesson-button" onClick={() => onEdit(lesson)}>{t("lessons.edit")}</button>

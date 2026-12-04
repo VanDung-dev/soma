@@ -1,4 +1,8 @@
-use content::data::{CatalogData, SearchRow, normalize, parse_metadata};
+use content::data::{
+    CatalogData, LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit, SearchRow,
+    normalize, parse_metadata,
+};
+use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
 const SOURCE: &str = include_str!("../../../content/catalog.json");
@@ -29,6 +33,169 @@ fn structure_id<'a>(row: &SearchRow<'a>) -> &'a str {
         SearchRow::Structure(row) => row.source_id,
         SearchRow::Target(_) => panic!("Expected a structure"),
     }
+}
+
+#[test]
+fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
+    let mut data = CatalogData::from_json(SOURCE).unwrap();
+    let ids: Vec<_> = data
+        .roots()
+        .iter()
+        .take(3)
+        .map(|root| root.id.to_owned())
+        .collect();
+    let requested = [ids[1].clone(), ids[0].clone()];
+    let initial = data.model_load_plan(Some(&requested), &[]).unwrap();
+    let bundle = initial.bundle.unwrap();
+    assert_eq!(bundle.root_ids, [ids[0].as_str(), ids[1].as_str()]);
+    assert_eq!(bundle.metadata_path, "models/z-anatomy/z-anatomy.json");
+    assert_eq!(bundle.path, "models/z-anatomy/z-anatomy.glb.br");
+    assert_eq!(initial.requested_count, 2);
+    assert_eq!(initial.loaded_count, 0);
+
+    let incremental = data.model_load_plan(Some(&requested), &ids[1..]).unwrap();
+    assert_eq!(incremental.bundle.unwrap().root_ids, [ids[0].as_str()]);
+    assert_eq!(incremental.loaded_count, 1);
+    assert_eq!(
+        incremental.explosion_groups,
+        ids.iter()
+            .map(|id| data.members(id).unwrap())
+            .collect::<Vec<_>>(),
+    );
+    let cached = data.model_load_plan(Some(&requested), &ids).unwrap();
+    assert!(cached.bundle.is_none());
+    assert_eq!(cached.loaded_count, cached.requested_count);
+    assert!(
+        data.model_load_plan(Some(&[]), &ids)
+            .unwrap()
+            .bundle
+            .is_none()
+    );
+    assert_eq!(
+        data.model_load_plan(None, &[]).unwrap().requested_count,
+        data.roots().len()
+    );
+    assert!(
+        data.model_load_plan(Some(&["missing".into()]), &[])
+            .is_err()
+    );
+    assert!(
+        data.model_load_plan(Some(&[ids[0].clone(), ids[0].clone()]), &[])
+            .is_err()
+    );
+
+    let model = data
+        .catalog
+        .targets
+        .iter_mut()
+        .find(|root| root.id == ids[1])
+        .unwrap()
+        .model
+        .as_mut()
+        .unwrap();
+    model.sha256 = "different".into();
+    assert_eq!(
+        data.model_load_plan(Some(&requested), &[]).unwrap_err(),
+        "Model roots must share one bundle"
+    );
+}
+
+#[test]
+fn prepared_model_metadata_leaves_the_catalog_untouched_until_commit() {
+    let mut data = CatalogData::from_json(SOURCE).unwrap();
+    let roots: Vec<_> = data
+        .roots()
+        .iter()
+        .take(2)
+        .map(|root| root.id.to_owned())
+        .collect();
+    let expected: Vec<_> = roots
+        .iter()
+        .flat_map(|root| {
+            bundle()["metadata"][root]["structures"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|part| part["source_id"].as_str().unwrap())
+        })
+        .collect();
+    let json = bundle().to_string();
+    let staged = data.prepare_model_metadata(&roots, &json).unwrap();
+    let (ids, selected) = staged.geometry_ids();
+    let manifest_count: usize = bundle()["manifest"]["models"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|model| model["source_ids"].as_array().unwrap().len())
+        .sum();
+    assert_eq!(ids.len(), manifest_count);
+    assert_eq!(selected, expected);
+    assert!(data.detail(selected[0]).is_none());
+    assert!(
+        data.prepare_model_metadata(&roots, r#"{"manifest":{"models":[]},"metadata":{}}"#)
+            .is_err()
+    );
+    assert!(data.detail(selected[0]).is_none());
+    data.ingest_model_metadata(staged);
+    assert!(data.detail(expected[0]).is_some());
+    assert!(data.detail(expected[expected.len() - 1]).is_some());
+}
+
+#[test]
+fn editor_metadata_ingest_requires_valid_metadata_for_every_planned_system() {
+    let mut data = CatalogData::from_json(SOURCE).unwrap();
+    let bundled_path = "models/z-anatomy/z-anatomy.json".to_owned();
+    assert_eq!(
+        data.model_metadata_paths().unwrap().as_slice(),
+        std::slice::from_ref(&bundled_path)
+    );
+    let roots: Vec<_> = data.roots().iter().map(|root| root.id.to_owned()).collect();
+    let first_part = bundle()["metadata"][&roots[0]]["structures"][0]["source_id"]
+        .as_str()
+        .unwrap();
+
+    let mut bundled_metadata = bundle()["metadata"].clone();
+    let last_root = roots.last().unwrap();
+    let last_metadata = bundled_metadata
+        .as_object_mut()
+        .unwrap()
+        .remove(last_root)
+        .unwrap();
+    let mut files = HashMap::from([(
+        bundled_path.clone(),
+        json!({ "metadata": bundled_metadata }).to_string(),
+    )]);
+    assert_eq!(
+        data.ingest_model_metadata_files(&files).unwrap_err(),
+        "Missing system metadata"
+    );
+    assert!(data.detail(first_part).is_none());
+
+    let legacy_path = "models/z-anatomy/legacy.json".to_owned();
+    data.catalog
+        .targets
+        .iter_mut()
+        .find(|target| &target.id == last_root)
+        .unwrap()
+        .model
+        .as_mut()
+        .unwrap()
+        .path = "models/z-anatomy/legacy.glb".into();
+    assert_eq!(
+        data.model_metadata_paths().unwrap(),
+        [bundled_path, legacy_path.clone()]
+    );
+    assert_eq!(
+        data.ingest_model_metadata_files(&files).unwrap_err(),
+        "Missing model metadata file"
+    );
+    files.insert(legacy_path, last_metadata.to_string());
+    data.ingest_model_metadata_files(&files).unwrap();
+    assert!(data.detail(first_part).is_some());
+    let last_part = last_metadata["structures"][0]["source_id"]
+        .as_str()
+        .unwrap();
+    assert!(data.detail(last_part).is_some());
 }
 
 #[test]
@@ -359,4 +526,164 @@ fn tree_snapshots_keep_display_membership_and_bound_direct_rows() {
     assert!(!path.is_empty());
     assert_eq!(path.last().unwrap().0, root);
     assert!(data.reveal("unknown").is_empty());
+}
+
+#[test]
+fn lesson_targets_keep_the_catalog_tree_order_for_each_requested_root() {
+    let data = CatalogData::from_json(SOURCE).unwrap();
+    let roots: Vec<_> = data
+        .roots()
+        .into_iter()
+        .rev()
+        .map(|root| root.id.to_owned())
+        .collect();
+    let open: HashSet<_> = data
+        .catalog
+        .targets
+        .iter()
+        .map(|target| target.id.clone())
+        .collect();
+    let folders = data.tree(&open, &HashMap::new(), &HashSet::new());
+    let mut expected = Vec::new();
+    for id in &roots {
+        let root = folders
+            .iter()
+            .find(|folder| folder.target.id == id.as_str())
+            .unwrap();
+        let mut breadth_first = std::collections::VecDeque::from([root]);
+        while let Some(folder) = breadth_first.pop_front() {
+            if folder.target.count > 0 {
+                expected.push(folder.target.id);
+            }
+            breadth_first.extend(&folder.children);
+        }
+    }
+    let actual: Vec<_> = data
+        .lesson_targets(&roots)
+        .into_iter()
+        .map(|target| target.id)
+        .collect();
+    assert_eq!(actual, expected);
+    let child = folders
+        .iter()
+        .find_map(|folder| folder.children.first())
+        .unwrap();
+    assert!(
+        data.lesson_targets(&[child.target.id.to_owned(), "missing".into()])
+            .is_empty()
+    );
+}
+
+#[test]
+fn lesson_model_selection_preserves_explicit_lists_and_preload_order() {
+    let data = CatalogData::from_json(SOURCE).unwrap();
+    let roots = data.roots();
+    let first = roots[0].id;
+    let second = roots[1].id;
+    let third = roots[2].id;
+    let lesson: LessonModelSelection = serde_json::from_value(json!({
+        "modelId": first,
+        "preloadModelIds": [second, first],
+        "scene": { "targetId": third, "modelIds": [] },
+        "steps": [
+            { "kind": "text", "targetId": third, "visibleIds": 3, "modelIds": [third] },
+            { "kind": "observe", "targetId": second, "modelIds": [second] },
+        ],
+    }))
+    .unwrap();
+    assert_eq!(data.lesson_models(&lesson), [second, first]);
+
+    let scene: LessonSceneSelection = serde_json::from_value(json!({ "targetId": first })).unwrap();
+    assert_eq!(data.lesson_scene_models("", &[], Some(&scene)), [first]);
+    assert_eq!(
+        data.lesson_scene_visible_ids(Some(&scene)),
+        data.members(first).unwrap()
+    );
+
+    let empty: LessonSceneSelection =
+        serde_json::from_value(json!({ "targetId": first, "visibleIds": [] })).unwrap();
+    assert!(data.lesson_scene_visible_ids(Some(&empty)).is_empty());
+    assert!(data.lesson_scene_models("", &[], Some(&empty)).is_empty());
+}
+
+#[test]
+fn lesson_scene_visibility_edits_preserve_order_and_update_root_selection() {
+    let data = CatalogData::from_json(SOURCE).unwrap();
+    let roots = data.roots();
+    let first = roots[0].id;
+    let second = roots[1].id;
+    let parts = data.members(first).unwrap();
+    let edit = serde_json::from_value(json!({
+        "kind": "toggle",
+        "ids": [parts[0], parts[1]],
+        "shown": true,
+        "target": first,
+    }))
+    .unwrap();
+    let (models, target, visible) = data.edit_lesson_scene_visibility(
+        vec![second.into()],
+        first,
+        vec![parts[1].clone(), parts[1].clone()],
+        edit,
+    );
+    assert_eq!(models, [second, first]);
+    assert_eq!(target, first);
+    assert_eq!(visible, [parts[1].clone(), parts[0].clone()]);
+
+    let (models, target, visible) = data.edit_lesson_scene_visibility(
+        models,
+        &target,
+        visible,
+        LessonSceneVisibilityEdit::Toggle {
+            ids: parts.to_vec(),
+            shown: false,
+            target: Some(first.into()),
+        },
+    );
+    assert_eq!(models, [second]);
+    assert_eq!(target, second);
+    assert!(visible.is_empty());
+
+    let (_, _, visible) = data.edit_lesson_scene_visibility(
+        vec![first.into()],
+        first,
+        vec![parts[1].clone(), parts[0].clone(), parts[1].clone()],
+        LessonSceneVisibilityEdit::Hide {
+            ids: vec![parts[0].clone()],
+        },
+    );
+    assert_eq!(visible, [parts[1].clone(), parts[1].clone()]);
+
+    let (_, _, visible) = data.edit_lesson_scene_visibility(
+        vec![first.into()],
+        first,
+        visible,
+        LessonSceneVisibilityEdit::Focus {
+            ids: Vec::new(),
+            target: Some(first.into()),
+        },
+    );
+    assert_eq!(visible.as_slice(), parts);
+
+    let (models, target, visible) = data.edit_lesson_scene_visibility(
+        vec![],
+        first,
+        vec![],
+        serde_json::from_value(json!({ "kind": "showAll" })).unwrap(),
+    );
+    let mut seen = HashSet::new();
+    let expected: Vec<_> = roots
+        .iter()
+        .flat_map(|root| data.members(root.id).unwrap())
+        .filter(|id| seen.insert(*id))
+        .cloned()
+        .collect();
+    assert_eq!(visible, expected);
+    let (_, _, visible) = data.edit_lesson_scene_visibility(
+        models,
+        &target,
+        visible,
+        LessonSceneVisibilityEdit::HideAll,
+    );
+    assert!(visible.is_empty());
 }

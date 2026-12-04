@@ -1,11 +1,105 @@
 use catalog::lesson::{self, ARCHIVE_LIMIT, IMAGE_LIMIT, JSON_LIMIT};
 use content::lessons::{self, Files, Package, tar};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::io::Write;
 
 fn draft() -> String {
     serde_json::json!({"id":"stable-lesson-id", "version":1, "title":{"vi":"Học giải phẫu", "en":""},
         "summary":{"vi":"", "en":""}, "modelId":"", "steps":[]}).to_string()
+}
+
+#[test]
+fn draft_plan_preserves_previous_tables_and_checks_the_combined_budget() {
+    let text = json!({"vi":"Bài học","en":""});
+    let mut old: Value = serde_json::from_str(&draft()).unwrap();
+    old["steps"] =
+        json!([{"id":"step","kind":"observe","title":text,"instruction":text,"targetId":"bones"}]);
+    let mut next = old.clone();
+    next["steps"][0]["targetId"] = json!("jaw");
+    let plan = lessons::prepare_draft(next.clone(), Some(old), 0).unwrap();
+    assert!(plan.tables.contains_key("scenes.jsonl"));
+    assert!(plan.retained.contains_key("scenes.jsonl"));
+    assert_ne!(plan.tables["scenes.jsonl"], plan.retained["scenes.jsonl"]);
+    assert!(lessons::prepare_draft(next, None, ARCHIVE_LIMIT - 4 * 1024 * 1024).is_err());
+}
+
+#[test]
+fn imported_images_reuse_existing_assets_and_require_referenced_files() {
+    let incoming = format!("images/{}.png", "a".repeat(64));
+    let existing = format!("images/{}.webp", "b".repeat(64));
+    let lesson = json!({"cover":existing,"summary":{"html":["vi"],"vi":format!("<img src=\"{incoming}\">")}});
+    let stored = HashMap::from([(existing, 1)]);
+    assert_eq!(
+        lessons::imported_image_additions(
+            &lesson,
+            stored.clone(),
+            HashMap::from([(incoming.clone(), 1)])
+        )
+        .unwrap(),
+        [incoming]
+    );
+    assert!(lessons::imported_image_additions(&lesson, stored, HashMap::new()).is_err());
+}
+
+#[test]
+fn imported_images_rewrite_rich_text_and_keep_only_new_referenced_files() {
+    let png = |color| {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(1, 1, image::Rgba(color)))
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
+        bytes.into_inner()
+    };
+    let stored_png = png([255, 0, 0, 255]);
+    let new_png = png([0, 0, 255, 255]);
+    let path = |digit: &str| format!("images/{}.png", digit.repeat(64));
+    let stored = path("a");
+    let cover = path("b");
+    let new = path("c");
+    let duplicate = path("d");
+    let encoded_cover = cover.replace('/', "&#47;");
+    let original = json!({
+        "author": cover,
+        "cover": cover,
+        "schoolLogo": cover,
+        "summary": {
+            "vi": format!("<p>{cover}<IMG SRC='{encoded_cover}' alt='{cover}'><a href='{cover}'>Ảnh</a></p><!-- <img src=\"{cover}\"> -->"),
+            "en": format!("<img src=\"{cover}\">"),
+            "html": ["vi"],
+        },
+        "steps": [{"questions": [{"choices": [{"text": {
+            "vi": "", "en": format!("<img src=\"{duplicate}\">"), "html": ["en"]
+        }}]}]}],
+        "preloadModelIds": ["bones"],
+    });
+    let (lesson, additions) = lessons::prepare_image_import(
+        original.clone(),
+        HashMap::from([(stored.clone(), stored_png.len())]),
+        [(stored.clone(), stored_png.as_slice())],
+        [
+            (cover.clone(), stored_png.as_slice()),
+            (new.clone(), new_png.as_slice()),
+            (duplicate, new_png.as_slice()),
+        ],
+    )
+    .unwrap();
+    assert_eq!(lesson["cover"], stored);
+    assert_eq!(lesson["schoolLogo"], stored);
+    assert_eq!(lesson["author"], original["author"]);
+    assert_eq!(lesson["summary"]["en"], original["summary"]["en"]);
+    assert_eq!(
+        lesson["summary"]["vi"],
+        format!(
+            "<p>{cover}<img src=\"{stored}\" alt=\"{cover}\"><a href=\"{cover}\">Ảnh</a></p><!-- <img src=\"{cover}\"> -->"
+        )
+    );
+    assert_eq!(
+        lesson["steps"][0]["questions"][0]["choices"][0]["text"]["en"],
+        format!("<img src=\"{new}\">")
+    );
+    assert_eq!(lesson["preloadModelIds"], original["preloadModelIds"]);
+    assert_eq!(additions, [new]);
 }
 
 fn files() -> Files {
@@ -16,6 +110,29 @@ fn files() -> Files {
         ),
         ("lesson.json".into(), draft().into_bytes()),
     ])
+}
+
+#[test]
+fn school_branding_round_trips_with_its_image() {
+    let mut lesson: Value = serde_json::from_str(&draft()).unwrap();
+    let logo = include_bytes!("../../../apps/web/public/home/anatomy.png");
+    let path = lessons::image_info(logo).unwrap().path;
+    lesson["schoolName"] = json!("Trường Soma");
+    lesson["schoolLogo"] = json!(path);
+    lesson["schoolLogoCrop"] = json!({"zoom":2.0,"x":12.5,"y":-3.0});
+
+    let mut package = Package::new(&lesson.to_string()).unwrap();
+    assert!(package.export().is_err());
+    package.add_image(path.clone(), logo.to_vec()).unwrap();
+    let reopened = Package::open("school.lesson.br", &package.export().unwrap()).unwrap();
+    assert_eq!(reopened.lesson, lesson);
+    assert_eq!(reopened.images[&path].as_slice(), logo.as_slice());
+
+    let mut invalid_crop = lesson.clone();
+    invalid_crop["schoolLogoCrop"]["zoom"] = json!(0.5);
+    assert!(Package::new(&invalid_crop.to_string()).is_err());
+    lesson["schoolLogo"] = json!("https://example.com/logo.png");
+    assert!(Package::new(&lesson.to_string()).is_err());
 }
 
 fn checksum(bytes: &mut [u8]) {

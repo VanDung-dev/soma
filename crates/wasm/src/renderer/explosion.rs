@@ -47,44 +47,11 @@ impl AnatomyViewer {
         overview: Option<bool>,
         target_json: Option<JsValue>,
     ) -> Result<(), JsValue> {
-        if !self.exploding {
-            return Err(js_error("Explosion mode is not enabled"));
-        }
         let ids: Vec<String> = target_json
             .map(super::util::read)
             .transpose()?
             .unwrap_or_default();
-        self.scene.bounds_for(&ids).map_err(js_error)?;
-        let focusing = amount == self.explosion.amount() && self.camera_transition.is_some();
-        self.explosion.set(amount, now).map_err(js_error)?;
-        if focusing {
-            self.explosion_camera = self
-                .camera_transition
-                .as_ref()
-                .map(|(goal, _)| goal.clone());
-        } else if ids != self.explosion_target {
-            self.cancel_camera_transition();
-            self.explosion_camera = None;
-        }
-        let overview =
-            overview.unwrap_or(false) && (amount > 0.0 || self.explosion_camera.is_some());
-        let tracking = !ids.is_empty() && (amount > 0.0 || self.explosion_camera.is_some());
-        if !focusing && (overview || tracking || self.explosion_camera.is_some()) {
-            self.cancel_camera_transition();
-        }
-        self.explosion_target = ids;
-        if overview || tracking {
-            self.explosion_camera
-                .get_or_insert_with(|| self.camera.clone());
-        } else {
-            self.explosion_camera = None;
-        }
-        self.relayout_explosion()?;
-        if !animate {
-            self.finish_explosion()?;
-        }
-        self.shadow_cached.set(false);
-        Ok(())
+        self.update_explosion(amount, now, animate, overview.unwrap_or(false), ids)
     }
 
     pub fn finish_explosion(&mut self) -> Result<(), JsValue> {
@@ -117,9 +84,89 @@ impl AnatomyViewer {
 }
 
 impl AnatomyViewer {
+    pub(super) fn focus_exploded_selection(&mut self, now: Option<f64>) -> Result<(), JsValue> {
+        if !self.exploding
+            || (self.explosion.amount() == 0.0 && self.explosion.displayed_amount() == 0.0)
+        {
+            return Ok(());
+        }
+        self.cancel_camera_transition();
+        self.stop_explosion_follow();
+        if !self.scene.selected.is_empty() {
+            let before = self.camera.clone();
+            self.explosion_target.push(self.scene.selected.clone());
+            self.explosion_camera = Some(before.clone());
+            self.follow_explosion()?;
+            self.transition_camera(before, now);
+            self.shadow_cached.set(false);
+        }
+        Ok(())
+    }
+
+    pub(super) fn update_explosion(
+        &mut self,
+        amount: f32,
+        now: f64,
+        animate: bool,
+        overview: bool,
+        ids: Vec<String>,
+    ) -> Result<(), JsValue> {
+        if !self.exploding {
+            return Err(js_error("Explosion mode is not enabled"));
+        }
+        self.scene.bounds_for(&ids).map_err(js_error)?;
+        let selected = self.tracks_selected_structure(&ids);
+        let target_changed = ids != self.explosion_target;
+        let keep_focus = if selected {
+            !target_changed && self.explosion_camera.is_some()
+        } else {
+            amount == self.explosion.amount()
+        };
+        let focusing = keep_focus && self.camera_transition.is_some();
+        self.explosion.set(amount, now).map_err(js_error)?;
+
+        if focusing && !selected {
+            self.explosion_camera = self
+                .camera_transition
+                .as_ref()
+                .map(|(goal, _)| goal.clone());
+        } else if target_changed {
+            self.cancel_camera_transition();
+            self.explosion_camera = None;
+        }
+        let has_camera = self.explosion_camera.is_some();
+        let tracking = ((overview || !ids.is_empty()) && (amount > 0.0 || has_camera))
+            || (selected && self.explosion.displayed_amount() > 0.0);
+        let start_following_selection = selected && tracking && !has_camera;
+        if !focusing && (tracking || has_camera) {
+            self.cancel_camera_transition();
+        }
+        self.explosion_target = ids;
+        if tracking {
+            self.explosion_camera
+                .get_or_insert_with(|| self.camera.clone());
+        } else {
+            self.explosion_camera = None;
+        }
+        self.relayout_explosion()?;
+        if !animate {
+            self.finish_explosion()?;
+        } else if start_following_selection {
+            let before = self.camera.clone();
+            self.follow_explosion()?;
+            self.transition_camera(before, Some(now));
+        }
+        self.shadow_cached.set(false);
+        Ok(())
+    }
+
     pub(super) fn stop_explosion_follow(&mut self) {
         self.explosion_target.clear();
         self.explosion_camera = None;
+    }
+
+    fn tracks_selected_structure(&self, ids: &[String]) -> bool {
+        matches!(ids, [id] if !id.is_empty() && id == &self.scene.selected)
     }
 
     pub(super) fn follow_explosion(&mut self) -> Result<(), JsValue> {
@@ -139,12 +186,12 @@ impl AnatomyViewer {
         };
         let mut goal = original.clone();
         goal.aspect = self.camera.aspect;
-        let assembled = parts
-            .map(|(_, part)| part.bounds)
-            .reduce(Bounds::union)
-            .unwrap();
-        let progress = (self.explosion.displayed_amount() / 0.3).clamp(0.0, 1.0);
-        let progress = progress * progress * (3.0 - 2.0 * progress);
+        let progress = if self.tracks_selected_structure(&self.explosion_target) {
+            1.0
+        } else {
+            let progress = (self.explosion.displayed_amount() / 0.3).clamp(0.0, 1.0);
+            progress * progress * (3.0 - 2.0 * progress)
+        };
         if progress > 0.0 {
             let mut separated = goal.clone();
             if ids.is_empty() {
@@ -164,7 +211,13 @@ impl AnatomyViewer {
             }
             goal.approach(&separated, progress);
         }
-        goal.target += (bounds.center() - assembled.center()) * (1.0 - progress);
+        if progress < 1.0 {
+            let assembled = parts
+                .map(|(_, part)| part.bounds)
+                .reduce(Bounds::union)
+                .unwrap();
+            goal.target += (bounds.center() - assembled.center()) * (1.0 - progress);
+        }
         if let Some((target, _)) = self.camera_transition.as_mut() {
             *target = goal;
         } else {

@@ -1,5 +1,7 @@
 import * as content from "../../content/content.js";
-import type { SceneView } from "../../anatomy/viewer/contracts";
+import type { Language } from "../../i18n";
+import type { SceneView } from "../../viewer/contracts";
+import { lessonTextLanguage } from "./locale.ts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
 
@@ -10,14 +12,13 @@ export type LessonQuestion = {
   id: string;
   prompt: LessonText;
   choices: { id: string; text: LessonText }[];
-  answerId: string;
   explanation: LessonText;
-};
+} & ({ answerId: string; answerIds?: never } | { answerId?: never; answerIds: string[] });
 
 type StepContent = { id: string; title: LessonText; instruction: LessonText; showModel?: boolean; mode?: LessonMode; questions?: LessonQuestion[]; sceneRef?: string; questionRef?: string };
 export type LessonScene = { modelIds?: string[]; targetId: string; visibleIds?: string[]; view?: SceneView };
 export type LessonStep = StepContent & ({ kind: "text" } | LessonScene & { kind: "observe" });
-export type LessonCoverCrop = { zoom: number; x: number; y: number };
+export type LessonImageCrop = { zoom: number; x: number; y: number };
 export type Lesson = {
   id: string;
   version: number;
@@ -26,8 +27,11 @@ export type Lesson = {
   title: LessonText;
   summary: LessonText;
   author?: string;
+  schoolName?: string;
+  schoolLogo?: string;
+  schoolLogoCrop?: LessonImageCrop;
   cover?: string;
-  coverCrop?: LessonCoverCrop;
+  coverCrop?: LessonImageCrop;
   modelId: string;
   modelIds?: string[];
   preloadModelIds?: string[];
@@ -49,8 +53,8 @@ export class LessonValidationError extends Error {
   }
 }
 
-export function lessonText(value: LessonText, language: "vi" | "en", fallback = true) {
-  return value[language].trim() || (fallback ? value[language === "vi" ? "en" : "vi"].trim() : "");
+export function lessonText(value: LessonText, language: Language, fallback = true) {
+  return value[lessonTextLanguage(value, language, fallback)].trim();
 }
 
 export function lessonLanguageTag(lesson: Lesson): "vi" | "en" | "vi/en" {
@@ -68,12 +72,55 @@ export function lessonLanguageTag(lesson: Lesson): "vi" | "en" | "vi/en" {
   return "vi/en";
 }
 
-export function lessonMode(step: LessonStep): LessonMode {
-  return step.mode ?? (step.questions?.length ? "content_questions" : "content");
+export function lessonMode({ instruction, questions, questionRef }: LessonStep): LessonMode {
+  return content.lesson_section_mode({ instruction, questions, questionRef }) as LessonMode;
 }
 
-export function updateLessonQuestions(step: LessonStep, mode: LessonMode, questions: LessonQuestion[]): LessonStep {
-  return { ...step, mode, questions, questionRef: undefined };
+export function withLessonSectionMode(step: LessonStep): LessonStep {
+  return { ...step, mode: lessonMode(step) };
+}
+
+export function lessonSectionDisplay({ mode, instruction, questions = [], questionRef }: LessonStep, language: Language, fallback: boolean) {
+  const { instructionLanguage, questionIds } = content.lesson_section_display({ mode, instruction, questions, questionRef }, language, fallback) as {
+    instructionLanguage?: Language; questionIds: string[];
+  };
+  const visible = new Set(questionIds);
+  return { instructionLanguage, questions: questions.filter(question => visible.has(question.id)) };
+}
+
+export function removeLessonChoice(question: LessonQuestion, choiceId: string): LessonQuestion {
+  return content.lesson_remove_choice(question, choiceId);
+}
+
+export function lessonQuestionDisplay({ id, prompt, explanation, choices, answerId, answerIds }: LessonQuestion, language: Language, fallback: boolean) {
+  const display = content.lesson_question_display({ choices, answerId, answerIds }, language, fallback) as {
+    choices: [string, Language][]; answerIds: string[]; canSubmit: boolean;
+  };
+  const texts = new Map(choices.map(choice => [choice.id, choice.text]));
+  return { id, prompt, explanation, answerIds: display.answerIds, canSubmit: display.canSubmit,
+    choices: display.choices.map(([id, language]) => ({ id, label: texts.get(id)?.[language].trim() ?? "" })) };
+}
+
+export type LessonQuestionDisplay = ReturnType<typeof lessonQuestionDisplay>;
+
+export function selectLessonAnswer(current: readonly string[], id: string, checked: boolean, multiple: boolean): string[] {
+  if (!multiple) return [id];
+  return checked ? [...current, id] : current.filter(answer => answer !== id);
+}
+
+export function updateLessonAnswerIds(question: LessonQuestion, selected: string[]): LessonQuestion {
+  const { answerId, answerIds, ...fields } = question;
+  return selected.length > 1 ? { ...fields, answerIds: selected } : { ...fields, answerId: selected[0] ?? "" };
+}
+
+export function lessonSceneFields(scene: (LessonScene & { sceneRef?: string }) | undefined, modelIds: string[]): LessonScene & { sceneRef?: string } {
+  return content.lesson_scene_fields(scene, modelIds);
+}
+
+export function lessonSnapshotFields(previous: LessonStep, requested: LessonStep): (keyof LessonScene | "kind")[] | undefined {
+  const sceneData = ({ kind, showModel, modelIds, targetId, visibleIds, view }: LessonStep & Partial<LessonScene>) =>
+    JSON.stringify({ kind, showModel, modelIds, targetId, visibleIds, view });
+  return content.lesson_scene_snapshot_fields(sceneData(previous), sceneData(requested));
 }
 
 export function lessonSceneStep(lesson: Lesson, index: number) {

@@ -1,19 +1,18 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Catalog } from "../../anatomy/catalog/types";
-import type { OrientationAxesHandle } from "../../anatomy/orientation-axes";
-import { StudySession } from "../../anatomy/study/session";
-import { useCameraKeys } from "../../anatomy/use-camera-keys";
-import type { ViewerHold } from "../../anatomy/viewer/contracts";
-import { viewportInFrame } from "../../anatomy/viewer/layout";
-import { ViewerRuntime } from "../../anatomy/viewer/runtime";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { Catalog } from "../../catalog/types";
+import type { OrientationAxesHandle } from "../../viewer/orientation-axes";
+import { StudySession } from "../../viewer/session";
+import { useCameraKeys } from "../../viewer/use-camera-keys";
+import type { ViewerHold } from "../../viewer/contracts";
+import { viewportInFrame } from "../../viewer/layout";
+import { ViewerRuntime } from "../../viewer/runtime";
 import { useGraphicsSettings } from "../../pages/use-graphics-settings";
 import { shortcutAction } from "../../shortcuts";
 import type { LessonScene } from "./contract";
-import { lessonSceneVisibleIds } from "./targets";
 
 export function useLessonSceneVisibleIds(catalog: Catalog, scene?: Pick<LessonScene, "targetId" | "visibleIds">) {
   const { targetId, visibleIds } = scene ?? {};
-  return useMemo(() => lessonSceneVisibleIds(catalog, targetId === undefined ? undefined : { targetId, visibleIds }),
+  return useMemo(() => catalog.lessonSceneVisibleIds(targetId === undefined ? undefined : { targetId, visibleIds }),
     [catalog, targetId, visibleIds]);
 }
 
@@ -25,7 +24,7 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   sceneUsable?: boolean;
   sectionId?: string | null;
   resetVersion?: number;
-  authoring?: { onVisibilityChange: (visibleIds: string[]) => void; onCameraChange?: () => void };
+  authoring?: { onHide: (ids: string[]) => void; onCameraChange?: () => void };
 }) {
   const [graphics] = useGraphicsSettings();
   const host = useRef<HTMLDivElement>(null);
@@ -49,8 +48,7 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   useCameraKeys(!modelKey || state.building || state.error, session.control, host);
   const hide = useEffectEvent((hiddenIds: string[]) => {
     if (!authoring || !visible || !session.changeVisibility(hiddenIds, false)) return false;
-    const hidden = new Set(hiddenIds);
-    authoring.onVisibilityChange(ids.filter(id => !hidden.has(id)));
+    authoring.onHide(hiddenIds);
     return true;
   });
 
@@ -93,13 +91,8 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
     const viewer = runtime.current;
     if (!viewer) return;
     const requestedIds = modelKey ? modelKey.split(",") : [];
-    const roots = catalog.roots.filter(root => requestedIds.includes(root.id));
-    if (roots.length !== requestedIds.length) {
-      session.updateViewer({ error: true, building: false, status: "loadError" });
-      return;
-    }
-    if (editing) void viewer.updateBackgroundModels(catalog, roots, () => session.getSnapshot().visibleIds);
-    else void viewer.start(catalog, roots);
+    if (editing) void viewer.updateBackgroundModels(catalog, requestedIds, () => session.getSnapshot().visibleIds);
+    else void viewer.start(catalog, requestedIds);
   }, [catalog, editing, modelKey, session]);
   useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
 
@@ -111,9 +104,12 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
     return () => cancelAnimationFrame(animation);
   }, [visible, resize, session]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!visible || !sceneUsable) {
+      if (state.structureIds.length) session.changeVisibility(state.structureIds, false, true);
+      return;
+    }
     if (!ready) return;
-    if (!visible || !sceneUsable) { session.changeVisibility(state.structureIds, false); return; }
     const animation = requestAnimationFrame(() => {
       if (!applyScene() && !editing) setSceneFailed(true);
     });

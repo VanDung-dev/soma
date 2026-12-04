@@ -1,6 +1,6 @@
-import { getCatalog } from '../src/anatomy/core.ts';
-import { StudySession } from '../src/anatomy/study/session.ts';
-import { ViewerRuntime } from '../src/anatomy/viewer/runtime.ts';
+import { getCatalog } from '../src/core.ts';
+import { StudySession } from '../src/viewer/session.ts';
+import { ViewerRuntime } from '../src/viewer/runtime.ts';
 
 // Run in Vite: (await import('/tests/viewer-runtime.browser.mjs')).checkViewerRuntime()
 export async function checkViewerRuntime() {
@@ -33,7 +33,7 @@ export async function checkViewerRuntime() {
   try {
     const first = await create(), second = await create();
     await Promise.race([
-      Promise.all([first, second].map(async f => { await f.runtime.start(f.catalog, [root]); await f.loaded; })),
+      Promise.all([first, second].map(async f => { await f.runtime.start(f.catalog, [root.id]); await f.loaded; })),
       new Promise((_, reject) => { timeout = setTimeout(() => reject(Error('Independent viewer startup timed out')), 20000); }),
     ]);
     assert(first.host.querySelectorAll('canvas').length === 1 && second.host.querySelectorAll('canvas').length === 1,
@@ -52,6 +52,9 @@ export async function checkViewerRuntime() {
     assert(first.session.getSnapshot().visibleIds.size === 0 && second.session.getSnapshot().visibleIds.size === ids.length,
       'A command in one session must not affect the other');
     assert(first.session.applyScene(ids), 'Lesson scenes restore their own visibility');
+    const beforeInvalidScene = first.session.getSnapshot();
+    assert(!first.session.applyScene(['unknown']) && !first.session.applyScene([ids[0], ids[0]])
+      && first.session.getSnapshot() === beforeInvalidScene, 'Reject invalid visibility before publishing or mutating the scene');
     const initialView = first.session.captureView();
     first.session.control([{ kind: 'rotate', x: 0.7, y: -0.2 }, { kind: 'zoom', factor: 0.8 }, { kind: 'pan', x: 0.1, y: -0.1 }]);
     first.session.changeExplosion(30);
@@ -68,19 +71,24 @@ export async function checkViewerRuntime() {
     const interrupted = first.session.captureView();
     assert(Math.abs(interrupted.camera.yaw - initialView.camera.yaw) > 0.01, 'Manual input cancels the pending authored camera transition');
     assert(interrupted.explosion === 0, 'Rapid step changes retain the latest explosion state');
+    assert(!first.session.setMoving(ids[0]), 'Movement needs a selected structure');
+    assert(first.session.browseStructure(ids[0]) && first.session.setMoving(ids[0]), 'Allow movement of the visible selection');
+    first.session.changeExplosion(45);
+    assert(first.session.getSnapshot().explosionAmount === 0, 'The Rust viewer must reject explosion during movement');
+    assert(first.session.setMoving('') && first.session.overview(), 'Leave movement and reset the scene');
     first.runtime.dispose();
     assert(!first.host.querySelector('canvas') && !first.session.control([{ kind: 'reset' }]),
       'Disposed runtimes must release their canvas and reject commands');
     assert(second.session.control([{ kind: 'reset' }]), 'The other runtime must remain usable');
     const cancelled = await create();
-    const start = cancelled.runtime.start(cancelled.catalog, [root]);
+    const start = cancelled.runtime.start(cancelled.catalog, [root.id]);
     cancelled.runtime.dispose();
     const updates = cancelled.updates();
     await start;
     assert(!cancelled.host.querySelector('canvas') && cancelled.updates() === updates,
       'Unmount during initialization must not publish late state or recreate the canvas');
     const preparing = await create(true);
-    await preparing.runtime.start(preparing.catalog, [root, catalog.roots.find(t => t !== root)]);
+    await preparing.runtime.start(preparing.catalog, [root.id, catalog.roots.find(t => t !== root).id]);
     assert(preparing.updatesAtCancellation() !== undefined && preparing.updates() === preparing.updatesAtCancellation()
       && !preparing.host.querySelector('canvas'), 'Cancellation between worker batches must stop preparation and late updates');
     return { independentHosts: true, independentSessions: true, authoredViews: true, rapidScenes: true, manualCameraInterrupt: true,
