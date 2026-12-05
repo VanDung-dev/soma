@@ -12,6 +12,7 @@ import moonAlt from "./icons/line-md/moon-alt.svg?raw";
 import starAlt from "./icons/line-md/star-alt.svg?raw";
 import sunny from "./icons/line-md/sunny.svg?raw";
 import camera from "./icons/camera.svg?raw";
+import checkCircle from "./icons/check-circle.svg?raw";
 import radio from "./icons/radio.svg?raw";
 import sidebar from "./icons/sidebar.svg?raw";
 
@@ -22,6 +23,7 @@ const icons = {
   "alert-circle": alertCircle,
   "arrow-small-left": arrowSmallLeft,
   "arrow-small-right": arrowSmallRight,
+  "check-circle": checkCircle,
   "chevron-small-down": chevronSmallDown,
   "chevron-small-right": chevronSmallRight,
   "chevron-wide-right": chevronWideRight,

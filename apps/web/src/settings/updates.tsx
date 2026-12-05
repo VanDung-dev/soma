@@ -111,6 +111,7 @@ export function UpdateControls({ updates }: {
 
   const checking = updates.activity === "checking";
   const available = result?.status === "available" ? result : undefined;
+  const upToDate = !checking && error !== "checkError" && (result?.status === "current" || result?.status === "noRelease");
   const checkMessage = checking ? t("settings.updates.checking")
     : error === "checkError" ? t("settings.updates.checkError")
     : result && "version" in result ? t(`settings.updates.${result.status}`, { version: result.version })
@@ -156,6 +157,7 @@ export function UpdateControls({ updates }: {
     </div>}
     {message && <div className="settings-guide-content"><p role="status">{message}</p></div>}
     {showCheckDialog && <AlertCard title={t("settings.updates.check")} message={checkMessage} onCancel={closeCheckDialog}
+      variant={checking ? "pending" : upToDate ? "success" : "alert"}
       details={!checking && available && <>
         {available.notes && <p className="settings-update-notes">{available.notes}</p>}
         {!settings?.supported && <p>{t("settings.updates.unsupported")}</p>}

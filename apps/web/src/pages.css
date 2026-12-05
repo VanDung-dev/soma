@@ -35,6 +35,14 @@
 
 
 .hand-camera-error-symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--inner-radius); background: var(--accent-hover); color: var(--accent); }
+.hand-camera-error-symbol[data-variant="pending"] { background: var(--control-hover); color: var(--muted-dark); }
+.hand-camera-error-symbol[data-variant="success"] { background: #daf5e3; color: #116b35; }
+:root[data-theme="dark"] .hand-camera-error-symbol[data-variant="success"] { background: #19472d; color: #78ee9d; }
+.alert-card-spinner { width: 20px; height: 20px; border: 2px solid var(--line-strong); border-block-start-color: currentColor; border-radius: 50%; }
+@media (prefers-reduced-motion: no-preference) {
+  .alert-card-spinner { animation: alert-card-spin .85s linear infinite; }
+}
+@keyframes alert-card-spin { to { transform: rotate(1turn); } }
 .hand-camera-error-message { min-width: 0; max-width: 360px; overflow-wrap: anywhere; }
 .hand-camera-error-message h2 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .hand-camera-error-message p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }

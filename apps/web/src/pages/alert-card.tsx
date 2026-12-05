@@ -3,12 +3,13 @@ import { LineIcon } from "../icons";
 
 type AlertAction = { label: string; onClick: () => void; primary?: boolean; disabled?: boolean };
 
-export function AlertCard({ title, message, details, actions, onCancel }: {
+export function AlertCard({ title, message, details, actions, onCancel, variant = "alert" }: {
   title: string;
   message: string;
   details?: ReactNode;
   actions: AlertAction[];
   onCancel: () => void;
+  variant?: "alert" | "pending" | "success";
 }) {
   const titleId = useId();
   const messageId = useId();
@@ -20,8 +21,11 @@ export function AlertCard({ title, message, details, actions, onCancel }: {
 
   return <dialog ref={dialog} className="alert-card-dialog lesson-confirm-dialog" aria-labelledby={titleId} aria-describedby={messageId}
     onCancel={event => { event.preventDefault(); onCancel(); }}>
-    <section className="hand-camera hand-camera-error" role="alert">
-      <span className="hand-camera-error-symbol"><LineIcon name="alert-circle" size={24} /></span>
+    <section className="hand-camera hand-camera-error" role={variant === "alert" ? "alert" : "status"}>
+      <span className="hand-camera-error-symbol" data-variant={variant} aria-hidden="true">
+        {variant === "pending" ? <span className="alert-card-spinner" />
+          : <LineIcon name={variant === "success" ? "check-circle" : "alert-circle"} size={24} />}
+      </span>
       <div className="hand-camera-error-message">
         <h2 id={titleId}>{title}</h2>
         <p id={messageId}>{message}</p>
