@@ -16,13 +16,13 @@ import { LessonScreen } from "./shared/screen";
 import type { LessonEditorExitHandle } from "./editor/editor";
 import type { LessonExitGuard } from "./exit";
 
-type LessonsPageProps = { editId?: string; viewId?: string; studyVisible: boolean; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
+type LessonsPageProps = { editId?: string; viewId?: string; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
 
 export function LessonsPage(props: LessonsPageProps) {
   return <LessonConfirmProvider><LessonsPageContent {...props} /></LessonConfirmProvider>;
 }
 
-function LessonsPageContent({ editId, viewId, studyVisible, navigate, exitRef }: LessonsPageProps) {
+function LessonsPageContent({ editId, viewId, navigate, exitRef }: LessonsPageProps) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
   const [lessons, setLessons] = useState<Lesson[]>([]);
@@ -190,7 +190,7 @@ function LessonsPageContent({ editId, viewId, studyVisible, navigate, exitRef }:
   }
 
   return <>
-    {draft ? <LessonWorkspace key={draft.id} lesson={draft} studyVisible={studyVisible} onBack={leave}
+    {draft ? <LessonWorkspace key={draft.id} lesson={draft} onBack={leave}
       authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
       : <LessonScreen mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>

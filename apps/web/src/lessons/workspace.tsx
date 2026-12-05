@@ -13,7 +13,7 @@ import { LessonPlayer } from "./view/player";
 
 type AuthoringView = { mode: "edit"; language?: Language } | { mode: "preview"; language: Language };
 
-export function LessonWorkspace({ lesson, authoring, studyVisible, onBack }: {
+export function LessonWorkspace({ lesson, authoring, onBack }: {
   lesson: Lesson;
   authoring?: {
     saved?: Lesson;
@@ -23,7 +23,6 @@ export function LessonWorkspace({ lesson, authoring, studyVisible, onBack }: {
     onDraftChange: (lesson: Lesson) => void;
     exitRef: Ref<LessonEditorExitHandle>;
   };
-  studyVisible: boolean;
   onBack: () => void;
 }) {
   const [selected, setSelected] = useState<string>();
@@ -38,7 +37,7 @@ export function LessonWorkspace({ lesson, authoring, studyVisible, onBack }: {
   }, [editing]);
 
   function render(catalog: Catalog) {
-    if (!authoring) return <LessonPlayer mode="view" lesson={lesson} catalog={catalog} studyVisible={studyVisible} onBack={onBack} />;
+    if (!authoring) return <LessonPlayer mode="view" lesson={lesson} catalog={catalog} onBack={onBack} />;
 
     if (authoringView.mode === "edit") {
       return <LessonEditor catalog={catalog} lesson={lesson} saved={authoring.saved ?? lesson} selected={selected}

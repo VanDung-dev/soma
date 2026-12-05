@@ -22,11 +22,11 @@ type LessonPlayerProps = {
   catalog: Catalog;
   onBack: () => void;
 } & (
-  { mode: "preview"; onEdit: () => void; previewLanguage: Language; initialStepId?: string; studyVisible?: never }
-  | { mode: "view"; onEdit?: never; previewLanguage?: never; initialStepId?: never; studyVisible: boolean }
+  { mode: "preview"; onEdit: () => void; previewLanguage: Language; initialStepId?: string }
+  | { mode: "view"; onEdit?: never; previewLanguage?: never; initialStepId?: never }
 );
 
-export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLanguage, initialStepId, studyVisible = true }: LessonPlayerProps) {
+export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLanguage, initialStepId }: LessonPlayerProps) {
   const { language, t } = useLanguage();
   const preview = mode === "preview";
   const locale = lessonDisplayLocale(language, previewLanguage);
@@ -55,7 +55,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const section = lessonSectionAt(lesson.steps, index);
   const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
   const issue = issues.get(step.id);
-  const readingActive = reading && studyVisible && !showDetails;
+  const readingActive = reading && !showDetails;
   const readingRestart = useReadingTimer(step.id, readingActive, readingDurationMs, id => {
     if (id !== step.id || !readingActive) return;
     updateProgress({ kind: "read", stepId: id });

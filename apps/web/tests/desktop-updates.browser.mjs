@@ -60,9 +60,16 @@ export async function checkDesktopUpdates() {
 
   try {
     launch(false);
+    const workspace = find('.module-content > .model-space');
+    const home = find('.home-page');
     find('.module-settings').click();
     await until(() => find('.settings-navigation'), 'Open browser settings');
+    assert(find('.module-content > main.settings-page') && !workspace.isConnected && !home.isConnected,
+      'Show Settings as the only mounted page');
     assert(!find('a[href="/settings#updates"]'), 'Hide desktop updates in the browser');
+    find('.module-settings').click();
+    await until(() => !find('.settings-page') && find('.home-page'), 'Return to the previous page');
+    assert(find('.home-page') !== home, 'Mount Home again when leaving Settings');
 
     Object.defineProperty(window, '__TAURI_INTERNALS__', { configurable: true, value: {
       metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
@@ -94,6 +101,7 @@ export async function checkDesktopUpdates() {
     assert(startupChecks().length === 1, 'Check once when the app opens');
     updateLink().click();
     await until(() => canCheck() && button('Tải và cài đặt'), 'Open Updates with the startup update ready to install');
+    assert(!find('.module-content > .model-space'), 'Render only Settings in the desktop window');
     assert(startupChecks().length === 1, 'Opening Updates must not start another automatic check');
     const automatic = find('#settings-update-on-startup');
     assert([...channelOptions().querySelectorAll('button')].map(option => option.textContent).join('|') === 'Ổn định|Thử nghiệm'

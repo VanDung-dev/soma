@@ -1,14 +1,14 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLanguage } from "../i18n";
 import { AlertCard } from "../pages/alert-card";
-import { SettingsOptions, SettingsSwitch } from "./controls";
+import { SettingsOptions, SettingsRow, SettingsSwitch } from "./controls";
 
 type UpdatePreferences = { includePrerelease: boolean; checkOnStartup: boolean };
 type UpdateSettings = UpdatePreferences & { currentVersion: string; supported: boolean };
 type CheckResult = { status: "noRelease" | "current" } | { status: "ahead"; version: string }
   | { status: "available"; version: string; notes: string | null };
-type InstallActivity = "downloading" | "confirming" | "installing";
+type InstallActivity = "downloading" | "installing";
 type UpdateError = "loadError" | "saveError" | "checkError";
 
 export function useDesktopUpdates(desktop: boolean) {
@@ -69,9 +69,8 @@ export function useDesktopUpdates(desktop: boolean) {
   return { settings, result, activity, saving, error, load, check, setPreferences };
 }
 
-export function UpdateControls({ updates, confirmInstall }: {
+export function UpdateControls({ updates }: {
   updates: ReturnType<typeof useDesktopUpdates>;
-  confirmInstall: () => Promise<boolean>;
 }) {
   const { t } = useLanguage();
   const { settings, result, saving, error, load, check, setPreferences } = updates;
@@ -83,7 +82,7 @@ export function UpdateControls({ updates, confirmInstall }: {
   const active = useRef(false);
   const activity = installActivity ?? updates.activity ?? (saving ? "saving" : undefined);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     active.current = true;
     return () => { active.current = false; };
   }, []);
@@ -96,8 +95,6 @@ export function UpdateControls({ updates, confirmInstall }: {
       const onProgress = new Channel<number>(setProgress);
       await invoke("download_update", { version, onProgress });
       if (!active.current) return;
-      setInstallActivity("confirming");
-      if (!await confirmInstall() || !active.current) return;
       setInstallActivity("installing");
       await invoke("install_update", { version });
     } catch {
@@ -126,10 +123,9 @@ export function UpdateControls({ updates, confirmInstall }: {
 
   return <>
     {settings && <>
-      <div className="settings-row">
-        <span className="graphics-options-label">{t("settings.updates.version")}</span>
+      <SettingsRow label={t("settings.updates.version")}>
         <span>{settings.currentVersion}</span>
-      </div>
+      </SettingsRow>
       <SettingsOptions id="settings-update-channel" label={t("settings.updates.channel")} buttons
         value={settings.includePrerelease ? "preview" : "stable"} disabled={!!activity}
         options={[["stable", t("settings.updates.release")], ["preview", t("settings.updates.prerelease")]]}
@@ -139,8 +135,7 @@ export function UpdateControls({ updates, confirmInstall }: {
         }} />
       <SettingsSwitch id="settings-update-on-startup" label={t("settings.updates.onStartup")} checked={settings.checkOnStartup}
         disabled={saving || !!installActivity} onChange={checkOnStartup => { void setPreferences({ checkOnStartup }); }} />
-      <div className="settings-row graphics-options-row">
-        <span id="settings-update-check-label" className="graphics-options-label">{t("settings.updates.check")}</span>
+      <SettingsRow label={t("settings.updates.check")} labelId="settings-update-check-label" className="graphics-options-row">
         <div className="graphics-options" role="group" aria-labelledby="settings-update-check-label">
           <button ref={checkButton} className="settings-option" type="button" aria-label={t("settings.updates.check")}
             aria-haspopup="dialog" aria-disabled={!!activity} onClick={() => {
@@ -154,7 +149,7 @@ export function UpdateControls({ updates, confirmInstall }: {
           {settings.supported && available && <button className="settings-option" type="button" disabled={!!activity}
             onClick={() => { void install(available.version); }}>{t("settings.updates.install")}</button>}
         </div>
-      </div>
+      </SettingsRow>
     </>}
     {error === "loadError" && <div className="settings-row">
       <button className="settings-option" type="button" onClick={() => { void load(); }}>{t("settings.updates.retry")}</button>

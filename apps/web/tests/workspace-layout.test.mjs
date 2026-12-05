@@ -39,7 +39,7 @@ test('settings render as a page and guides respect manipulation and camera capab
     const fontSize = { fontSize: '12', setFontSize() {}, failed: false };
     const settings = renderToStaticMarkup(h(SettingsPage, { fontSize }));
     assert(settings.includes('<main class="settings-page"') && !settings.includes('popover='));
-    assert(settings.includes('<nav class="settings-navigation" aria-labelledby="settings-title"><h1 id="settings-title">'));
+    assert.match(settings, /<header class="settings-page-header"><h1 id="settings-title">[^<]+<\/h1><\/header><nav class="settings-navigation" aria-labelledby="settings-title">/);
     assert(settings.includes('id="settings-language"') && settings.includes('id="settings-theme"'));
     assert.match(settings, /<input id="settings-font-size"[^>]* value="12"/);
     const graphicsPage = renderToStaticMarkup(h(SettingsPage, { section: 'graphics', fontSize }));

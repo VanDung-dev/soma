@@ -61,6 +61,11 @@ export async function checkLessonPlayerExit(page) {
 
     const confirm = page.locator('.lesson-confirm-dialog');
     const stay = confirm.getByRole('button', { name: 'Tiếp tục soạn bài', exact: true });
+    const settings = page.locator('.module-settings');
+    await settings.click();
+    await stay.click();
+    assert.equal(new URL(page.url()).pathname, editPath);
+    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
     await page.evaluate(() => history.back());
     await stay.click();
     await page.waitForURL(url => url.pathname === editPath);
@@ -87,10 +92,15 @@ export async function checkLessonPlayerExit(page) {
     assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
     await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [key, stored]);
 
-    await home.click();
+    await settings.click();
     await saveAndExit.click();
-    await page.waitForURL(/\/home$/);
+    await page.waitForURL(/\/settings$/);
+    await titleField.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(id => JSON.parse(localStorage.getItem(`soma.lesson-v1:${id}`)).title.vi, id), 'Bản nháp khi chuyển trang');
     assert.equal(await blocksUnload(), false);
+    await settings.click();
+    await page.waitForURL(url => url.pathname === editPath);
+    await titleField.waitFor();
+    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
   } finally { page.off('pageerror', onError); page.off('dialog', onDialog); }
 }

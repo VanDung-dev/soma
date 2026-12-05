@@ -1,5 +1,5 @@
 import type { MouseEventHandler, ReactNode } from "react";
-import { createContext, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
@@ -10,10 +10,8 @@ import { shortcutAriaLabel, shortcutLabel, useShortcutBindings } from "../shortc
 import type { pageAtPath } from "./routes";
 import "./workspace.css";
 
-export const WorkspaceActiveContext = createContext(true);
-
-export function ModuleLayout({ children, page, onClick, settings, updateAvailable }: {
-  children: ReactNode; page: ReturnType<typeof pageAtPath>; onClick?: MouseEventHandler<HTMLDivElement>; settings?: ReactNode;
+export function ModuleLayout({ children, page, onClick, updateAvailable }: {
+  children: ReactNode; page: ReturnType<typeof pageAtPath>; onClick?: MouseEventHandler<HTMLDivElement>;
   updateAvailable?: boolean;
 }) {
   const tauri = isTauri();
@@ -103,10 +101,7 @@ export function ModuleLayout({ children, page, onClick, settings, updateAvailabl
       </div>}
     </header>
     <div className="module-content" data-page={page}>
-      <div className="model-space" inert={page === "settings"}>
-        <WorkspaceActiveContext value={page !== "settings"}>{children}</WorkspaceActiveContext>
-      </div>
-      {settings && <div className="model-space">{settings}</div>}
+      {page === "settings" ? children : <div className="model-space">{children}</div>}
     </div>
   </div>;
 }
