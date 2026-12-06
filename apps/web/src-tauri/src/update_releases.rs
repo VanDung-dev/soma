@@ -64,17 +64,15 @@ pub fn latest_release(
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Availability {
-    NoRelease,
     Current,
     Ahead,
     Available,
 }
 
-pub fn availability(current: &Version, published: Option<&Version>) -> Availability {
-    match published.map(|version| current.cmp_precedence(version)) {
-        None => Availability::NoRelease,
-        Some(Ordering::Equal) => Availability::Current,
-        Some(Ordering::Greater) => Availability::Ahead,
-        Some(Ordering::Less) => Availability::Available,
+pub fn availability(current: &Version, published: &Version) -> Availability {
+    match current.cmp_precedence(published) {
+        Ordering::Equal => Availability::Current,
+        Ordering::Greater => Availability::Ahead,
+        Ordering::Less => Availability::Available,
     }
 }

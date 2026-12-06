@@ -49,18 +49,20 @@ fn preview_channel_selects_highest_semver_across_both_channels() {
 }
 
 #[test]
-fn reports_no_release_and_refuses_downgrades_or_build_metadata_only_changes() {
+fn reports_no_release_when_no_candidate_matches_the_channel() {
+    let releases = [release("v0.2.0-dev.3", true, false, true)];
+    assert!(latest_release(&releases, false, true).unwrap().is_none());
+}
+
+#[test]
+fn refuses_downgrades_or_build_metadata_only_changes() {
     let current = Version::parse("0.2.0-dev.3+local").unwrap();
-    assert_eq!(availability(&current, None), Availability::NoRelease);
     let older = Version::parse("0.1.9").unwrap();
-    assert_eq!(availability(&current, Some(&older)), Availability::Ahead);
+    assert_eq!(availability(&current, &older), Availability::Ahead);
     let same = Version::parse("0.2.0-dev.3+ci").unwrap();
-    assert_eq!(availability(&current, Some(&same)), Availability::Current);
+    assert_eq!(availability(&current, &same), Availability::Current);
     let published = Version::parse("0.2.0").unwrap();
-    assert_eq!(
-        availability(&current, Some(&published)),
-        Availability::Available
-    );
+    assert_eq!(availability(&current, &published), Availability::Available);
 }
 
 #[test]

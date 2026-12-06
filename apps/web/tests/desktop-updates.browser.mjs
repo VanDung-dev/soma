@@ -2,6 +2,14 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 
+function luminance(color) {
+  const [red, green, blue] = color.match(/\d+/g).map(channel => {
+    const value = Number(channel) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+}
+
 export async function checkDesktopUpdates() {
   const { App } = await import('/src/app.tsx');
   const host = document.createElement('div');
@@ -17,6 +25,9 @@ export async function checkDesktopUpdates() {
   let checkOnStartup = true;
   let supported = true;
   let rejectCheck = false;
+  let rejectDownload = false;
+  let rejectInstall = false;
+  let stableResult = { status: 'noRelease' };
   let pauseCheck = false;
   let checkComplete;
   let downloadComplete;
@@ -27,6 +38,7 @@ export async function checkDesktopUpdates() {
   const canCheck = () => checkButton()?.getAttribute('aria-disabled') === 'false';
   const checkDialog = () => find('dialog[open]');
   const dialogShows = message => checkDialog()?.textContent.includes(message);
+  const checkSymbol = () => checkDialog()?.querySelector('.hand-camera-error-symbol');
   async function closeCheckDialog() {
     button('Đóng').click();
     await until(() => !checkDialog() && document.activeElement === checkButton(), 'Restore focus to the check button without scrolling');
@@ -37,6 +49,7 @@ export async function checkDesktopUpdates() {
   const selectedChannel = () => channelOptions()?.querySelector('button[aria-pressed="true"]')?.dataset.value;
   const preferences = () => ({ includePrerelease, checkOnStartup });
   const startupChecks = () => calls.filter(([name, args]) => name === 'check_for_update' && args.onStartup);
+  const installCalls = () => calls.filter(([name]) => name === 'install_update');
   async function until(check, message) {
     for (let i = 0; i < 120; i++) {
       if (check()) return;
@@ -89,9 +102,14 @@ export async function checkDesktopUpdates() {
             if (pauseCheck) await new Promise(resolve => { checkComplete = resolve; });
             if (rejectCheck) throw Error('offline');
             if (includePrerelease) return { status: 'available', version: '0.2.0-dev.1', notes: 'Release notes' };
-            return args.onStartup ? { status: 'available', version: '0.1.1', notes: null } : { status: 'noRelease' };
-          case 'download_update': return new Promise(resolve => { downloadComplete = resolve; });
-          case 'install_update': return;
+            return args.onStartup ? { status: 'available', version: '0.1.1', notes: null } : stableResult;
+          case 'download_update':
+            if (rejectDownload) throw Error('offline during download');
+            args.onProgress.onmessage(37);
+            return new Promise(resolve => { downloadComplete = resolve; });
+          case 'install_update':
+            if (rejectInstall) throw Error('install failed');
+            return;
           default: throw Error(`Unexpected command ${command}`);
         }
       },
@@ -123,16 +141,42 @@ export async function checkDesktopUpdates() {
     checkButton().focus({ preventScroll: true });
     checkButton().click();
     await until(() => checkComplete && dialogShows('Đang kiểm tra cập nhật'), 'Show checking progress in the popup');
+    const progressDialog = checkDialog();
+    const spinner = checkSymbol()?.querySelector('.alert-card-spinner');
+    assert(spinner && !checkSymbol().querySelector('svg') && progressDialog.querySelector('[role="status"]'),
+      'Show a neutral progress indicator while checking, without a warning');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    assert((getComputedStyle(spinner).animationName === 'none') === reducedMotion, 'Respect reduced motion while checking');
     assert(stableLayout(), 'Keep Settings in place during the request');
     pauseCheck = false;
     checkComplete();
     await until(() => dialogShows('Bạn đang dùng bản mới nhất.'), 'Show the latest-version message when there is no stable release to offer');
+    assert(checkDialog() === progressDialog && checkSymbol()?.dataset.variant === 'success'
+      && checkSymbol().querySelector('svg circle') && checkDialog().querySelector('[role="status"]'),
+      'Replace the spinner with a circular check in the same dialog');
+    const symbolStyle = getComputedStyle(checkSymbol());
+    const symbolLuminance = luminance(symbolStyle.color);
+    const backgroundLuminance = luminance(symbolStyle.backgroundColor);
+    const contrast = (Math.max(symbolLuminance, backgroundLuminance) + 0.05) / (Math.min(symbolLuminance, backgroundLuminance) + 0.05);
+    assert(contrast >= 4.5, 'Keep the success icon distinct from its background');
     await closeCheckDialog();
     assert(stableLayout(), 'Keep Settings in place after dismissing the result');
     assert(!host.textContent.includes('Bạn đang dùng bản mới nhất.'), 'Keep the result out of the Settings page');
+    stableResult = { status: 'current' };
+    checkButton().click();
+    await until(() => dialogShows('Bạn đang dùng bản mới nhất.') && checkSymbol()?.dataset.variant === 'success',
+      'Show success when the installed version matches the published version');
+    await closeCheckDialog();
+    stableResult = { status: 'ahead', version: '0.0.9' };
+    checkButton().click();
+    await until(() => dialogShows('mới hơn bản 0.0.9'), 'Explain when the installed version is ahead of the selected channel');
+    assert(!checkDialog().textContent.includes('Tải và cài đặt'), 'Never offer a downgrade');
+    await closeCheckDialog();
     rejectCheck = true;
     checkButton().click();
     await until(() => dialogShows('Không kiểm tra được bản cập nhật'), 'Show a manual offline error in the popup');
+    assert(checkSymbol()?.dataset.variant === 'alert' && checkDialog().querySelector('[role="alert"]'),
+      'Render failed checks as warnings');
     await closeCheckDialog();
     rejectCheck = false;
     channelButton('preview').click();
@@ -145,19 +189,33 @@ export async function checkDesktopUpdates() {
     await until(() => !checkOnStartup && !automatic.checked && canCheck(), 'Save the disabled startup preference');
 
     const install = 'Tải và cài đặt';
+    const installError = 'Không tải hoặc cài đặt được bản cập nhật';
+    rejectDownload = true;
     button(install).click();
-    await until(() => downloadComplete, 'Start downloading the selected update');
+    await until(() => host.textContent.includes(installError) && !button(install).disabled, 'Allow retry after a failed download');
+    assert(installCalls().length === 0, 'Never install after a failed download');
+    rejectDownload = false;
+    button(install).click();
+    await until(() => downloadComplete && host.textContent.includes('37%'), 'Show download progress for the selected update');
     find('.module-settings').click();
     await until(() => updateLink(), 'Leave Updates before the download finishes');
     downloadComplete();
     downloadComplete = undefined;
     updateLink().click();
     await until(() => button(install) && !button(install).disabled, 'Return to the selected update');
-    assert(!calls.some(([name]) => name === 'install_update'), 'Leaving Updates during a download must not install');
+    assert(installCalls().length === 0, 'Leaving Updates during a download must not install');
+    rejectInstall = true;
     button(install).click();
     await until(() => downloadComplete, 'Download before installing');
     downloadComplete();
-    await until(() => calls.some(([name, args]) => name === 'install_update' && args.version === '0.2.0-dev.1'), 'Install the selected update');
+    downloadComplete = undefined;
+    await until(() => host.textContent.includes(installError) && !button(install).disabled, 'Allow retry after a failed installation');
+    rejectInstall = false;
+    button(install).click();
+    await until(() => downloadComplete && !host.textContent.includes(installError), 'Clear the error on a new attempt');
+    downloadComplete();
+    await until(() => installCalls().length === 2 && !button(install).disabled, 'Install the selected update after retry');
+    assert(installCalls().every(([, args]) => args.version === '0.2.0-dev.1'), 'Install only the selected version');
 
     supported = false;
     launch(true);
@@ -174,7 +232,8 @@ export async function checkDesktopUpdates() {
     launch(true);
     await until(() => updateLink(), 'Check again after relaunching with startup checks enabled');
     assert(startupChecks().length === 2, 'Check only once on the re-enabled launch');
-    return { desktopOnly: true, startupOptOut: true, releaseChannels: true, devChecks: true, offline: true, installGuard: true };
+    return { desktopOnly: true, startupOptOut: true, releaseChannels: true, devChecks: true, offline: true,
+      checkStates: true, installGuard: true, installRetry: true, theme: document.documentElement.dataset.theme, contrast, reducedMotion };
   } finally {
     if (root) flushSync(() => root.unmount());
     host.remove();

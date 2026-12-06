@@ -160,8 +160,7 @@ pub async fn check_for_update(
     let Some(candidate) = candidate else {
         return Ok(Some(UpdateResult::NoRelease));
     };
-    match availability(current, Some(&candidate.version)) {
-        Availability::NoRelease => return Ok(Some(UpdateResult::NoRelease)),
+    match availability(current, &candidate.version) {
         Availability::Current => return Ok(Some(UpdateResult::Current)),
         Availability::Ahead => {
             return Ok(Some(UpdateResult::Ahead {
