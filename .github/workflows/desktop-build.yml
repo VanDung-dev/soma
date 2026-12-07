@@ -13,13 +13,20 @@ on:
           - windows
           - macos
       create_release:
-        description: Create a GitHub Release for this tag after both builds succeed
+        description: Publish signed assets to the GitHub Release for the tag
         required: true
         type: boolean
         default: false
+      release_tag:
+        description: Existing version tag to build, e.g. v0.1.0-dev3 (optional when running from a tag)
+        required: false
+        type: string
 
 permissions:
   contents: read
+
+env:
+  SOMA_RELEASE_TAG: ${{ inputs.release_tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 jobs:
   build:
@@ -32,6 +39,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - name: Select Xcode 27.2
         if: runner.os == 'macOS'
         run: |
@@ -42,7 +50,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.create_release
         shell: bash
         run: |
-          [[ "$GITHUB_REF" == refs/tags/* ]] || { echo 'Select a version tag ref to publish a release.' >&2; exit 1; }
+          [[ -n "$SOMA_RELEASE_TAG" ]] || { echo 'Select a version tag ref or enter release_tag to publish a release.' >&2; exit 1; }
           [[ "${{ inputs.platform }}" == all ]] || { echo 'Select all platforms to publish a release.' >&2; exit 1; }
       - uses: actions/setup-node@v7
         with:
@@ -64,8 +72,8 @@ jobs:
         shell: bash
         run: |
           version=$(node scripts/release-version.mjs)
-          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
-            printf 'Tag %s must match app version v%s.\n' "$GITHUB_REF_NAME" "$version" >&2
+          if [[ -n "$SOMA_RELEASE_TAG" && "$SOMA_RELEASE_TAG" != "v$version" ]]; then
+            printf 'Tag %s must match app version v%s.\n' "$SOMA_RELEASE_TAG" "$version" >&2
             exit 1
           fi
           printf 'SOMA_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
@@ -157,15 +165,18 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: github.event_name == 'workflow_dispatch' && inputs.create_release && startsWith(github.ref, 'refs/tags/') && inputs.platform == 'all'
+    if: inputs.create_release && inputs.platform == 'all' && (inputs.release_tag != '' || github.ref_type == 'tag')
     needs: build
     runs-on: ubuntu-24.04
+    concurrency:
+      group: desktop-release-${{ inputs.release_tag || github.ref_name }}
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24.22.2'
@@ -174,13 +185,42 @@ jobs:
           path: release-assets
           merge-multiple: true
       - name: Publish desktop release with updater manifest
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          node scripts/desktop-update-manifest.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" release-assets > release-assets/soma-update.json
+          files=(release-assets/Soma-*)
+          manifest=release-assets/soma-update.json
+          node scripts/desktop-update-manifest.mjs "$SOMA_RELEASE_TAG" "$GITHUB_REPOSITORY" release-assets > "$manifest"
+          files+=("$manifest")
+
+          if release=$(gh release view "$SOMA_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets 2>&1); then
+            pending=()
+            for file in "${files[@]}"; do
+              name=${file##*/}
+              existing=$(jq -c --arg name "$name" '.assets[] | select(.name == $name)' <<< "$release")
+              if [[ -z "$existing" ]]; then
+                pending+=("$file")
+                continue
+              fi
+              digest=$(sha256sum "$file")
+              if ! jq -e --arg digest "sha256:${digest%% *}" '.state == "uploaded" and .digest == $digest' <<< "$existing" >/dev/null; then
+                printf 'Release %s already has a different or incomplete asset: %s\n' "$SOMA_RELEASE_TAG" "$name" >&2
+                exit 1
+              fi
+            done
+            for file in "${pending[@]}"; do
+              gh release upload "$SOMA_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$file"
+            done
+            exit 0
+          elif [[ "$release" != 'release not found' ]]; then
+            printf '%s\n' "$release" >&2
+            exit 1
+          fi
+
           release_args=()
-          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+- ]]; then
+          if [[ "$SOMA_RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+- ]]; then
             release_args+=(--prerelease)
           fi
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Soma $GITHUB_REF_NAME" --generate-notes "${release_args[@]}" release-assets/*
+          gh release create "$SOMA_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Soma $SOMA_RELEASE_TAG" --generate-notes "${release_args[@]}" "${files[@]}"

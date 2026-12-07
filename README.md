@@ -60,7 +60,7 @@ Set the version in `[workspace.package]`, then run `cargo update --workspace` to
 
 ### Desktop builds and releases on GitHub Actions
 
-Run **Actions → Build desktop → Run workflow** and choose `all`, `windows` or `macos`. A selected tag must match `v<version>`. The workflow uploads installer artifacts. To publish a GitHub Release, select the tag, choose `all` and enable `create_release`. A SemVer tag with a pre-release suffix publishes as a pre-release. [Desktop workflow](.github/workflows/desktop-build.yml)
+Run **Actions → Build desktop → Run workflow** and choose `all`, `windows` or `macos`. The workflow uploads installer artifacts. To publish signed builds, choose `all`, enable `create_release`, and select the version tag. You can also run from `main` and enter an existing tag in `release_tag` to use the current workflow with that tag's source. The tag must match `v<version>`. The workflow adds assets to the existing release or creates one if needed. A new release for a SemVer pre-release tag is marked as a pre-release. [Desktop workflow](.github/workflows/desktop-build.yml)
 
 | Artifact | Platform |
 | --- | --- |
