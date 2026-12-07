@@ -2,7 +2,7 @@ use crate::bindings::{read, value};
 use crate::lessons;
 use catalog::lesson;
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
 
 fn js_error(error: impl ToString) -> JsValue {
@@ -270,12 +270,6 @@ fn byte_size(size: f64) -> Result<usize, JsValue> {
 #[wasm_bindgen]
 pub fn validate_lesson_image_size(size: f64) -> Result<(), JsValue> {
     lessons::check_image_size(byte_size(size)?).map_err(js_error)
-}
-
-#[wasm_bindgen]
-pub fn validate_lesson_resources(data: &str, paths: JsValue) -> Result<(), JsValue> {
-    let paths: HashSet<String> = read(paths)?;
-    lesson::validate_resources(&json(data)?, &paths).map_err(js_error)
 }
 
 #[wasm_bindgen]

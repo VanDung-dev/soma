@@ -15,33 +15,39 @@ import { PageMessage } from "./pages/workspace-layout";
 import { ThemeProvider } from "./theme";
 import { SettingsPage, settingsHref, settingsSectionAt, type SettingsSection } from "./settings/page";
 import { useFontSize } from "./settings/font-size";
+import { useDesktopUpdates } from "./settings/updates";
 import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphics-settings";
 import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
 import { shortcutAction } from "./shortcuts";
 
 const pages = { home: HomePage, anatomy: AnatomyPage, games: GamesPage };
 
+function afterLessonExit(guard: LessonExitGuard | undefined, proceed: () => void) {
+  if (guard) void guard.confirmExit().then(allowed => { if (allowed) proceed(); });
+  else proceed();
+}
+
 function AppRoute() {
-  const [{ path, workspacePath, section }, setRoute] = useState(() => {
-    const path = window.location.pathname;
-    return { path, workspacePath: pageAtPath(path) === "settings" ? "" : path, section: settingsSectionAt(window.location.hash) };
-  });
+  const [{ path, section }, setRoute] = useState(() => ({
+    path: window.location.pathname, section: settingsSectionAt(window.location.hash),
+  }));
   const page = pageAtPath(path);
-  const workspace = workspacePath ? pageAtPath(workspacePath) : null;
   const settings = page === "settings";
   const desktop = isTauri();
-  const editId = lessonEditId(workspacePath);
+  const editId = lessonEditId(path);
   const lessonExit = useRef<LessonExitGuard>(null);
+  const desktopSettingsFrom = useRef("/home");
   const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
   const historyUrl = useRef(window.location.href);
   const checkingHistoryExit = useRef(false);
   const fontSize = useFontSize();
+  const updates = useDesktopUpdates(desktop);
   const graphics = useGraphicsSettings();
-  const cameras = useCameraDevices(settings || workspace === "anatomy");
+  const cameras = useCameraDevices(settings || page === "anatomy");
   useLessonHostExit(lessonExit, !!editId, desktop);
 
   function exitGuardFor(next: string) {
-    if (!editId || pageAtPath(next) === "settings" || lessonEditId(next) === editId) return;
+    if (!editId || lessonEditId(next) === editId) return;
     const guard = lessonExit.current;
     if (guard?.needsAttention()) return guard;
   }
@@ -68,8 +74,7 @@ function AppRoute() {
     const next = window.location.pathname;
     historyPosition.current = window.history.state?.somaPosition ?? 0;
     historyUrl.current = window.location.href;
-    setRoute(current => ({ path: next, workspacePath: pageAtPath(next) === "settings" ? current.workspacePath : next,
-      section: settingsSectionAt(window.location.hash) }));
+    setRoute({ path: next, section: settingsSectionAt(window.location.hash) });
   });
   useEffect(() => {
     if (!desktop && window.history.state?.somaPosition === undefined) {
@@ -85,36 +90,35 @@ function AppRoute() {
       if (opensSettings) document.getElementById("settings-section-title")?.focus({ preventScroll: true });
       return;
     }
-    if (!desktop) {
+    if (desktop) {
+      if (opensSettings && !settings) desktopSettingsFrom.current = path;
+    } else {
       if (settings && opensSettings) window.history.replaceState(window.history.state, "", settingsHref(nextSection));
       else {
         const somaPosition = ++historyPosition.current;
-        window.history.pushState({ somaPosition, settingsFrom: opensSettings ? workspacePath : undefined }, "", opensSettings ? settingsHref(nextSection) : next);
+        window.history.pushState({ somaPosition, settingsFrom: opensSettings ? path : undefined }, "", opensSettings ? settingsHref(nextSection) : next);
       }
       historyUrl.current = window.location.href;
     }
-    if (opensSettings) {
-      for (const popover of document.querySelectorAll<HTMLElement>('.model-space [popover="auto"]:popover-open')) popover.hidePopover();
-    }
-    setRoute({ path: next, workspacePath: opensSettings ? workspacePath : next, section: nextSection });
+    setRoute({ path: next, section: nextSection });
   };
   const closeSettings = () => {
     if (!desktop && window.history.state?.settingsFrom) window.history.back();
-    else goTo(workspacePath || "/home");
+    else goTo(desktop ? desktopSettingsFrom.current : "/home");
   };
   const handleSettingsShortcut = useEffectEvent((event: KeyboardEvent) => {
     const action = shortcutAction(event);
     if (action !== "settings" || document.querySelector("dialog[open]")) return;
     event.preventDefault();
     if (settings) closeSettings();
-    else goTo("/settings");
+    else afterLessonExit(exitGuardFor("/settings"), () => goTo("/settings"));
   });
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => handleSettingsShortcut(event);
     window.addEventListener("keydown", keyDown);
     return () => window.removeEventListener("keydown", keyDown);
   }, []);
-  const Page = workspace && workspace !== "lessons" && workspace !== "settings" ? pages[workspace] : null;
+  const Page = page && page !== "lessons" && page !== "settings" ? pages[page] : null;
   const navigate = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -139,18 +143,17 @@ function AppRoute() {
     event.preventDefault();
     if (settings && link.classList.contains("module-settings")) { closeSettings(); return; }
     const navLink = event.currentTarget.querySelector<HTMLAnchorElement>(`.module-nav a[href="/${nextPage}"]`);
-    const navigateToLink = () => {
+    afterLessonExit(guard, () => {
       goTo(url.pathname, settingsSectionAt(url.hash));
       navLink?.focus({ preventScroll: true });
-    };
-    if (guard) void guard.confirmExit().then(allowed => { if (allowed) navigateToLink(); });
-    else navigateToLink();
+    });
   };
   return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}>
-    <ModuleLayout page={page} onClick={navigate} settings={settings ? <SettingsPage section={section} fontSize={fontSize} /> : undefined}>
-    {Page ? <Page /> : workspace === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(workspacePath)}
-      studyVisible={!settings} navigate={goTo} exitRef={lessonExit} />
-      : workspacePath && <PageMessage title="app.notFound" description="app.notFoundDescription" />}
+    <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
+    {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
+      : Page ? <Page />
+      : page === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(path)} navigate={goTo} exitRef={lessonExit} />
+      : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     </ModuleLayout>
   </CameraDevicesContext></GraphicsSettingsContext>;
 }

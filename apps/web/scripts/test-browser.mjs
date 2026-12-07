@@ -22,6 +22,9 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/home');
+  console.log('checkDesktopUpdates', JSON.stringify(await page.evaluate(async () =>
+    (await import('/tests/desktop-updates.browser.mjs')).checkDesktopUpdates())));
   await page.goto('/anatomy');
   await page.waitForSelector('.model-canvas[aria-busy="false"]', { timeout: 60000 });
   console.log('checkAnatomyOverviewResize', JSON.stringify(await checkAnatomyOverviewResize(page)));
@@ -66,7 +69,7 @@ try {
   }
   assert.deepEqual(errors, [], 'Blocked storage must not break startup or preference controls');
   await blocked.close();
-  console.log('Browser checks passed: 24');
+  console.log('Browser checks passed: 25');
 } finally {
   await browser?.close();
   await server.close();

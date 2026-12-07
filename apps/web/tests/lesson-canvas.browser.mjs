@@ -88,25 +88,33 @@ export async function checkLessonCanvas(page) {
         && getComputedStyle(node).boxShadow === 'none' && getComputedStyle(node).borderWidth === '0px';
     }), 'The borderless canvas supplies the entire editor background');
     assert.match(await hud.locator('.model-status').last().textContent(), /582\/582/);
-    await page.evaluate(() => { window.lessonCanvasElement = document.querySelector('.lesson-editor > .model-canvas canvas'); });
     const initial = await geometry();
     assert(initial.height > 200 && initial.gap >= 7.5 && initial.interactive);
     for (const edge of ['top', 'left', 'right', 'bottom']) assert(Math.abs(initial[edge] - 10) < 1);
 
     const settings = page.locator('.settings-page');
+    const reopenModel = async () => {
+      await page.locator('.module-settings').click();
+      await choose('Quan sát');
+      await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor({ timeout: 60000 });
+      await settled();
+    };
     await page.locator('.module-settings').click();
+    await canvas.waitFor({ state: 'detached' });
     await settings.locator('a[href="/settings#graphics"]').click();
     await settings.locator('input[id$="-show-fps"]').check();
     await settings.locator('input[id$="-show-axes"]').uncheck();
-    await page.locator('.module-settings').click();
+    await reopenModel();
     assert(await region.locator('.model-orientation .model-fps').isVisible());
     assert(await region.locator('.orientation-axes').isHidden());
-    await canvas.press('ArrowRight');
     await page.locator('.module-settings').click();
+    await canvas.waitFor({ state: 'detached' });
     await settings.locator('a[href="/settings#graphics"]').click();
     await settings.locator('input[id$="-show-axes"]').check();
-    await page.locator('.module-settings').click();
+    await reopenModel();
     assert(await region.locator('.orientation-axes').isVisible());
+    await page.evaluate(() => { window.lessonCanvasElement = document.querySelector('.lesson-editor > .model-canvas canvas'); });
+    await canvas.press('ArrowRight');
 
     const before = await pose();
     let bounds = await region.locator('.model-focus-frame').boundingBox();
@@ -163,9 +171,10 @@ export async function checkLessonCanvas(page) {
     await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
     assert.equal((await saved()).steps[0].visibleIds.length, 581);
 
+    const metadataBeforeModelSettings = metadataRequests;
     await openModelSettings.click();
     await modelSettings.locator('.structure-tree > li').first().waitFor();
-    assert.equal(metadataRequests, 2, '3D settings read the shared metadata bundle once');
+    assert.equal(metadataRequests, metadataBeforeModelSettings + 1, '3D settings read the shared metadata bundle once');
     await slider.fill('40');
     await page.waitForFunction(() => document.querySelector('#lesson-model-settings .explode-control output')?.textContent === '40%');
     await modelSettings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
@@ -179,7 +188,7 @@ export async function checkLessonCanvas(page) {
     await settled();
     await openModelSettings.click();
     assert.equal(await slider.inputValue(), '40');
-    assert.equal(metadataRequests, 2, 'Reopening 3D settings reuses indexed metadata');
+    assert.equal(metadataRequests, metadataBeforeModelSettings + 1, 'Reopening 3D settings reuses indexed metadata');
     await modelSettings.getByRole('button', { name: 'Hủy', exact: true }).click();
     await modelSettings.waitFor({ state: 'hidden' });
     assert(await page.evaluate(() => window.lessonCanvasElement === document.querySelector('.lesson-editor > .model-canvas canvas')));

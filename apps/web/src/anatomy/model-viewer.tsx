@@ -20,14 +20,12 @@ import type { ViewerHold } from "../viewer/contracts";
 import { desktopPanelQuery, measureViewport } from "./layout";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
 import { SidebarToggle } from "../pages/workspace-layout";
-import { WorkspaceActiveContext } from "../pages/module-layout";
 import { shortcutAction } from "../shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./study/storage";
 
 export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const { language, t } = useLanguage();
   const [graphics] = useGraphicsSettings();
-  const active = useContext(WorkspaceActiveContext);
   const [fps, setFps] = useState(0);
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
@@ -57,7 +55,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const { structureIds, building, error, loadedSystems, selected, readingId, targetId,
     visibleIds, readerExpanded, explosionAmount, movingId, separatedIds, reveal, canGoBack, canGoForward } = state;
   const search = useStructureSearch(catalog, query, !building && !error);
-  useCameraKeys(!active || building || error, session.control);
+  useCameraKeys(building || error, session.control);
   const roots = session.catalog.roots;
   const target = useMemo(() => targetId ? catalog.target(targetId) : undefined, [catalog, targetId]);
   const focusViewport = () => measureViewport({ host: host.current!, frame: focusFrame.current!,
@@ -118,7 +116,6 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
     }
   }, [session, desktopPanels]);
   useEffect(() => {
-    if (!active) return;
     const keyDown = (event: KeyboardEvent) => {
       const action = shortcutAction(event);
       if (!action || action === "settings") return;
@@ -135,7 +132,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
     document.addEventListener("keydown", keyDown);
     window.addEventListener("message", frameKeyDown);
     return () => { document.removeEventListener("keydown", keyDown); window.removeEventListener("message", frameKeyDown); };
-  }, [active, performAction]);
+  }, [performAction]);
   useEffect(() => {
     const panels = [catalogPanel.current!, informationPanel.current!];
     const centerControls = () => {
@@ -207,7 +204,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
           <div className="model-canvas" ref={host} aria-busy={building && !error} />
           {hold && <ViewerHoldProgress key={hold.action} hold={hold} />}
           <div className="model-focus-frame" ref={focusFrame}>
-            <HandCameraControls enabled={active && handCameraEnabled && !cameras.requesting} disabled={building || error} cameraDisabled={!!movingId || !!separatedIds.size} onControl={session.control}
+            <HandCameraControls enabled={handCameraEnabled && !cameras.requesting} disabled={building || error} cameraDisabled={!!movingId || !!separatedIds.size} onControl={session.control}
               deviceId={cameras.deviceId} onCameraStarted={cameras.refresh} onCameraActiveChange={setHandCameraActive}
               sceneHost={host} interactionFrame={focusFrame} obstacles={[hud, catalogPanel, informationPanel, orientationHud]}
               onEnabledChange={setHandCameraEnabled} />

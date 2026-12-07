@@ -20,6 +20,9 @@ test('Home and module routes share one workspace and navigation returns to Home'
     };
     assert.equal(render('/'), render('/home'));
     assert.match(render('/unknown'), /<h1[^>]*>Không tìm thấy trang<\/h1>.*<a href="\/home">Về trang chủ<\/a>/);
+    const settings = render('/settings');
+    assert.match(settings, /<div class="module-content" data-page="settings"><main class="settings-page"/);
+    assert(!settings.includes('class="model-space"'));
     for (const name of ['home', 'anatomy', 'lessons', 'games']) {
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);

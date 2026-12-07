@@ -60,12 +60,16 @@ Set the version in `[workspace.package]`, then run `cargo update --workspace` to
 
 ### Desktop builds and releases on GitHub Actions
 
-Run **Actions → Build desktop → Run workflow** and choose `all`, `windows` or `macos`. A selected tag must match `v<version>`. The workflow uploads installer artifacts. To also publish a GitHub Release, select the tag, choose `all` and enable `create_release`. Tags containing `-dev` publish as pre-releases. [Desktop workflow](.github/workflows/desktop-build.yml)
+Run **Actions → Build desktop → Run workflow** and choose `all`, `windows` or `macos`. A selected tag must match `v<version>`. The workflow uploads installer artifacts. To publish a GitHub Release, select the tag, choose `all` and enable `create_release`. A SemVer tag with a pre-release suffix publishes as a pre-release. [Desktop workflow](.github/workflows/desktop-build.yml)
 
 | Artifact | Platform |
 | --- | --- |
 | `Soma-windows-x64-setup.exe` | Windows x64, including x64 emulation on Windows 11 Arm64 |
 | `Soma-macos-arm64.dmg` | Apple Silicon, macOS 15 or later. The ad-hoc-signed app may require approval in Privacy & Security. |
+
+For signed releases, generate a Tauri updater key pair and set the repository variable `SOMA_UPDATER_PUBLIC_KEY` to the public key contents. Set the `TAURI_SIGNING_PRIVATE_KEY` Actions secret to the private key contents and, if the key is password-protected, set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Keep a secure backup of the private key. The app embeds the public key and uses it to verify updates. [Tauri updater signing](https://v2.tauri.app/plugin/updater/#signing-updates)
+
+The release includes `soma-update.json` and the signed Windows NSIS and macOS app bundles it references. In **Settings → Updates**, select the Stable or Preview channel and use **Check for updates** to see the result in a dialog. Soma checks once per launch by default. Turn off **Automatically check on startup** to use manual checks only. Development builds can check release versions. In-app installation requires an updater-enabled build and a signed package. Install the first release with updater support manually, then verify an in-app update to a newer release on both platforms.
 
 ### Windows x64 installer
 

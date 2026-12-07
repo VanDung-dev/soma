@@ -27,7 +27,7 @@ Anatomy and Lessons → StudySession → ViewerRuntime → viewer WASM → rende
 Camera → MediaPipe worker → HandGestureController → StudySession
 ```
 
-Settings keeps the active workspace mounted and shares its preferences with it. The web stores preferences in `localStorage`. Tauri stores them in `settings.json` under app data.
+Settings is a separate route. Opening it unmounts the current workspace after any unsaved lesson changes have been resolved. The web stores preferences in `localStorage`. Tauri stores them in `settings.json` under app data.
 
 ## Viewer lifecycle
 

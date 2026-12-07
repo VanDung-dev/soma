@@ -12,6 +12,7 @@
 ## Project constraints
 
 - Before starting a change, read `AGENTS.md`, the applicable rules in `.agents/rules/`, and relevant skills in `.agents/skills/`; follow them throughout the task.
+- Before adding a feature or UI control, find the closest working implementation in Soma. Reuse its components, SVGs, styles, and logic where they fit the requested behavior. Extend the shared implementation when it can support both uses. Add a separate implementation only when an existing pattern cannot meet a concrete requirement, and explain that gap.
 - Keep browser and desktop behavior aligned where they share the WASM viewer, while accounting for host-specific behavior in the web app and Tauri shell.
 - Do not add explanatory comments, doc comments, or other source-code annotations unless the user requests them. Keep existing comments when making unrelated changes; add comments only when requested or when required by an established project convention.
 - Preserve source identity and licensing for anatomy models and catalog data. Check `NOTICE` and the relevant attribution files before changing or redistributing source-derived assets.

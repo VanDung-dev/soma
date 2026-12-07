@@ -76,11 +76,32 @@ jobs:
         if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin
       - run: npm ci
+      - name: Configure signed updater bundles
+        if: inputs.create_release
+        shell: bash
+        env:
+          SOMA_UPDATER_PUBLIC_KEY: ${{ vars.SOMA_UPDATER_PUBLIC_KEY }}
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            const pubkey = process.env.SOMA_UPDATER_PUBLIC_KEY?.trim();
+            if (!pubkey) throw Error("Set the SOMA_UPDATER_PUBLIC_KEY repository variable");
+            writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey, requireSignedVersion: true } } }));
+          ' "$RUNNER_TEMP/soma-updater.json"
       - name: Package Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          SOMA_PUBLISH_RELEASE: ${{ inputs.create_release }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.create_release && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.create_release && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: |
-          npm.cmd exec --workspace apps/web -- tauri build --bundles nsis --target x86_64-pc-windows-msvc
+          $tauriArgs = @('exec', '--workspace', 'apps/web', '--', 'tauri', 'build', '--bundles', 'nsis', '--target', 'x86_64-pc-windows-msvc')
+          if ($env:SOMA_PUBLISH_RELEASE -eq 'true') {
+            if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Set the TAURI_SIGNING_PRIVATE_KEY repository secret' }
+            $tauriArgs += @('--config', (Join-Path $env:RUNNER_TEMP 'soma-updater.json'))
+          }
+          npm.cmd @tauriArgs
           if ($LASTEXITCODE -ne 0) { throw 'Soma build failed' }
           $version = $env:SOMA_VERSION
           $workspace = $env:GITHUB_WORKSPACE
@@ -89,10 +110,22 @@ jobs:
           if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer was not created: $installer" }
           Copy-Item -LiteralPath $installer -Destination $artifact -Force
           if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Artifact copy failed: $artifact" }
+          if ($env:SOMA_PUBLISH_RELEASE -eq 'true') {
+            Copy-Item -LiteralPath "$installer.sig" -Destination "$artifact.sig" -ErrorAction Stop
+          }
       - name: Package macOS app
         if: runner.os == 'macOS'
+        env:
+          SOMA_PUBLISH_RELEASE: ${{ inputs.create_release }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.create_release && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.create_release && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
         run: |
-          npm exec --workspace apps/web -- tauri build --bundles app --target aarch64-apple-darwin
+          tauri_args=()
+          if [[ "$SOMA_PUBLISH_RELEASE" == true ]]; then
+            [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]] || { echo 'Set the TAURI_SIGNING_PRIVATE_KEY repository secret.' >&2; exit 1; }
+            tauri_args+=(--config "$RUNNER_TEMP/soma-updater.json")
+          fi
+          npm exec --workspace apps/web -- tauri build --bundles app --target aarch64-apple-darwin "${tauri_args[@]}"
           app=target/aarch64-apple-darwin/release/bundle/macos/Soma.app
           architectures=$(lipo -archs "$app/Contents/MacOS/soma")
           [[ "$architectures" == arm64 ]]
@@ -104,11 +137,23 @@ jobs:
             -D "background=apps/web/src-tauri/installer-assets/dmg-background.png" \
             Soma "$dmg"
           cp "$dmg" Soma-macos-arm64.dmg
+          if [[ "$SOMA_PUBLISH_RELEASE" == true ]]; then
+            cp "$app.tar.gz" Soma-macos-arm64.app.tar.gz
+            cp "$app.tar.gz.sig" Soma-macos-arm64.app.tar.gz.sig
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: Soma-${{ matrix.platform }}
           path: ${{ matrix.platform == 'windows' && 'Soma-windows-x64-setup.exe' || 'Soma-macos-arm64.dmg' }}
           archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: inputs.create_release
+        with:
+          name: Soma-updater-${{ matrix.platform }}
+          path: |
+            Soma-windows-x64-setup.exe.sig
+            Soma-macos-arm64.app.tar.gz*
           if-no-files-found: error
 
   release:
@@ -118,15 +163,24 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
       - uses: actions/download-artifact@v8
         with:
           path: release-assets
           merge-multiple: true
-      - uses: softprops/action-gh-release@v3
-        with:
-          name: Soma ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-dev') }}
-          generate_release_notes: true
-          files: release-assets/*
+      - name: Publish desktop release with updater manifest
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/desktop-update-manifest.mjs "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" release-assets > release-assets/soma-update.json
+          release_args=()
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+- ]]; then
+            release_args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Soma $GITHUB_REF_NAME" --generate-notes "${release_args[@]}" release-assets/*
