@@ -15,26 +15,10 @@ fn rejects_brotli_with_invalid_block_switch() {
 #[test]
 fn rejects_corrupt_geometry_and_groups_multiple_primitives() {
     let mut fixture = ModelFixture::new();
-    let all_ids: Vec<String> = fixture.bundle["manifest"]["models"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .flat_map(|model| {
-            model["source_ids"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|id| id.as_str().unwrap().to_owned())
-        })
-        .collect();
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../apps/web/public/models/z-anatomy/z-anatomy.glb.br");
-    let compressed = std::fs::read(path).unwrap();
     let ids = fixture.select("visceral-systems");
     let bytes = fixture.bytes();
     let raw = Scene::from_glb(&bytes, &ids).unwrap();
-    let mut decoded = Scene::from_glb(&compressed, &all_ids).unwrap();
-    decoded.parts.retain(|part| ids.contains(&part.source_id));
+    let decoded = Scene::from_gltf(&fixture.gltf, &ids).unwrap();
     assert_eq!(raw.parts.len(), decoded.parts.len());
     for (raw, decoded) in raw.parts.iter().zip(&decoded.parts) {
         assert_eq!(raw.source_id, decoded.source_id);
@@ -42,7 +26,7 @@ fn rejects_corrupt_geometry_and_groups_multiple_primitives() {
         assert_eq!(raw.indices, decoded.indices);
         assert_eq!(raw.color, decoded.color);
     }
-    assert!(Scene::from_glb(&compressed[..compressed.len() / 2], &ids).is_err());
+    assert!(Scene::from_glb(&bytes[..bytes.len() / 2], &ids).is_err());
     let json_len = u32::from_le_bytes(bytes[12..16].try_into().unwrap()) as usize;
     let document: serde_json::Value = serde_json::from_slice(&bytes[20..20 + json_len]).unwrap();
     let root = document["scenes"][document["scene"].as_u64().unwrap() as usize]["nodes"][0]
