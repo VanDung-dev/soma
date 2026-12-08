@@ -22,12 +22,12 @@ export async function checkLessonCanvas(page) {
   let release;
   const loading = new Promise(resolve => { release = resolve; });
   const blockModel = async route => { await loading; await route.continue().catch(() => {}); };
-  let metadataRequests = 0;
-  const countMetadata = request => {
-    if (new URL(request.url()).pathname.endsWith('/models/z-anatomy/z-anatomy.json')) metadataRequests++;
+  let archiveRequests = 0;
+  const countArchive = request => {
+    if (new URL(request.url()).pathname.endsWith('/models/z-anatomy/z-anatomy.tar.br')) archiveRequests++;
   };
-  await page.route('**/*.glb.br', blockModel);
-  page.on('request', countMetadata);
+  await page.route('**/*.tar.br', blockModel);
+  page.on('request', countArchive);
   const region = page.locator('.lesson-scene-region');
   const canvas = page.locator('.lesson-editor > .model-canvas canvas');
   const canvasHost = page.locator('.lesson-editor > .model-canvas');
@@ -79,7 +79,7 @@ export async function checkLessonCanvas(page) {
     release();
     await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor({ timeout: 60000 });
     await settled();
-    assert.equal(metadataRequests, 1, 'Only the viewer loads metadata before 3D settings open');
+    assert.equal(archiveRequests, 1, 'The viewer downloads the archive once');
     assert.equal(await hud.getByRole('progressbar').count(), 0);
     assert.equal(await canvasHost.locator(':scope > :not(canvas):not(.model-selection-box)').count(), 0);
     assert(await canvasHost.evaluate(node => {
@@ -171,10 +171,10 @@ export async function checkLessonCanvas(page) {
     await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
     assert.equal((await saved()).steps[0].visibleIds.length, 581);
 
-    const metadataBeforeModelSettings = metadataRequests;
+    const beforeModelSettings = archiveRequests;
     await openModelSettings.click();
     await modelSettings.locator('.structure-tree > li').first().waitFor();
-    assert.equal(metadataRequests, metadataBeforeModelSettings + 1, '3D settings read the shared metadata bundle once');
+    assert.equal(archiveRequests, beforeModelSettings, '3D settings reuse metadata from the model archive');
     await slider.fill('40');
     await page.waitForFunction(() => document.querySelector('#lesson-model-settings .explode-control output')?.textContent === '40%');
     await modelSettings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
@@ -188,7 +188,7 @@ export async function checkLessonCanvas(page) {
     await settled();
     await openModelSettings.click();
     assert.equal(await slider.inputValue(), '40');
-    assert.equal(metadataRequests, metadataBeforeModelSettings + 1, 'Reopening 3D settings reuses indexed metadata');
+    assert.equal(archiveRequests, beforeModelSettings, 'Reopening 3D settings reuses indexed metadata');
     await modelSettings.getByRole('button', { name: 'Hủy', exact: true }).click();
     await modelSettings.waitFor({ state: 'hidden' });
     assert(await page.evaluate(() => window.lessonCanvasElement === document.querySelector('.lesson-editor > .model-canvas canvas')));
@@ -219,8 +219,8 @@ export async function checkLessonCanvas(page) {
     assert.deepEqual((await saved()).steps[0], authored);
   } finally {
     release();
-    page.off('request', countMetadata);
-    await page.unroute('**/*.glb.br', blockModel);
+    page.off('request', countArchive);
+    await page.unroute('**/*.tar.br', blockModel);
     await page.evaluate(() => { window.restoreLessonCanvasPick?.(); window.restoreLessonCanvas?.(); });
   }
 }
