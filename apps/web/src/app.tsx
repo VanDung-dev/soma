@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "re
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { LanguageProvider } from "./i18n";
 import { HomePage } from "./home/page";
-import { GamesPage } from "./games/page";
+import { QuizPage } from "./quiz/page";
+import { quizEditId, quizViewId } from "./quiz/routes";
 import { LessonsPage } from "./lessons/page";
 import { useLessonHostExit } from "./lessons/exit";
 import type { LessonExitGuard } from "./lessons/exit";
@@ -20,7 +21,8 @@ import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphi
 import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
 import { shortcutAction } from "./shortcuts";
 
-const pages = { home: HomePage, anatomy: AnatomyPage, games: GamesPage };
+const pages = { home: HomePage, anatomy: AnatomyPage };
+const editorId = (path: string) => lessonEditId(path) ?? quizEditId(path);
 
 function afterLessonExit(guard: LessonExitGuard | undefined, proceed: () => void) {
   if (guard) void guard.confirmExit().then(allowed => { if (allowed) proceed(); });
@@ -34,7 +36,7 @@ function AppRoute() {
   const page = pageAtPath(path);
   const settings = page === "settings";
   const desktop = isTauri();
-  const editId = lessonEditId(path);
+  const editId = editorId(path);
   const lessonExit = useRef<LessonExitGuard>(null);
   const desktopSettingsFrom = useRef("/home");
   const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
@@ -47,7 +49,7 @@ function AppRoute() {
   useLessonHostExit(lessonExit, !!editId, desktop);
 
   function exitGuardFor(next: string) {
-    if (!editId || lessonEditId(next) === editId) return;
+    if (!editId || (pageAtPath(next) === page && editorId(next) === editId)) return;
     const guard = lessonExit.current;
     if (guard?.needsAttention()) return guard;
   }
@@ -118,7 +120,7 @@ function AppRoute() {
     window.addEventListener("keydown", keyDown);
     return () => window.removeEventListener("keydown", keyDown);
   }, []);
-  const Page = page && page !== "lessons" && page !== "settings" ? pages[page] : null;
+  const Page = page === "home" || page === "anatomy" ? pages[page] : null;
   const navigate = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -153,6 +155,8 @@ function AppRoute() {
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
       : page === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(path)} navigate={goTo} exitRef={lessonExit} />
+      : page === "quiz" ? <QuizPage editId={editId} viewId={quizViewId(path)} navigate={goTo} exitRef={lessonExit} />
+      : page === "radiology" ? <PageMessage title="module.radiology" description="radiology.unavailable" />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     </ModuleLayout>
   </CameraDevicesContext></GraphicsSettingsContext>;
