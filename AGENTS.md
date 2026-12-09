@@ -12,9 +12,10 @@
 ## Project constraints
 
 - Before starting a change, read `AGENTS.md`, the applicable rules in `.agents/rules/`, and relevant skills in `.agents/skills/`; follow them throughout the task.
+- Read `DESIGN.md` before changing the UI. It documents shared tokens, component patterns, and corner geometry.
 - Before adding a feature or UI control, find the closest working implementation in Soma. Reuse its components, SVGs, styles, and logic where they fit the requested behavior. Extend the shared implementation when it can support both uses. Add a separate implementation only when an existing pattern cannot meet a concrete requirement, and explain that gap.
 - Keep browser and desktop behavior aligned where they share the WASM viewer, while accounting for host-specific behavior in the web app and Tauri shell.
-- Do not add explanatory comments, doc comments, or other source-code annotations unless the user requests them. Keep existing comments when making unrelated changes; add comments only when requested or when required by an established project convention.
+- Add or update source comments, including doc comments and annotations, only when requested or required by an established project convention. Keep existing comments when editing nearby code unless the change makes them inaccurate or the user asks to remove them.
 - Preserve source identity and licensing for anatomy models and catalog data. Check `NOTICE` and the relevant attribution files before changing or redistributing source-derived assets.
 - Treat anatomy content as educational reference material. The Vietnamese terminology glossary is a draft awaiting medical review, and existing Wikipedia URL mappings are not independently verified; do not present either as clinically validated.
 - For Python-based repository tasks, inspect and use the repository `.venv` when applicable. Blender export runs in Blender's bundled Python as documented in `README.md`.

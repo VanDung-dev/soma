@@ -5,13 +5,13 @@ const STARTER: &str = include_str!("../../../content/catalog.json");
 #[test]
 fn accepts_glb_and_brotli_model_paths_and_rejects_other_formats() {
     assert!(Catalog::from_json(STARTER).is_ok());
-    assert!(
-        changed(|v| {
-            let path = v["targets"][0]["model"]["path"].as_str().unwrap();
-            v["targets"][0]["model"]["path"] = path.trim_end_matches(".br").into();
-        })
-        .is_ok()
-    );
+    for path in [
+        "models/z-anatomy/model.glb",
+        "models/z-anatomy/model.glb.br",
+        "models/z-anatomy/z-anatomy.tar.br",
+    ] {
+        assert!(changed(|v| v["targets"][0]["model"]["path"] = path.into()).is_ok());
+    }
     assert!(matches!(
         changed(|v| v["targets"][0]["model"]["path"] = "models/z-anatomy/model.glb.gz".into()),
         Err(CatalogError::InvalidModel(_))

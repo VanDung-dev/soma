@@ -1,8 +1,10 @@
-import { cp, readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { cp, readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vite";
+import { defineConfig, type Connect } from "vite";
 import { wikipediaProxyPlugin } from "./scripts/wikipedia-proxy.mjs";
 
 const require = createRequire(import.meta.url);
@@ -13,6 +15,30 @@ const joditFreePlugins = {
     return code.replace(/^import ["']\.\/(ai-assistant|ai-commands|speech-recognize)\/\1\.js["'];\r?\n/gm, "");
   },
 };
+
+const modelArchivePath = "models/z-anatomy/z-anatomy.tar.br";
+
+function serveModelArchive(directory: string): Connect.NextHandleFunction {
+  const source = join(directory, modelArchivePath);
+  return (request, response, next) => {
+    if (request.url?.split("?", 1)[0] !== `/${modelArchivePath}`
+      || (request.method !== "GET" && request.method !== "HEAD")) return next();
+    void stat(source).then(async file => {
+      if (!file.isFile()) return next();
+      response.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Length": file.size,
+        "Cache-Control": "no-store",
+      });
+      if (request.method === "HEAD") response.end();
+      else await pipeline(createReadStream(source), response);
+    }).catch(error => {
+      if (response.headersSent) response.destroy();
+      else if (error.code === "ENOENT") next();
+      else next(error);
+    });
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const desktop = mode === "desktop";
@@ -33,6 +59,13 @@ export default defineConfig(({ mode }) => {
     plugins: [
       joditFreePlugins,
       wikipediaProxyPlugin,
+      {
+        name: "soma-model-archive",
+        configureServer(server) { server.middlewares.use(serveModelArchive(publicDir)); },
+        configurePreviewServer(server) {
+          if (!desktop) server.middlewares.use(serveModelArchive(resolve(server.config.root, server.config.build.outDir)));
+        },
+      },
       {
         name: "soma-editor-notices",
         configureServer(server) {

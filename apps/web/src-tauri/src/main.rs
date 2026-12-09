@@ -2,6 +2,7 @@
 
 mod anatomy;
 mod lessons;
+mod models;
 mod settings;
 mod storage;
 mod update_releases;
@@ -248,6 +249,7 @@ fn main() -> Result<(), tauri::Error> {
             updater::download_update,
             updater::install_update,
             get_catalog,
+            models::expanded_model_member_path,
             open_attribution,
             listen_for_app_exit,
             finish_app_exit,

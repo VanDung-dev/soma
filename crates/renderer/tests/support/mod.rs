@@ -1,23 +1,31 @@
 pub struct ModelFixture {
     pub gltf: gltf::Gltf,
-    document: gltf::json::Root,
     pub bundle: serde_json::Value,
+}
+
+fn archive() -> &'static std::collections::HashMap<String, Vec<u8>> {
+    static ARCHIVE: std::sync::OnceLock<std::collections::HashMap<String, Vec<u8>>> =
+        std::sync::OnceLock::new();
+    ARCHIVE.get_or_init(|| {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../apps/web/public/models/z-anatomy/z-anatomy.tar.br");
+        let mut members = std::collections::HashMap::new();
+        content::model_archive::unpack(std::fs::File::open(path).unwrap(), |name, reader| {
+            let mut member = Vec::new();
+            reader.read_to_end(&mut member)?;
+            members.insert(name.to_owned(), member);
+            Ok(())
+        })
+        .unwrap();
+        members
+    })
 }
 
 impl ModelFixture {
     pub fn new() -> Self {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../apps/web/public/models/z-anatomy/z-anatomy.glb.br");
-        let gltf = renderer::read_glb(&std::fs::read(&path).unwrap()).unwrap();
-        let document = gltf.document.as_json().clone();
-        let bundle =
-            serde_json::from_slice(&std::fs::read(path.with_file_name("z-anatomy.json")).unwrap())
-                .unwrap();
-        Self {
-            gltf,
-            document,
-            bundle,
-        }
+        let gltf = renderer::read_glb(&archive()["skeletal-system.glb"]).unwrap();
+        let bundle = serde_json::from_slice(&archive()["z-anatomy.json"]).unwrap();
+        Self { gltf, bundle }
     }
 
     pub fn metadata(&self, name: &str) -> serde_json::Value {
@@ -37,15 +45,7 @@ impl ModelFixture {
             .iter()
             .map(|part| part["source_id"].as_str().unwrap().to_owned())
             .collect();
-        let mut document = self.document.clone();
-        let scene = document.scene.as_ref().unwrap().value();
-        document.scenes[scene].nodes.retain(|index| {
-            let extras: serde_json::Value =
-                serde_json::from_str(document.nodes[index.value()].extras.as_ref().unwrap().get())
-                    .unwrap();
-            ids.iter().any(|id| extras["source_id"] == *id)
-        });
-        self.gltf.document = gltf::Document::from_json(document).unwrap();
+        self.gltf = renderer::read_glb(&archive()[&format!("{name}.glb")]).unwrap();
         ids
     }
 

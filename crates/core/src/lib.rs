@@ -66,6 +66,10 @@ pub enum CatalogError {
 }
 
 impl Catalog {
+    pub fn bundled() -> Result<Self, CatalogError> {
+        Self::from_json(include_str!("../../../content/catalog.json"))
+    }
+
     pub fn from_json(json: &str) -> Result<Self, CatalogError> {
         let catalog: Self = serde_json::from_str(json)?;
         if catalog.schema_version != 1 {
@@ -147,7 +151,9 @@ impl Catalog {
                         != model.structure_ids.len()
                     || !model.structure_ids.iter().all(|id| members.contains(id))
                     || !filename.is_some_and(|name| {
-                        (name.ends_with(".glb") || name.ends_with(".glb.br"))
+                        (name.ends_with(".glb")
+                            || name.ends_with(".glb.br")
+                            || name == "z-anatomy.tar.br")
                             && name.trim_end_matches(".br").len() > 4
                             && name
                                 .bytes()
@@ -177,6 +183,6 @@ impl Catalog {
 
 /// Both native and WebAssembly adapters expose this validated catalog.
 pub fn catalog_json() -> Result<String, CatalogError> {
-    let catalog = Catalog::from_json(include_str!("../../../content/catalog.json"))?;
+    let catalog = Catalog::bundled()?;
     Ok(serde_json::to_string(&catalog)?)
 }

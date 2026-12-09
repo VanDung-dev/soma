@@ -528,6 +528,7 @@ dependencies = [
  "serde-wasm-bindgen",
  "serde_json",
  "sha2",
+ "tar",
  "wasm-bindgen",
 ]
 
@@ -3115,6 +3116,7 @@ name = "renderer"
 version = "0.1.0-dev3"
 dependencies = [
  "brotli-decompressor",
+ "content",
  "glam",
  "gltf",
  "serde",

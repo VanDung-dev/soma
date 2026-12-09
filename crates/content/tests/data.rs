@@ -10,8 +10,18 @@ fn bundle() -> &'static serde_json::Value {
     static BUNDLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     BUNDLE.get_or_init(|| {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../apps/web/public/models/z-anatomy/z-anatomy.json");
-        serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+            .join("../../apps/web/public/models/z-anatomy/z-anatomy.tar.br");
+        let mut metadata = Vec::new();
+        content::model_archive::unpack(std::fs::File::open(path).unwrap(), |name, reader| {
+            if name == "z-anatomy.json" {
+                reader.read_to_end(&mut metadata)?;
+            } else {
+                std::io::copy(reader, &mut std::io::sink())?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        serde_json::from_slice(&metadata).unwrap()
     })
 }
 
@@ -49,7 +59,7 @@ fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
     let bundle = initial.bundle.unwrap();
     assert_eq!(bundle.root_ids, [ids[0].as_str(), ids[1].as_str()]);
     assert_eq!(bundle.metadata_path, "models/z-anatomy/z-anatomy.json");
-    assert_eq!(bundle.path, "models/z-anatomy/z-anatomy.glb.br");
+    assert_eq!(bundle.path, "models/z-anatomy/z-anatomy.tar.br");
     assert_eq!(initial.requested_count, 2);
     assert_eq!(initial.loaded_count, 0);
 

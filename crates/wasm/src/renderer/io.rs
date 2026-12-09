@@ -1,5 +1,6 @@
-use ::renderer::{Camera, PackedScene, Scene};
-use js_sys::{Float32Array, Uint32Array};
+use ::renderer::{Camera, PackedScene, Scene, glb_bytes};
+use js_sys::{Float32Array, Function, Uint8Array, Uint32Array};
+use std::borrow::Cow;
 use wasm_bindgen::prelude::*;
 
 use super::util::js_error;
@@ -42,22 +43,36 @@ pub(crate) fn load_packages(packages: js_sys::Array, ids_json: &str) -> Result<S
 }
 
 #[wasm_bindgen]
-pub fn prepare_packages(packages: js_sys::Array, ids_json: &str) -> Result<js_sys::Array, JsValue> {
-    pack(load_packages(packages, ids_json)?, false)
+pub fn prepare_packages(
+    packages: js_sys::Array,
+    ids_json: &str,
+    overview: Option<bool>,
+) -> Result<js_sys::Array, JsValue> {
+    pack(
+        load_packages(packages, ids_json)?,
+        overview.unwrap_or(false),
+    )
 }
 
 #[wasm_bindgen]
 pub fn prepare_model(
-    bytes: js_sys::Uint8Array,
+    bytes: Uint8Array,
     ids: JsValue,
     selected: JsValue,
     overview: Option<bool>,
+    cache_decoded: Option<Function>,
 ) -> Result<js_sys::Array, JsValue> {
     let expected: Vec<String> = serde_wasm_bindgen::from_value(ids).map_err(js_error)?;
     let selected: Vec<String> = serde_wasm_bindgen::from_value(selected).map_err(js_error)?;
-    let mut scene = Scene::from_glb(&bytes.to_vec(), &expected).map_err(js_error)?;
+    let glb = glb_bytes(Cow::Owned(bytes.to_vec())).map_err(js_error)?;
+    let mut scene = Scene::from_glb(&glb, &expected).map_err(js_error)?;
     scene.subset(&selected).map_err(js_error)?;
     scene.parts.retain(|part| part.active);
+    if let Some(save) = cache_decoded {
+        let decoded = Uint8Array::from(glb.as_ref());
+        let _ = save.call1(&JsValue::UNDEFINED, decoded.as_ref());
+    }
+    drop(glb);
     pack(
         Scene::merge(vec![scene]).map_err(js_error)?,
         overview.unwrap_or(false),

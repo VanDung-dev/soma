@@ -1,8 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { createServer } from 'vite';
 import { initCatalogWasm } from './catalog.fixture.mjs';
+import { bundle as payload } from './model.fixture.mjs';
+
+test('archive is opened once and each load prepares only its requested systems', async () => {
+  const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
+  const original = { fetch: globalThis.fetch, Worker: globalThis.Worker, indexedDB: globalThis.indexedDB };
+  const requests = [], prepared = [];
+  let extractions = 0, catalog;
+  try {
+    const { loadModels } = await server.ssrLoadModule('/src/viewer/loader.ts');
+    const wasm = await initCatalogWasm(server);
+    const { Catalog } = await server.ssrLoadModule('/src/catalog/index.ts');
+    catalog = new Catalog(new wasm.CatalogData());
+    const [first, second] = payload.manifest.models;
+    globalThis.indexedDB = undefined;
+    globalThis.fetch = async url => {
+      requests.push(url);
+      return new Response(new Uint8Array([7]));
+    };
+    globalThis.Worker = class {
+      postMessage(data) {
+        if (data instanceof ArrayBuffer) {
+          extractions++;
+          const files = Object.fromEntries(payload.manifest.models.map((model, index) => [model.file, new Blob([new Uint8Array([index])])]));
+          files['z-anatomy.json'] = new Blob([JSON.stringify(payload)]);
+          queueMicrotask(() => this.onmessage({ data: { files } }));
+        } else {
+          prepared.push({ files: data.packages.map(bytes => bytes[0]), ids: data.ids });
+          queueMicrotask(() => this.onmessage({ data: { prepared: [new Float32Array(), new Uint32Array(), '{}'] } }));
+        }
+      }
+      terminate() {}
+    };
+    for (const roots of [[second.root_id], [second.root_id, first.root_id]]) {
+      const { bundle } = catalog.modelLoadPlan(roots);
+      for await (const { metadata } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
+        catalog.ingestModelMetadata(metadata);
+      }
+    }
+    assert.deepEqual(requests, ['/models/z-anatomy/z-anatomy.tar.br']);
+    assert.equal(extractions, 1);
+    assert.deepEqual(prepared, [
+      { files: [1], ids: [second.source_ids] },
+      { files: [0, 1], ids: [first.source_ids, second.source_ids] },
+    ]);
+  } finally {
+    catalog?.free();
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name]; else globalThis[name] = value;
+    }
+    await server.close();
+  }
+});
 
 test('one GLB and one JSON supply ordered metadata and clean up cancellation and worker failure', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
@@ -16,8 +67,7 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
     const { Catalog } = await server.ssrLoadModule('/src/catalog/index.ts');
     catalog = new Catalog(new wasm.CatalogData());
     const roots = catalog.roots.slice(0, 5);
-    const { bundle } = catalog.modelLoadPlan(roots.map(root => root.id).reverse());
-    const payload = JSON.parse(await readFile(new URL('../public/models/z-anatomy/z-anatomy.json', import.meta.url), 'utf8'));
+    const bundle = { ...catalog.modelLoadPlan(roots.map(root => root.id).reverse()).bundle, path: 'models/z-anatomy/z-anatomy.glb.br' };
     const expected = roots.flatMap(root => payload.metadata[root.id].structures.map(part => part.source_id));
     assert.deepEqual(bundle.rootIds, roots.map(root => root.id));
     globalThis.indexedDB = undefined;
@@ -86,12 +136,13 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
   }
 });
 
-test('model cache reuses unchanged files, replaces changed versions and tolerates storage failure', async () => {
+test('model cache reuses decoded GLBs, migrates compressed records and tolerates storage failure', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const original = { fetch: globalThis.fetch, Worker: globalThis.Worker, indexedDB: globalThis.indexedDB };
   const entries = new Map();
   const openedDatabases = [];
-  let version = 'first', modelRequests = 0, storageFails = false;
+  const preparations = [];
+  let version = 'first', modelRequests = 0, storageFails = false, decodedWriteFails = false;
   try {
     const { loadModels } = await server.ssrLoadModule('/src/viewer/loader.ts');
     const database = {
@@ -105,6 +156,7 @@ test('model cache reuses unchanged files, replaces changed versions and tolerate
             return request;
           },
           put(value, key) {
+            if (decodedWriteFails && value.decoded) throw Error('Insufficient storage for decoded GLB');
             const stored = structuredClone(value);
             queueMicrotask(() => { entries.set(key, stored); transaction.oncomplete(); });
           },
@@ -130,7 +182,12 @@ test('model cache reuses unchanged files, replaces changed versions and tolerate
     globalThis.Worker = class {
       postMessage(data) {
         const copied = structuredClone(data, { transfer: [data.bytes.buffer] });
-        queueMicrotask(() => this.onmessage({ data: { prepared: [new Float32Array([copied.bytes[0]]), new Uint32Array(), '{}'] } }));
+        const isDecoded = copied.bytes[0] === 103;
+        preparations.push({ isDecoded, cacheDecoded: copied.cacheDecoded });
+        const value = isDecoded ? copied.bytes[4] : copied.bytes[0];
+        const prepared = [new Float32Array([value]), new Uint32Array(), '{}'];
+        const decoded = copied.cacheDecoded ? new Blob([new Uint8Array([103, 108, 84, 70, value])]) : undefined;
+        queueMicrotask(() => this.onmessage({ data: { prepared, decoded } }));
       }
       terminate() {}
     };
@@ -145,15 +202,29 @@ test('model cache reuses unchanged files, replaces changed versions and tolerate
     assert.deepEqual(await load(), [1]);
     assert.deepEqual(await load(), [1]);
     assert.equal(modelRequests, 1);
+    assert.deepEqual(preparations, [
+      { isDecoded: false, cacheDecoded: true },
+      { isDecoded: true, cacheDecoded: false },
+    ]);
+    assert.equal(entries.get(bundle.path).decoded, true);
     assert(entries.get(bundle.path).bytes instanceof Blob, 'Large models must use Blob storage to avoid IndexedDB value-size limits');
+    entries.set(bundle.path, { version, bytes: new Blob([new Uint8Array([1])]) });
+    assert.deepEqual(await load(), [1]);
+    assert.equal(modelRequests, 1);
+    assert.equal(entries.get(bundle.path).decoded, true);
     version = 'second';
+    decodedWriteFails = true;
     assert.deepEqual(await load(), [2]);
+    assert.equal(entries.get(bundle.path).decoded, false);
+    decodedWriteFails = false;
+    assert.deepEqual(await load(), [2]);
+    assert.equal(entries.get(bundle.path).decoded, true);
     assert.equal(modelRequests, 2);
     assert.equal(entries.size, 1);
     storageFails = true;
     assert.deepEqual(await load(), [2]);
     assert.equal(modelRequests, 3);
-    assert.deepEqual(openedDatabases, Array.from({ length: 4 }, () => ({ name: 'anatomy-models-v1', schemaVersion: 1 })));
+    assert.deepEqual(openedDatabases, Array.from({ length: 6 }, () => ({ name: 'anatomy-models-v1', schemaVersion: 1 })));
   } finally {
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name]; else globalThis[name] = value;

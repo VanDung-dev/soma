@@ -1,11 +1,9 @@
-import { bundle, modelBytes, modelDocument, modelMetadata } from './model.fixture.mjs';
+import { archiveMember, bundle, modelBytes, modelDocument, modelMetadata } from './model.fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import validator from 'gltf-validator';
-import { brotliDecompressSync } from 'node:zlib';
-const folder = new URL('../public/models/z-anatomy/', import.meta.url);
 const catalog = JSON.parse(await readFile(new URL('../../../content/catalog.json', import.meta.url)));
 const manifest = bundle.manifest;
 const selectionBytes = await readFile(new URL('../../../content/z-anatomy-selections.json', import.meta.url));
@@ -21,21 +19,23 @@ test('Z-Anatomy preserves geometry, structure identity, names and materials', as
   assert.equal(catalog.groups.length, 9);
   assert.equal(new Set(roots.map(t => t.model.path)).size, 1);
   const stored = modelBytes();
-  assert(roots.every(root => root.model.sha256 === hash(stored)));
-  const bytes = brotliDecompressSync(stored);
-  const report = await validator.validateBytes(new Uint8Array(bytes), { uri: 'z-anatomy.glb' });
-  assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));
-  assert.equal(report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
-  assert.equal(bundle.manifest.bundle.sha256, hash(stored));
+  const archiveHash = hash(stored);
+  assert(roots.every(root => root.model.path === 'models/z-anatomy/z-anatomy.tar.br' && root.model.sha256 === archiveHash));
   assert.equal(manifest.units, 'metres'); assert.equal(manifest.up_axis, 'Y');
   const inventory = new Map(), colors = new Set();
   for (const target of roots) {
     const record = manifest.models.find(model => model.root_id === target.id);
     assert(record, target.id);
+    const bytes = archiveMember(record.file);
+    assert.equal(bytes.length, record.bytes);
+    assert.equal(hash(bytes), record.sha256);
+    const report = await validator.validateBytes(bytes, { uri: record.file });
+    assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));
+    assert.equal(report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
     assert.deepEqual(record.selection, selections[record.file.replace('.glb', '')]);
     const metadataBytes = Buffer.from(JSON.stringify(bundle.metadata[target.id]));
     const members = new Set(record.source_ids);
-    const document = modelDocument();
+    const document = modelDocument(record.file);
     const gltf = { ...document, nodes: document.nodes.filter(node => members.has(node.extras?.source_id)) };
     const meshes = [...new Set(gltf.nodes.map(node => node.mesh))].map(index => gltf.meshes[index]);
     if (record.file === 'skeletal-system.glb') {

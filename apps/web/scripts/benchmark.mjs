@@ -187,8 +187,8 @@ async function trial(dpr, repetition) {
     assert(phases[0].memory.mainWasmLinearBytes > 0, 'Capture main WASM memory');
     assert(phases[0].memory.webglBufferBytes > 200 * 1024 * 1024, 'Full anatomy geometry must be uploaded');
     assert(phases[0].memory.gpuTimerSupported, 'GPU timer query required');
-    const resources = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => /\.(glb|wasm)(\?|$)/.test(e.name)).map(e => ({ url: new URL(e.name).pathname, duration: e.duration, transferSize: e.transferSize, decodedBodySize: e.decodedBodySize })));
-    assert.equal(resources.filter(r => r.url.endsWith('.glb.br')).length, 1);
+    const resources = await page.evaluate(() => performance.getEntriesByType('resource').filter(e => /\.(tar\.br|wasm)(\?|$)/.test(e.name)).map(e => ({ url: new URL(e.name).pathname, duration: e.duration, transferSize: e.transferSize, decodedBodySize: e.decodedBodySize })));
+    assert.equal(resources.filter(r => r.url.endsWith('.tar.br')).length, 1);
     const canvas = page.locator('.model-canvas canvas');
     const focus = async () => { await canvas.focus(); };
     const hold = async (key, ms) => { await focus(); await page.keyboard.down(key); try { await delay(ms); } finally { await page.keyboard.up(key); } };

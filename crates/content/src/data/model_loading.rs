@@ -200,6 +200,7 @@ fn metadata_path(path: &str) -> Result<String, &'static str> {
     let path = path.strip_suffix(".br").unwrap_or(path);
     let stem = path
         .strip_suffix(".glb")
+        .or_else(|| path.strip_suffix(".tar"))
         .ok_or("Invalid model bundle path")?;
     Ok(format!("{stem}.json"))
 }

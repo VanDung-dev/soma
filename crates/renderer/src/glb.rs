@@ -1,8 +1,9 @@
 use crate::{Bounds, Primitive, Scene};
 use glam::{Mat3, Mat4, Vec3};
 use serde::Deserialize;
+use std::borrow::Cow;
 use std::collections::HashSet;
-use std::io::Read;
+use std::io::{self, Read, Write};
 
 #[derive(Deserialize)]
 #[serde(default)]
@@ -20,22 +21,33 @@ impl Default for Surface {
     }
 }
 
-pub fn read_glb(bytes: &[u8]) -> Result<gltf::Gltf, String> {
+pub const MAX_DECODED_GLB_BYTES: u64 = 256 * 1024 * 1024;
+
+pub fn decompress_glb(input: impl Read, mut output: impl Write) -> Result<(), String> {
+    let mut decoder =
+        brotli_decompressor::Decompressor::new(input, 4096).take(MAX_DECODED_GLB_BYTES + 1);
+    let decoded = io::copy(&mut decoder, &mut output)
+        .map_err(|error| format!("Could not decompress Brotli model: {error}"))?;
+    if decoded > MAX_DECODED_GLB_BYTES {
+        return Err("Decompressed model exceeds 256 MiB".into());
+    }
+    Ok(())
+}
+
+pub fn glb_bytes(bytes: Cow<'_, [u8]>) -> Result<Cow<'_, [u8]>, String> {
+    if bytes.starts_with(b"glTF") {
+        return Ok(bytes);
+    }
     let mut decoded = Vec::new();
-    let bytes = if bytes.starts_with(b"glTF") {
-        bytes
-    } else {
-        let limit = 256 * 1024 * 1024;
-        brotli_decompressor::Decompressor::new(bytes, 4096)
-            .take(limit + 1)
-            .read_to_end(&mut decoded)
-            .map_err(|e| format!("Invalid Brotli model: {e}"))?;
-        if decoded.len() as u64 > limit {
-            return Err("Decompressed model exceeds 256 MiB".into());
-        }
-        &decoded
-    };
-    gltf::Gltf::from_slice(bytes).map_err(|e| e.to_string())
+    decompress_glb(bytes.as_ref(), &mut decoded)?;
+    if !decoded.starts_with(b"glTF") {
+        return Err("Decompressed model has no GLB header".into());
+    }
+    Ok(Cow::Owned(decoded))
+}
+
+pub fn read_glb(bytes: &[u8]) -> Result<gltf::Gltf, String> {
+    gltf::Gltf::from_slice(&glb_bytes(Cow::Borrowed(bytes))?).map_err(|e| e.to_string())
 }
 
 impl Scene {
