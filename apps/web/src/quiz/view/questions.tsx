@@ -5,7 +5,7 @@ import type { LessonLocale } from "../shared/locale";
 import { lessonText, selectLessonAnswer } from "../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { lessonHtml } from "../shared/rich-text";
-import { useLessonImages } from "../shared/image-context";
+const noImages = new Map<string, string>();
 
 type Selections = ReadonlyMap<string, readonly string[]>;
 type Attempt = { selections: Selections; checked: boolean };
@@ -32,19 +32,19 @@ export function useLessonQuestionAttempt(stepId: string, questions: readonly Les
   };
 }
 
-export function LessonQuestions({ stepId, questions, locale: { language, fallback }, disabled, attempt }: {
+export function LessonQuestions({ stepId, questions, locale: { language, fallback }, disabled, attempt, imageUrls = noImages }: {
   stepId: string;
   questions: readonly LessonQuestionDisplay[];
   locale: LessonLocale;
   disabled: boolean;
   attempt: ReturnType<typeof useLessonQuestionAttempt>;
+  imageUrls?: Map<string, string>;
 }) {
   const { t } = useLanguage();
-  const images = useLessonImages();
   const headingPrefix = useId();
   const { selections, checked, correctIds, select } = attempt;
 
-  return <div className="lesson-questions">
+  return <div className="quiz-questions">
     {questions.map((question, index) => {
       const key = `${stepId}/${question.id}`;
       const { answerIds, choices, canSubmit } = question;
@@ -54,14 +54,14 @@ export function LessonQuestions({ stepId, questions, locale: { language, fallbac
       const correct = revealed && correctIds.has(question.id);
       const headingId = `${headingPrefix}-${question.id}`;
       const prompt = lessonText(question.prompt, language, fallback);
-      const explanation = revealed ? lessonHtml(question.explanation, language, images.urls, fallback).trim() : "";
-      return <section className="lesson-question" key={key} aria-labelledby={headingId}>
+      const explanation = revealed ? lessonHtml(question.explanation, language, imageUrls, fallback).trim() : "";
+      return <section className="quiz-question" key={key} aria-labelledby={headingId}>
         <h3 id={headingId}>{t("lessons.questionNumber", { number: index + 1 })}</h3>
-        <fieldset className="lesson-choices" disabled={disabled || checked || !canSubmit} aria-labelledby={prompt ? undefined : headingId}
+        <fieldset className="quiz-choices" disabled={disabled || checked || !canSubmit} aria-labelledby={prompt ? undefined : headingId}
           aria-describedby={multiple ? `${headingId}-hint` : undefined}>
           {prompt && <legend>{prompt}</legend>}
-          {multiple && <p className="lesson-choice-hint" id={`${headingId}-hint`}>{t("lessons.selectCorrectAnswers")}</p>}
-          <div className="lesson-choice-grid">
+          {multiple && <p className="quiz-choice-hint" id={`${headingId}-hint`}>{t("lessons.selectCorrectAnswers")}</p>}
+          <div className="quiz-choice-grid">
             {choices.map(choice => {
               const chosen = selected.includes(choice.id);
               const result = revealed ? answerIds.includes(choice.id) ? "correct" : chosen ? "incorrect" : undefined : undefined;
@@ -81,9 +81,9 @@ export function LessonQuestions({ stepId, questions, locale: { language, fallbac
         <p className="sr-only" role="status">
           {revealed ? t(correct ? "lessons.correct" : selected.length ? "lessons.incorrect" : "lessons.unanswered") : null}
         </p>
-        {explanation && <section className="lesson-answer-explanation" aria-labelledby={`${headingId}-explanation`}>
+        {explanation && <section className="quiz-answer-explanation" aria-labelledby={`${headingId}-explanation`}>
           <h4 id={`${headingId}-explanation`}>{t("lessons.explanation")}</h4>
-          <div className="lesson-rich-content" dangerouslySetInnerHTML={{ __html: explanation }} />
+          <div className="quiz-rich-content" dangerouslySetInnerHTML={{ __html: explanation }} />
         </section>}
       </section>;
     })}

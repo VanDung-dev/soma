@@ -10,6 +10,7 @@ import type { Lesson } from "./shared/contract";
 import { LessonImageProvider } from "./shared/image-context";
 import { LessonScreen } from "./shared/screen";
 import { LessonPlayer } from "./view/player";
+import { lessonContentOnly } from "./shared/content-only";
 
 type AuthoringView = { mode: "edit"; language?: Language } | { mode: "preview"; language: Language };
 
@@ -37,7 +38,7 @@ export function LessonWorkspace({ lesson, authoring, onBack }: {
   }, [editing]);
 
   function render(catalog: Catalog) {
-    if (!authoring) return <LessonPlayer mode="view" lesson={lesson} catalog={catalog} onBack={onBack} />;
+    if (!authoring) return <LessonPlayer mode="view" lesson={lessonContentOnly(lesson)} catalog={catalog} onBack={onBack} />;
 
     if (authoringView.mode === "edit") {
       return <LessonEditor catalog={catalog} lesson={lesson} saved={authoring.saved ?? lesson} selected={selected}
@@ -47,7 +48,9 @@ export function LessonWorkspace({ lesson, authoring, onBack }: {
           setAuthoringView({ mode: "preview", language });
         }} />;
     }
-    return <LessonPlayer mode="preview" lesson={lesson} catalog={catalog} initialStepId={selected}
+    const contentLesson = lessonContentOnly(lesson);
+    return <LessonPlayer mode="preview" lesson={contentLesson} catalog={catalog}
+      initialStepId={contentLesson.steps.some(step => step.id === selected) ? selected : undefined}
       previewLanguage={authoringView.language} onBack={onBack}
       onEdit={() => setAuthoringView({ mode: "edit", language: authoringView.language })} />;
   }

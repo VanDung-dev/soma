@@ -7,7 +7,7 @@ export function LessonAnswerControl({ multiple, checked, ...props }: Omit<InputH
 }) {
   const icon = !multiple ? "radio"
     : checked ? "square-to-confirm-square-twotone-transition" : "confirm-square-twotone-to-square-transition";
-  return <span className="lesson-answer-control">
+  return <span className="quiz-answer-control">
     <input type={multiple ? "checkbox" : "radio"} checked={checked} {...props} />
     <span className={multiple ? "checkbox-icon" : "radio-icon"} aria-hidden="true">
       <LineIcon name={icon} size={24} />

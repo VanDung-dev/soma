@@ -15,6 +15,7 @@ import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
 import { LessonScreen } from "./shared/screen";
 import type { LessonEditorExitHandle } from "./editor/editor";
 import type { LessonExitGuard } from "./exit";
+import { loadQuizLibrary } from "../quiz/migration";
 
 type LessonsPageProps = { editId?: string; viewId?: string; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
 
@@ -50,6 +51,7 @@ function LessonsPageContent({ editId, viewId, navigate, exitRef }: LessonsPagePr
       setLessons(result.lessons);
       setUnreadableCount(result.invalidKeys.length);
       for (const key of result.invalidKeys) console.error("Saved lesson could not be read", key);
+      void loadQuizLibrary(result.lessons).catch(cause => console.error("Quiz migration failed", cause));
     })
       .catch(cause => { if (active) { console.error("Lesson library failed", cause); setError("load"); } })
       .finally(() => { if (active) setLoading(false); });
@@ -116,6 +118,7 @@ function LessonsPageContent({ editId, viewId, navigate, exitRef }: LessonsPagePr
         throw error;
       }
       setLessons(current => previous ? current.map(item => item.id === importedLesson.id ? importedLesson : item) : [...current, importedLesson]);
+      void loadQuizLibrary([importedLesson]).catch(cause => console.error("Quiz migration failed", cause));
       setError(undefined);
       return importedLesson;
     } catch (cause) {

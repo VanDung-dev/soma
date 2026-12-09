@@ -11,30 +11,31 @@ function newLessonQuestion(): LessonQuestion {
     choices: Array.from({ length: 2 }, () => ({ id: newLessonId(), text: { vi: "", en: "" } })) };
 }
 
-export function LessonQuestionEditor({ questions, locale, onChange }: {
+export function LessonQuestionEditor({ questions, locale, onChange, label }: {
   questions: LessonQuestion[];
   locale: Language;
   onChange: (questions: LessonQuestion[]) => void;
+  label?: string;
 }) {
   const t = (key: MessageKey, values?: MessageValues) => translateMessage(key, locale, values);
   const confirm = useLessonConfirm();
   const update = (value: LessonQuestion) => onChange(questions.map(question => question.id === value.id ? value : question));
-  return <section className="lesson-question-editor lesson-fields" lang={locale} aria-label={t("lessons.questions")}>
+  return <section className="quiz-question-editor quiz-fields" lang={locale} aria-label={label ?? t("lessons.questions")}>
     {questions.map((question, index) => {
       const { choices, answerIds } = lessonQuestionDisplay(question, locale, true);
       const filled = new Set(choices.map(choice => choice.id));
       const multiple = filled.size >= 3;
       const needsSingleAnswer = !multiple && answerIds.length > 1;
-      return <fieldset className="lesson-question" key={question.id}>
+      return <fieldset className="quiz-question" key={question.id}>
         <legend>{t("lessons.questionNumber", { number: index + 1 })}</legend>
-        <label className="lesson-question-prompt">{t("lessons.questionPrompt")}
+        <label className="quiz-question-prompt">{t("lessons.questionPrompt")}
           <textarea value={question.prompt[locale]} lang={locale} onChange={event => update({ ...question,
             prompt: { ...question.prompt, [locale]: event.target.value } })} />
         </label>
-        <fieldset className="lesson-question-choices">
+        <fieldset className="quiz-question-choices">
           <legend>{t(multiple ? "lessons.markCorrectAnswers" : "lessons.correctAnswer")}</legend>
-          {needsSingleAnswer && <p className="lesson-choice-hint" role="status">{t("lessons.singleCorrectAnswerRequired")}</p>}
-          {question.choices.map((choice, choiceIndex) => <div className="lesson-question-choice" key={choice.id}>
+          {needsSingleAnswer && <p className="quiz-choice-hint" role="status">{t("lessons.singleCorrectAnswerRequired")}</p>}
+          {question.choices.map((choice, choiceIndex) => <div className="quiz-question-choice" key={choice.id}>
             <LessonAnswerControl multiple={multiple} name={`answer-${question.id}`} checked={!needsSingleAnswer && answerIds.includes(choice.id)}
               disabled={!filled.has(choice.id)}
               aria-label={t("lessons.markCorrect", { number: choiceIndex + 1 })} onChange={event => {
@@ -44,20 +45,20 @@ export function LessonQuestionEditor({ questions, locale, onChange }: {
             <input value={choice.text[locale]} lang={locale} aria-label={t("lessons.choiceNumber", { number: choiceIndex + 1 })}
               onChange={event => update({ ...question, choices: question.choices.map(value => value.id === choice.id
                 ? { ...value, text: { ...value.text, [locale]: event.target.value } } : value) })} />
-            <button className="lesson-button" onClick={() => update(removeLessonChoice(question, choice.id))}>{t("lessons.removeChoice")}</button>
+            <button className="quiz-button" onClick={() => update(removeLessonChoice(question, choice.id))}>{t("lessons.removeChoice")}</button>
           </div>)}
         </fieldset>
-        <button className="lesson-button" onClick={() => update({ ...question,
+        <button className="quiz-button" onClick={() => update({ ...question,
           choices: [...question.choices, { id: newLessonId(), text: { vi: "", en: "" } }] })}>{t("lessons.addAnswer")}</button>
-        <label className="lesson-question-explanation">{t("lessons.explanation")}
+        <label className="quiz-question-explanation">{t("lessons.explanation")}
           <textarea value={question.explanation[locale]} lang={locale} onChange={event => update({ ...question,
             explanation: { ...question.explanation, [locale]: event.target.value } })} />
         </label>
-        <button className="lesson-button" onClick={async () => {
+        <button className="quiz-button" onClick={async () => {
           if (await confirm(t("lessons.confirmRemoveQuestion"), t("lessons.removeQuestion"))) onChange(questions.filter(value => value.id !== question.id));
         }}>{t("lessons.removeQuestion")}</button>
       </fieldset>;
     })}
-    <button className="lesson-button" onClick={() => onChange([...questions, newLessonQuestion()])}>{t("lessons.addQuestion")}</button>
+    <button className="quiz-button" onClick={() => onChange([...questions, newLessonQuestion()])}>{t("lessons.addQuestion")}</button>
   </section>;
 }

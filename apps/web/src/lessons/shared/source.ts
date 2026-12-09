@@ -8,6 +8,7 @@ import type { Catalog } from "../../catalog/types";
 import { loadBrowserLessonContent, loadLessonImages, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent } from "./images";
 import type { LessonImages } from "./images";
 import { lessonImagePaths } from "./rich-text";
+import { lessonContentOnly } from "./content-only";
 
 type BrowserDraft = {
   metadata: string;
@@ -16,6 +17,10 @@ type BrowserDraft = {
   paths: string[];
   imagePaths: string[];
 };
+
+function belongsToAnotherModule(value: unknown) {
+  return !!value && typeof value === "object" && "kind" in value && (value.kind === "game" || value.kind === "quiz");
+}
 
 async function readStoredLesson(id: string, raw: string) {
   const paths = new Set(lesson_draft_paths(raw));
@@ -32,7 +37,10 @@ export async function listLessons() {
   if (isTauri()) {
     for (const [key, raw] of await invoke<[string, string | null][]>("list_saved_lessons")) {
       if (raw === null) invalidKeys.push(key);
-      else lessons.push(readLesson(JSON.parse(raw), true));
+      else {
+        const value = JSON.parse(raw);
+        if (!belongsToAnotherModule(value)) lessons.push(readLesson(value, true));
+      }
     }
     return { lessons, invalidKeys };
   }
@@ -42,7 +50,7 @@ export async function listLessons() {
       const id = key.slice(LESSON_STORAGE_PREFIX.length);
       const lesson = await withLessonLock(id, async () => {
         const raw = localStorage.getItem(key);
-        return raw === null ? undefined : readStoredLesson(id, raw);
+        return raw === null || belongsToAnotherModule(JSON.parse(raw)) ? undefined : readStoredLesson(id, raw);
       });
       if (!lesson) continue;
       if (key !== LESSON_STORAGE_PREFIX + lesson.id) throw new Error("Lesson ID does not match its storage key");
@@ -113,11 +121,13 @@ export async function importLesson(file: File) {
   const result = await lessonJob({ operation: "open", name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
   const images: LessonImages = new Map(result.images!.map(([path, bytes, mime]) => [path, new Blob([bytes], { type: mime })]));
   const lesson = JSON.parse(result.json!) as Lesson;
+  if (belongsToAnotherModule(lesson)) throw new Error("Expected a Lesson archive");
   if (result.preloadModelIds?.length) lesson.preloadModelIds = result.preloadModelIds;
   return { lesson, images };
 }
 
-export async function exportLesson(lesson: Lesson, language: string, catalog?: Catalog) {
+export async function exportLesson(source: Lesson, language: string, catalog?: Catalog) {
+  const lesson = lessonContentOnly(source);
   const images = await loadLessonImages(lesson.id, lessonImagePaths(lesson));
   const ownedCatalog = catalog ? undefined : await getCatalog();
   let modelIds: string[];

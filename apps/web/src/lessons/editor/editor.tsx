@@ -3,15 +3,13 @@ import type { Ref } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
-import { emptyLessonText, LessonValidationError, lessonMode, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson, withLessonSectionMode } from "../shared/contract";
+import { emptyLessonText, LessonValidationError, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson } from "../shared/contract";
 import type { Lesson, LessonScene, LessonStep } from "../shared/contract";
 import { EditorScene, resolveEditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
 import { LessonDetails } from "./details";
 import { useLessonCoverUpload } from "./cover-upload";
-import { LessonStepTabs } from "./step-tabs";
-import { LessonQuestionEditor } from "./question-editor";
 import { exportLesson, newLessonId } from "../shared/source";
 import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "../shared/sections";
 import { useLessonSceneVisibleIds } from "../shared/viewer";
@@ -350,6 +348,11 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     } finally { setExporting(false); }
   }
 
+  const instructionEditor = active && <Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>
+    <RichEditor key={editorLanguage} value={active.instruction} language={editorLanguage} label={writingText("lessons.instruction")}
+      onImageUploadingChange={setContentImageUploading}
+      onChange={instruction => updateActive({ ...active, instruction })} />
+  </Suspense>;
   const writingLabel = active
     ? writingText("lessons.stepHeading", { current: position.current,
       title: lessonSectionTitle(active, lessonDisplayLocale(editorLanguage), writingText("lessons.untitledSection")) })
@@ -444,16 +447,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
             onChange={event => updateActive({ ...active, title: { ...active.title, [editorLanguage]: event.target.value } })} />
         </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
-        {active?.questionRef && <p className="model-status model-error" role="status">{t("lessons.questionFileUnavailable")}</p>}
-        {active && <LessonStepTabs key={active.id}
-          initialTab={() => active.mode === "questions" || lessonMode(active) === "questions" ? "questions" : "content"}
-          content={<Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>
-            <RichEditor key={editorLanguage} value={active.instruction} language={editorLanguage} label={writingText("lessons.instruction")}
-              onImageUploadingChange={setContentImageUploading}
-              onChange={instruction => updateActive(withLessonSectionMode({ ...active, instruction }))} />
-          </Suspense>}
-          questions={<LessonQuestionEditor questions={active.questions ?? []} locale={editorLanguage}
-            onChange={questions => updateActive(withLessonSectionMode({ ...active, questions, questionRef: undefined }))} />} />}
+        {active && <div className="lesson-step-tab-panel" key={active.id}>{instructionEditor}</div>}
         {!draft.steps.length && <>
           <LessonStepNavigation actions={<button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>} />
           <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>

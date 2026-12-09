@@ -1,11 +1,9 @@
 import { useMemo, useRef, useState } from "react";
 import { initialize_lesson_progress, lesson_playback, update_lesson_progress } from "../../content/content.js";
-import type { LessonQuestionDisplay, LessonStep } from "../shared/contract";
+import type { LessonStep } from "../shared/contract";
 import type { LessonReaderMode } from "../shared/screen";
 
-type ProgressAction = { kind: "jump"; stepId?: string } | { kind: "finish" } | { kind: "read"; stepId: string }
-  | { kind: "check_answers"; stepId: string; answers: { questionId: string; answerIds: readonly string[]; choiceIds: readonly string[] }[] }
-  | { kind: "reset_answers"; stepId: string };
+type ProgressAction = { kind: "jump"; stepId?: string } | { kind: "finish" } | { kind: "read"; stepId: string };
 
 type Playback = {
   index: number;
@@ -13,10 +11,7 @@ type Playback = {
   read: boolean;
   reading: boolean;
   readingDurationMs: number;
-  awaitingAnswers: boolean;
   nextLocked: boolean;
-  showQuestions: boolean;
-  correctQuestions: string[];
   rows: { read: boolean; locked: boolean }[];
 };
 
@@ -25,9 +20,7 @@ function storedProgress(key: string) {
   catch { return "null"; }
 }
 
-export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly (Pick<LessonStep, "id" | "mode" | "questionRef"> & {
-  questions: readonly LessonQuestionDisplay[];
-})[],
+export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly LessonStep[],
   issues: ReadonlyMap<string, unknown>, initialStepId?: string) {
   const key = `soma.lesson-progress-v1:${lessonId}`;
   const preview = mode === "preview";
@@ -37,9 +30,7 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
   });
   const [unsaved, setUnsaved] = useState(false);
   const latest = useRef(progress);
-  const rules = useMemo(() => steps.map(({ id, mode, questionRef, questions }) => ({
-    id, mode, questionRef, questions: questions.map(({ id, answerIds, canSubmit }) => ({ id, answerIds: canSubmit ? answerIds : [] })),
-  })), [steps]);
+  const rules = useMemo(() => steps.map(({ id }) => ({ id, mode: "content", questions: [] })), [steps]);
   const invalid = useMemo(() => [...issues.keys()], [issues]);
   const playback = useMemo(() => lesson_playback(progress, rules, invalid, preview) as Playback, [progress, rules, invalid, preview]);
 
