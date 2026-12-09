@@ -13,6 +13,7 @@
 | `apps/web/src/viewer/` | Shared `StudySession`, `ViewerRuntime`, model loading and viewer controls. |
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
 | `apps/web/src/lessons/` | Lesson library, editor, player and host integration for drafts and archives. |
+| `apps/web/src/quiz/` | Separate copy of the library, editor and player for question sections and their 3D scenes. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
@@ -57,6 +58,8 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM for `.lesson.br` import and export. On import, Rust deduplicates images, rewrites references and chooses which files to write.
 
 Rust owns lesson validation, scene and question edit rules, progress and draft preparation. TypeScript owns editor interaction, browser timers, sanitization and web storage. The reader stores progress in `localStorage` on both hosts. Learner controls affect the live viewer while authored scenes remain part of the saved lesson.
+
+Quiz uses the same draft and `.lesson.br` archive format with `kind: "quiz"` to route projects to its own library. Quiz attempts have their own progress keys. When an older lesson contains questions, Soma copies its question sections and referenced images into a separate quiz draft. The original draft is kept, and Lessons projects its reading sections for playback and export.
 
 ## Validation
 

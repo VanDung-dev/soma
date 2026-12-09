@@ -138,15 +138,9 @@ export async function checkLessonScenes(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await player.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await frame.getByText(`${first.visibleIds.length}/${first.visibleIds.length} cấu trúc đang hiện`, { exact: true }).waitFor();
-  await page.getByRole('tab', { name: 'Câu hỏi', exact: true }).click();
-  await page.getByRole('button', { name: 'Thêm câu hỏi', exact: true }).click();
-  await page.getByLabel('Đề bài', { exact: true }).fill('Bạn đang nhìn mục này từ phía nào?');
-  await saveLessonDraft(page);
-  assert.equal((await saved()).steps[0].questions.length, 1);
-  assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
-  await page.getByRole('tab', { name: 'Nội dung', exact: true }).click();
+  assert.equal(await page.getByRole('tab', { name: 'Câu hỏi', exact: true }).count(), 0);
   assert.equal((await saved()).steps[0].kind, 'observe');
-  assert.equal((await saved()).steps[0].mode, 'content_questions');
+  assert.equal((await saved()).steps[0].mode, 'content');
   assert.deepEqual((await saved()).steps[0].view, beforeLearning.steps[0].view);
   assert.equal(await page.locator('#lesson-author-inspector').count(), 0);
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();

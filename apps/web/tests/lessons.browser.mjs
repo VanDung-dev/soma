@@ -7,7 +7,7 @@ import { checkLessonRichText } from './lesson-rich-text.browser.mjs';
 import { checkLessonOutlineTouch } from './lesson-outline-touch.browser.mjs';
 import { checkLessonImages } from './lesson-images.browser.mjs';
 import { checkLessonEditorExperience } from './lesson-editor-experience.browser.mjs';
-import { checkLessonQuestions, checkLessonImageProgress } from './lesson-questions.browser.mjs';
+import { checkQuizQuestions, checkLessonImageProgress } from './lesson-questions.browser.mjs';
 import { checkLessonCanvas } from './lesson-canvas.browser.mjs';
 import { checkLessonBackground } from './lesson-background.browser.mjs';
 import { checkLessonPlayerBackground } from './lesson-player-background.browser.mjs';
@@ -182,7 +182,7 @@ export async function checkLessons(page) {
   assert.equal(added.steps[2].targetId, revised.steps[1].targetId);
   assert(await compose.isEnabled());
   for (const check of [checkLessonResponsiveLayout, checkLessonPlayerExit, checkLessonBackgroundStability, checkLessonPlayerBackground, checkLessonBackground, checkLessonCanvas, checkLessonReader, checkLessonScenes, checkLessonEditorLayout, checkLessonRichText,
-    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkLessonQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
+    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkQuizQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
     console.log(check.name);
     await check(page);
   }

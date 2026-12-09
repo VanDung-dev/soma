@@ -141,10 +141,10 @@ export async function checkModuleLayout() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const root = document.getElementById('root');
   const path = location.pathname.replace(/\/+$/, '');
-  const name = path.slice(1) || 'home';
+  const name = path === '/games' ? 'radiology' : path.slice(1) || 'home';
   const documentBounds = document.documentElement;
   assert(documentBounds.scrollWidth === innerWidth && documentBounds.scrollHeight === innerHeight, 'Keep the document inside the viewport');
-  if (!['home', 'anatomy', 'lessons', 'games'].includes(name)) {
+  if (!['home', 'anatomy', 'lessons', 'quiz', 'radiology'].includes(name)) {
     assert(root.childElementCount === 0, 'Keep unknown routes empty');
     return { path, empty: true, viewport: [innerWidth, innerHeight] };
   }
@@ -153,8 +153,8 @@ export async function checkModuleLayout() {
   assert(root.querySelectorAll('.model-space').length === 1, 'The shared layout must own the only workspace');
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
-  assert(name === 'games' ? currentNavigation.getAttribute('aria-disabled') === 'true' : currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a, .module-nav-disabled')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Games']), 'Show all modules while disabling unavailable ones');
+  assert(name === 'radiology' ? currentNavigation.getAttribute('aria-disabled') === 'true' : currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a, .module-nav-disabled')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show all modules while disabling unavailable ones');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -195,7 +195,7 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep open panels inside the workspace');
     }
   } else if (name === 'home') {
-    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy']), 'Show only available modules on Home');
+    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz']), 'Show only available modules on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
     assert(images.length === 3, 'Keep every module preview visible');
     await Promise.all(images.map(image => image.decode()));
@@ -206,6 +206,10 @@ export async function checkModuleLayout() {
       const bounds = link.getBoundingClientRect();
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep Home links visible inside the workspace');
     }
-  } else assert(space.childElementCount === 0, 'Leave future module content empty');
+  } else if (name === 'radiology') {
+    assert(space.querySelector('h1')?.textContent === 'Radiology (X-quang)', 'Render the locked Radiology placeholder');
+  } else {
+    assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
+  }
   return { path, singleWorkspace: true, contained: true, viewport: [innerWidth, innerHeight] };
 }

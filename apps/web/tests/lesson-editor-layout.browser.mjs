@@ -352,7 +352,7 @@ export async function checkLessonEditorLayout(page) {
   assert(await outline.isVisible());
   assert(await settings.isVisible());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '', 'Adding a step opens a new draft');
-  assert.equal(await document.getByRole('tab', { name: 'Nội dung', exact: true }).getAttribute('aria-selected'), 'true');
+  assert.equal(await document.getByRole('tab', { name: 'Câu hỏi', exact: true }).count(), 0);
   await page.getByLabel('Tên mục').fill('Bốn');
   await lessonBody(page).fill('Nội dung Bốn');
   assert.equal(await outline.locator('[data-lesson-step]').count(), 4, 'The added draft appears in the outline');

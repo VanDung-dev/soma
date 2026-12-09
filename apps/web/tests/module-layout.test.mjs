@@ -23,29 +23,29 @@ test('Home and module routes share one workspace and navigation returns to Home'
     const settings = render('/settings');
     assert.match(settings, /<div class="module-content" data-page="settings"><main class="settings-page"/);
     assert(!settings.includes('class="model-space"'));
-    for (const name of ['home', 'anatomy', 'lessons', 'games']) {
+    for (const name of ['home', 'anatomy', 'lessons', 'quiz', 'radiology']) {
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);
       assert(markup.includes(`data-page="${name}"`));
-      if (name !== 'games') assert(markup.includes(`href="/${name}" aria-current="page"`));
+      if (name !== 'radiology') assert(markup.includes(`href="/${name}" aria-current="page"`));
       else {
-        assert(markup.includes('aria-disabled="true" aria-current="page">Games</span>'));
-        assert(markup.includes('Mục này chưa có trò chơi.'));
+        assert(markup.includes('aria-disabled="true" aria-current="page">Radiology (X-quang)</span>'));
+        assert(markup.includes('Mục X-quang đang tạm khóa.'));
       }
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
       const navigation = markup.match(/<nav class="module-nav"[\s\S]*?<\/nav>/)[0];
-      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/lessons']);
-      assert(navigation.includes('aria-disabled="true"') && navigation.includes('Games</span>'));
+      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/lessons', '/quiz']);
+      assert(navigation.includes('aria-disabled="true"') && navigation.includes('Radiology (X-quang)</span>'));
       assert.equal(render('/' + name + '/'), markup);
       if (name === 'home') {
-        assert(markup.includes('Khám phá mô hình giải phẫu 3D hoặc tự soạn bài học.'));
+        assert(markup.includes('Khám phá giải phẫu 3D, soạn bài học và tự kiểm tra kiến thức.'));
         assert.equal((markup.match(/Chưa có nội dung\./g) ?? []).length, 1);
-        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/lessons']);
-        assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 3);
-        assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 3);
-        assert.equal((markup.match(/draggable="false"/g) ?? []).length, 6);
-        assert(markup.includes('class="home-module home-module-games" aria-disabled="true"'));
+        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/lessons', '/quiz']);
+        assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 4);
+        assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 4);
+        assert.equal((markup.match(/draggable="false"/g) ?? []).length, 7);
+        assert(markup.includes('class="home-module home-module-radiology" aria-disabled="true"'));
       }
     }
   } finally {
@@ -62,12 +62,13 @@ test('the production server serves module URLs and keeps missing assets as error
     await writeFile(path.join(directory, 'site.webmanifest'), JSON.stringify({ name: 'Soma' }));
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
-    for (const route of ['/', '/home', '/home/', '/anatomy', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit', '/games', '/anatomy/', '/settings']) {
+    for (const route of ['/', '/home', '/home/', '/anatomy', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit',
+      '/quiz', '/quiz/example-quiz', '/quiz/example-quiz/edit', '/radiology', '/games', '/anatomy/', '/settings']) {
       const response = await fetch(base + route);
       assert.equal(response.status, 200);
       assert.equal(await response.text(), '<main>Soma</main>');
     }
-    assert.equal((await fetch(base + '/games', { method: 'HEAD' })).status, 200);
+    assert.equal((await fetch(base + '/radiology', { method: 'HEAD' })).status, 200);
     const manifest = await fetch(base + '/site.webmanifest');
     assert.equal(manifest.headers.get('content-type'), 'application/manifest+json');
     assert.deepEqual(await manifest.json(), { name: 'Soma' });

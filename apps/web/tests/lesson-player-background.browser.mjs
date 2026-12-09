@@ -93,11 +93,7 @@ export async function checkLessonPlayerBackground(page) {
       await model.waitFor({ state: 'hidden' });
       await page.waitForFunction(() => window.playerViewer.visible_count() === 0);
       assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
-      await next.click();
-      await player.getByRole('heading', { name: 'Câu hỏi', exact: true }).waitFor();
-      if (mode === 'view') assert(await next.isDisabled(), 'Student completion rules remain in force');
-      await player.getByRole('radio', { name: 'Đúng', exact: true }).check();
-      await player.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
+      assert.equal(await outline.getByRole('button', { name: 'Câu hỏi', exact: true }).count(), 0);
       await next.click();
       await player.getByRole('heading', { name: 'Quan sát tiếp', exact: true }).waitFor();
       await settle();
@@ -118,11 +114,10 @@ export async function checkLessonPlayerBackground(page) {
       assert(await canvasHost.evaluate(node => node.inert));
       await player.locator('.lesson-step-previous').click();
       await player.locator('.lesson-step-previous').click();
-      await player.locator('.lesson-step-previous').click();
       assert(await model.isHidden(), 'A mobile collapse survives changing steps');
       await page.setViewportSize({ width: 1440, height: 900 }); await settle();
       assert(await model.isVisible(), 'Desktop restores the model while preserving the mobile preference');
-      for (let step = 0; step < 4; step++) await next.click();
+      for (let step = 0; step < 3; step++) await next.click();
       await player.getByRole('heading', { name: 'Đã hoàn thành bài học', exact: true }).waitFor();
       await settle();
       assert(await model.isHidden());
