@@ -1,10 +1,10 @@
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
-import type { Lesson } from "../shared/contract";
+import type { Lesson } from "../../study/contract";
 import { LessonCoverMedia } from "../shared/cover";
 import { LessonDetailsContent } from "../shared/details";
 import type { LessonImageField } from "../shared/image-crop";
-import { editorHtml, plainLessonHtml } from "../shared/rich-text";
+import { editorHtml, plainLessonHtml } from "../../study/rich-text";
 import { LessonImageEditor } from "./cover-editor";
 import type { LessonImageUpload } from "./cover-upload";
 

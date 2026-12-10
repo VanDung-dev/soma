@@ -1,4 +1,4 @@
-import type { Language } from "../../i18n";
+import type { Language } from "../i18n";
 import type { LessonText } from "./contract";
 
 export type LessonLocale = { language: Language; fallback: boolean };

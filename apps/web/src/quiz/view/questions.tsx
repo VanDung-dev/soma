@@ -1,10 +1,10 @@
 import { useId, useState } from "react";
 import { useLanguage } from "../../i18n";
 import type { LessonQuestionDisplay } from "../shared/contract";
-import type { LessonLocale } from "../shared/locale";
+import type { LessonLocale } from "../../study/locale";
 import { lessonText, selectLessonAnswer } from "../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
-import { lessonHtml } from "../shared/rich-text";
+import { lessonHtml } from "../../study/rich-text";
 const noImages = new Map<string, string>();
 
 type Selections = ReadonlyMap<string, readonly string[]>;

@@ -9,9 +9,9 @@ import { useLanguage } from "../../i18n";
 import type { SceneView } from "../../viewer/contracts";
 import { lessonSceneStep } from "../shared/contract";
 import type { Lesson, LessonScene } from "../shared/contract";
-import { useLessonViewer } from "../shared/viewer";
-import { LessonModelHud } from "../shared/model-hud";
-import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
+import { useLessonViewer } from "../../study/viewer";
+import { LessonModelHud } from "../../study/model-hud";
+import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
 import { LessonStructureTools } from "./structure-tools";
 
 type SceneProps = {
@@ -41,7 +41,7 @@ export function EditorScene(props: SceneProps) {
   const { catalog, failed } = useCatalog("Lesson scene catalog failed");
 
   if (catalog) return <Scene key={props.reloadVersion} catalog={catalog} {...props} />;
-  return createPortal(<LessonModelHud className="quiz-editor-hud" showCredit={false}
+  return createPortal(<LessonModelHud className="quiz-editor-hud" variant="quiz" showCredit={false}
     status={<p className={`model-status${failed ? " model-error" : ""}`} role={failed ? "alert" : "status"}>
       {t(failed ? "lessons.targetError" : "viewer.status.loading")}
     </p>} />, props.frame);
@@ -91,7 +91,7 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
     </>, settingsActionsHost)}
     {createPortal(<div className="quiz-editor-scene quiz-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
       {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(".quiz-editor")!)}
-      <LessonModelSurface viewer={viewer} hud={{ className: "quiz-editor-hud", state: hudState, totalSystems: modelIds.length,
+      <LessonModelSurface viewer={viewer} hud={{ className: "quiz-editor-hud", variant: "quiz", state: hudState, totalSystems: modelIds.length,
         beforeStatus: <>
           {snapPart && <p className="model-status model-snap-hint" role="status">{t("viewer.snapHint", { name: snapPart.names[language] })}</p>}
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}

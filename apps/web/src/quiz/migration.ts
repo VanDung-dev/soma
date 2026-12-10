@@ -1,10 +1,10 @@
-import type { Lesson as OriginalLesson } from "../lessons/shared/contract";
-import { lessonSceneStep } from "../lessons/shared/contract";
+import type { Lesson as OriginalLesson } from "../study/contract";
+import { lessonSceneStep } from "../study/contract";
 import { listLessons as listOriginalLessons } from "../lessons/shared/source";
 import { emptyLessonText } from "./shared/contract";
 import type { Lesson, LessonStep } from "./shared/contract";
-import { loadLessonImages, storeLessonImages } from "./shared/images";
-import { lessonImagePaths } from "./shared/rich-text";
+import { loadLessonImages, storeLessonImages } from "../study/images";
+import { lessonImagePaths } from "../study/rich-text";
 import { listLessons, saveLesson } from "./shared/source";
 import { listQuizzes as listOriginalQuizzes } from "./store";
 

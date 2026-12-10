@@ -1,13 +1,13 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { LESSON_STORAGE_PREFIX, readLesson } from "./contract";
-import type { Lesson } from "./contract";
-import { lessonJob } from "./archive";
+import { LESSON_STORAGE_PREFIX, readLesson } from "../../study/contract";
+import type { Lesson } from "../../study/contract";
+import { lessonJob } from "../../study/archive";
 import { lesson_draft_matches, lesson_draft_paths, next_lesson_revision, prepare_browser_lesson_draft, restore_lesson_draft, validate_lesson_file } from "../../content/content.js";
 import { getCatalog, getContent } from "../../core";
 import type { Catalog } from "../../catalog/types";
-import { loadBrowserLessonContent, loadLessonImages, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent } from "./images";
-import type { LessonImages } from "./images";
-import { lessonImagePaths } from "./rich-text";
+import { loadBrowserLessonContent, loadLessonImages, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent } from "../../study/images";
+import type { LessonImages } from "../../study/images";
+import { lessonImagePaths } from "../../study/rich-text";
 import { lessonContentOnly } from "./content-only";
 
 type BrowserDraft = {

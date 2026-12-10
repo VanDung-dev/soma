@@ -1,5 +1,5 @@
-import { lessonSceneStep } from "./contract";
-import type { Lesson, LessonStep } from "./contract";
+import { lessonSceneStep } from "../../study/contract";
+import type { Lesson, LessonStep } from "../../study/contract";
 
 export function lessonContentOnly(lesson: Lesson): Lesson {
   const hasQuestions = (step: LessonStep) => step.questions !== undefined || !!step.questionRef

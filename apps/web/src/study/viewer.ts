@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import type { Catalog } from "../../catalog/types";
-import type { OrientationAxesHandle } from "../../viewer/orientation-axes";
-import { StudySession } from "../../viewer/session";
-import { useCameraKeys } from "../../viewer/use-camera-keys";
-import type { ViewerHold } from "../../viewer/contracts";
-import { viewportInFrame } from "../../viewer/layout";
-import { ViewerRuntime } from "../../viewer/runtime";
-import { useGraphicsSettings } from "../../pages/use-graphics-settings";
-import { shortcutAction } from "../../shortcuts";
+import type { Catalog } from "../catalog/types";
+import type { OrientationAxesHandle } from "../viewer/orientation-axes";
+import { StudySession } from "../viewer/session";
+import { useCameraKeys } from "../viewer/use-camera-keys";
+import type { ViewerHold } from "../viewer/contracts";
+import { viewportInFrame } from "../viewer/layout";
+import { ViewerRuntime } from "../viewer/runtime";
+import { useGraphicsSettings } from "../pages/use-graphics-settings";
+import { shortcutAction } from "../shortcuts";
 import type { LessonScene } from "./contract";
 
 export function useLessonSceneVisibleIds(catalog: Catalog, scene?: Pick<LessonScene, "targetId" | "visibleIds">) {

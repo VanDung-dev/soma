@@ -1,5 +1,5 @@
 import { useLanguage } from "../../i18n";
-import type { Lesson } from "./contract";
+import type { Lesson } from "../../study/contract";
 
 const showTimestamps = import.meta.env.DEV && import.meta.env.VITE_DEBUG_LESSON_TIMESTAMPS === "1";
 

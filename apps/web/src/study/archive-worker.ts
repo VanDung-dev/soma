@@ -1,4 +1,4 @@
-import init, { LessonPackage, lesson_image_info, prepare_lesson_import } from "../../content/content";
+import init, { LessonPackage, lesson_image_info, prepare_lesson_import } from "../content/content";
 import type { LessonJob, LessonResult } from "./archive";
 import { compressLessonImage } from "./compress-image";
 

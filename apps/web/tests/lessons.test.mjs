@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from './lesson-wasm.fixture.mjs';
 import { Catalog } from '../src/catalog/index.ts';
-import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/study/contract.ts';
 
 const text = en => ({ vi: '', en });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };

@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import * as content from "../../content/content.js";
-import { openIndexedDatabase, transactionComplete } from "../../indexed-db";
+import * as content from "../content/content.js";
+import { openIndexedDatabase, transactionComplete } from "../indexed-db";
 import { lessonJob } from "./archive";
 import type { LessonImageStage } from "./archive";
 import { LESSON_STORAGE_PREFIX } from "./contract";
@@ -151,7 +151,7 @@ export function checkImageCollection(images: LessonImages) {
   content.validate_lesson_images([...images].map(([path, blob]) => [path, blob.size]));
 }
 
-export async function prepareImportedLesson(lesson: Lesson, previous: Lesson | undefined, stored: LessonImages, incoming: LessonImages) {
+export async function prepareImportedLesson<T extends Lesson>(lesson: T, previous: Lesson | undefined, stored: LessonImages, incoming: LessonImages) {
   const json = JSON.stringify(lesson);
   const sizes: [string, number][] = [...stored].map(([path, blob]) => [path, blob.size]);
   if (!incoming.size) {
@@ -165,7 +165,7 @@ export async function prepareImportedLesson(lesson: Lesson, previous: Lesson | u
   const [existingBytes, incomingBytes] = await Promise.all([readImageBytes(existing), readImageBytes(incoming)]);
   const result = await lessonJob({ operation: "prepare-import", json, stored: sizes, existing: existingBytes, incoming: incomingBytes });
   return {
-    importedLesson: JSON.parse(result.json!) as Lesson,
+    importedLesson: JSON.parse(result.json!) as T,
     additions: new Map(result.additions!.map(path => [path, incoming.get(path)!])),
   };
 }

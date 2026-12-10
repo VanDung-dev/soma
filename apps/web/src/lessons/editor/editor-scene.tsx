@@ -7,11 +7,11 @@ import { useCatalog } from "../../catalog/use-catalog";
 import { ViewerHoldProgress } from "../../viewer/viewer-status";
 import { useLanguage } from "../../i18n";
 import type { SceneView } from "../../viewer/contracts";
-import { lessonSceneStep } from "../shared/contract";
-import type { Lesson, LessonScene } from "../shared/contract";
-import { useLessonViewer } from "../shared/viewer";
-import { LessonModelHud } from "../shared/model-hud";
-import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
+import { lessonSceneStep } from "../../study/contract";
+import type { Lesson, LessonScene } from "../../study/contract";
+import { useLessonViewer } from "../../study/viewer";
+import { LessonModelHud } from "../../study/model-hud";
+import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
 import { LessonStructureTools } from "./structure-tools";
 
 type SceneProps = {

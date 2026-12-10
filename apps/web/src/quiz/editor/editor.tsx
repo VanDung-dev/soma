@@ -13,11 +13,11 @@ import { useLessonCoverUpload } from "./cover-upload";
 import { LessonQuestionEditor } from "./question-editor";
 import { exportLesson, newLessonId } from "../shared/source";
 import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "../shared/sections";
-import { useLessonSceneVisibleIds } from "../shared/viewer";
+import { useLessonSceneVisibleIds } from "../../study/viewer";
 import { LessonOutline } from "./outline";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { useLessonConfirm } from "../shared/confirm";
-import { lessonDisplayLocale } from "../shared/locale";
+import { lessonDisplayLocale } from "../../study/locale";
 import { restoreSavedScene } from "./saved-scene";
 
 export type LessonEditorExitHandle = {

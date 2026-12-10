@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useLanguage } from "../../i18n";
-import type { Lesson } from "../shared/contract";
+import type { Lesson } from "../../study/contract";
 import { LessonMediaFrame, useLessonMedia } from "../shared/cover";
 import type { LessonImageField } from "../shared/image-crop";
 import { LessonImageProgress } from "../shared/image-progress";

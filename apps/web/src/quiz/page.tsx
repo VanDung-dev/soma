@@ -9,7 +9,7 @@ import { quizEditPath, quizViewPath } from "./routes";
 import { exportLesson, importLesson, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "./shared/source";
 import "./style.css";
 import "./shared/rich-content.css";
-import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./shared/images";
+import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "../study/images";
 import { LessonImportIcon, LessonLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
 import { LessonScreen } from "./shared/screen";

@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
-import type { StudyState } from "../../viewer/session";
-import { ViewerLoadingProgress, ViewerStatusNotice } from "../../viewer/viewer-status";
-import { useLanguage } from "../../i18n";
+import type { StudyState } from "../viewer/session";
+import { ViewerLoadingProgress, ViewerStatusNotice } from "../viewer/viewer-status";
+import { useLanguage } from "../i18n";
 
 export function LessonModelHud({
-  className, state, totalSystems = 0, status, beforeStatus, afterStatus, actions, showProgress = true, showCredit = true,
+  className, state, totalSystems = 0, status, beforeStatus, afterStatus, actions, showProgress = true, showCredit = true, variant = "lesson",
 }: {
   className: string;
+  variant?: "lesson" | "quiz";
   state?: Readonly<StudyState>;
   totalSystems?: number;
   status?: ReactNode;
@@ -18,14 +19,14 @@ export function LessonModelHud({
 }) {
   const { t } = useLanguage();
   return <>
-    <div className={`model-hud quiz-model-hud ${className}`}>
+    <div className={`model-hud ${variant}-model-hud ${className}`}>
       {beforeStatus}
       {status ?? (state && <ViewerStatusNotice state={state} totalSystems={totalSystems} />)}
       {showProgress && state?.building && !state.error && <ViewerLoadingProgress loadedSystems={state.loadedSystems} totalSystems={totalSystems} />}
       {afterStatus}
-      {actions && <div className="quiz-model-tools">{actions}</div>}
+      {actions && <div className={`${variant}-model-tools`}>{actions}</div>}
     </div>
-    {showCredit && <a className="quiz-model-credit" href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer"
+    {showCredit && <a className={`${variant}-model-credit`} href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer"
       aria-label={t("credit.link")}>Z-Anatomy</a>}
   </>;
 }

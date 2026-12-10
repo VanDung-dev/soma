@@ -5,12 +5,12 @@ import type { Language } from "../../i18n";
 import { LineIcon } from "../../icons";
 import type { Lesson, LessonStep } from "../shared/contract";
 import { emptyLessonText, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
-import { lessonDisplayLocale } from "../shared/locale";
+import { lessonDisplayLocale } from "../../study/locale";
 import { lessonSectionAt, lessonSectionTitle } from "../shared/sections";
-import { useLessonViewer } from "../shared/viewer";
-import { LessonModelCanvas, LessonModelSurface } from "../shared/model-surface";
+import { useLessonViewer } from "../../study/viewer";
+import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
-import { useLessonImages } from "../shared/image-context";
+import { useLessonImages } from "../../study/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { LessonReaderDetails } from "./details";
 import { useLessonProgress } from "./progress";
@@ -148,7 +148,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
         }} />
     </LessonOutlinePanel>}
     scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible} hud={{
-      className: "quiz-player-hud", totalSystems: modelIds.length, showProgress: !modelMissing,
+      className: "quiz-player-hud", variant: "quiz", totalSystems: modelIds.length, showProgress: !modelMissing,
       status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>
         : sceneFailed ? <p className="model-status model-error" role="alert">{t("lessons.targetError")}</p>
         : undefined,

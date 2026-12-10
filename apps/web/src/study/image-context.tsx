@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Lesson } from "./contract";
-import { useLanguage } from "../../i18n";
+import { useLanguage } from "../i18n";
 import { checkImageCollection, loadLessonImage, loadLessonImages, readLessonImage, storeLessonImages } from "./images";
 import { lessonImagePaths } from "./rich-text";
 import type { LessonImageStage } from "./archive";
@@ -35,7 +35,11 @@ export function useLessonImageUrl(id: string, path?: string) {
   return cached ?? (stored && stored.id === id && stored.path === path ? stored.url : undefined);
 }
 
-export function LessonImageProvider({ lesson, children }: { lesson: Lesson; children: ReactNode }) {
+export function LessonImageProvider({ lesson, children, variant = "lesson" }: {
+  lesson: Lesson;
+  children: ReactNode;
+  variant?: "lesson" | "quiz";
+}) {
   const { t } = useLanguage();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -80,9 +84,9 @@ export function LessonImageProvider({ lesson, children }: { lesson: Lesson; chil
     })().catch(error => { if (active) { console.error("Lesson images failed", error); setFailed(true); } });
     return () => { active = false; currentPaths.forEach((_, url) => URL.revokeObjectURL(url)); };
   }, [lesson.id, attempt]);
-  if (!ready && !failed) return <p role="status">{t("lessons.loading")}</p>;
+  if (!ready && !failed) return <p role="status">{t(variant === "quiz" ? "quiz.loading" : "lessons.loading")}</p>;
   return <>
-    {failed && <div role="alert"><p>{t("lessons.imageLoadError")}</p><button className="lesson-button" onClick={() => setAttempt(value => value + 1)}>{t("lessons.retry")}</button></div>}
+    {failed && <div role="alert"><p>{t("lessons.imageLoadError")}</p><button className={`${variant}-button`} onClick={() => setAttempt(value => value + 1)}>{t("lessons.retry")}</button></div>}
     <context.Provider value={{ urls: urls.current, paths: pathsByUrl.current, add: (blob, onProgress) => add.current(blob, onProgress) }}>{children}</context.Provider>
   </>;
 }

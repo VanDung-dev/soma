@@ -3,7 +3,7 @@ import { useLanguage } from "../../i18n";
 import type { Lesson } from "./contract";
 import { LessonCroppedImage, lessonMediaFields } from "./image-crop";
 import type { LessonImageField } from "./image-crop";
-import { useLessonImageUrl } from "./image-context";
+import { useLessonImageUrl } from "../../study/image-context";
 import "./cover.css";
 
 export function useLessonMedia(lesson: Lesson, field: LessonImageField) {

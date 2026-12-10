@@ -4,7 +4,7 @@ import { LineIcon } from "../../icons";
 import { useLanguage } from "../../i18n";
 import { WorkspaceLayout, WorkspaceMenu } from "../../pages/workspace-layout";
 import type { Lesson, LessonStep } from "./contract";
-import type { LessonLocale } from "./locale";
+import type { LessonLocale } from "../../study/locale";
 import type { LessonWorkspaceMode } from "./screen";
 import { lessonSectionTitle } from "./sections";
 import { LessonTimestamps } from "./timestamps";

@@ -12,8 +12,9 @@
 | `apps/web/src/catalog/` | TypeScript catalog adapter, structure search and tree shared by Anatomy and the lesson editor. |
 | `apps/web/src/viewer/` | Shared `StudySession`, `ViewerRuntime`, model loading and viewer controls. |
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
-| `apps/web/src/lessons/` | Lesson library, editor, player and host integration for drafts and archives. |
-| `apps/web/src/quiz/` | Separate copy of the library, editor and player for question sections and their 3D scenes. |
+| `apps/web/src/lessons/` | Lesson library, editor, player and reading progress. |
+| `apps/web/src/quiz/` | Quiz library, editor, player and question progress. |
+| `apps/web/src/study/` | Shared project format, image processing and storage, archive worker, and 3D view for Lessons and Quiz. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
@@ -24,7 +25,7 @@ The content and viewer WASM modules initialize independently in `apps/web/src/co
 
 ```text
 Anatomy and lesson editor → Catalog adapter → content WASM → core
-Anatomy and Lessons → StudySession → ViewerRuntime → viewer WASM → renderer
+Anatomy, Lessons and Quiz → StudySession → ViewerRuntime → viewer WASM → renderer
 Camera → MediaPipe worker → HandGestureController → StudySession
 ```
 

@@ -1,6 +1,6 @@
-import { lessonText } from "./contract";
-import type { LessonStep } from "./contract";
-import type { LessonLocale } from "./locale";
+import { lessonText } from "../../study/contract";
+import type { LessonStep } from "../../study/contract";
+import type { LessonLocale } from "../../study/locale";
 
 export function findLessonSection(steps: readonly LessonStep[], id: string | null | undefined) {
   return steps.findIndex(step => step.id === id);

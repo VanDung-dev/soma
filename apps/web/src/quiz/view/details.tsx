@@ -3,10 +3,10 @@ import { useLanguage } from "../../i18n";
 import type { Lesson } from "../shared/contract";
 import { LessonCoverMedia } from "../shared/cover";
 import { LessonDetailsContent } from "../shared/details";
-import { useLessonImages } from "../shared/image-context";
-import { lessonTextLanguage } from "../shared/locale";
-import type { LessonLocale } from "../shared/locale";
-import { lessonHtml } from "../shared/rich-text";
+import { useLessonImages } from "../../study/image-context";
+import { lessonTextLanguage } from "../../study/locale";
+import type { LessonLocale } from "../../study/locale";
+import { lessonHtml } from "../../study/rich-text";
 
 export function LessonReaderDetails({ lesson, locale: { language, fallback }, title, headingRef, ref, actions }: {
   lesson: Lesson;

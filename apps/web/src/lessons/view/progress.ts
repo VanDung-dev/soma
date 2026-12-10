@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { initialize_lesson_progress, lesson_playback, update_lesson_progress } from "../../content/content.js";
-import type { LessonStep } from "../shared/contract";
+import type { LessonStep } from "../../study/contract";
 import type { LessonReaderMode } from "../shared/screen";
 
 type ProgressAction = { kind: "jump"; stepId?: string } | { kind: "finish" } | { kind: "read"; stepId: string };

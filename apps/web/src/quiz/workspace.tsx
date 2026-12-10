@@ -7,7 +7,7 @@ import type { Language } from "../i18n";
 import { LessonEditor } from "./editor/editor";
 import type { LessonEditorExitHandle } from "./editor/editor";
 import type { Lesson } from "./shared/contract";
-import { LessonImageProvider } from "./shared/image-context";
+import { LessonImageProvider } from "../study/image-context";
 import { LessonScreen } from "./shared/screen";
 import { LessonPlayer } from "./view/player";
 
@@ -53,7 +53,7 @@ export function LessonWorkspace({ lesson, authoring, onBack }: {
   }
 
   return <LessonScreen mode={mode}>
-    <LessonImageProvider lesson={lesson}>
+    <LessonImageProvider lesson={lesson} variant="quiz">
       <LessonWorkspaceCatalog key={mode}>{render}</LessonWorkspaceCatalog>
     </LessonImageProvider>
   </LessonScreen>;

@@ -1,6 +1,6 @@
-import * as content from "../../content/content.js";
-import type { Language } from "../../i18n";
-import type { SceneView } from "../../viewer/contracts";
+import * as content from "../content/content.js";
+import type { Language } from "../i18n";
+import type { SceneView } from "../viewer/contracts";
 import { lessonTextLanguage } from "./locale.ts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";

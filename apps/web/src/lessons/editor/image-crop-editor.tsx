@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps, PointerEvent, ReactNode } from "react";
 import { useLanguage } from "../../i18n";
-import type { LessonImageCrop } from "../shared/contract";
+import type { LessonImageCrop } from "../../study/contract";
 import { clampImageCrop, defaultImageCrop, LessonCroppedImage } from "../shared/image-crop";
 import { LessonImageDialog, LessonImageDialogActions } from "./image-dialog";
 

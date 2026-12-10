@@ -1,7 +1,7 @@
 import { useEffectEvent, useState } from "react";
-import type { LessonImageStage } from "../shared/archive";
-import type { Lesson } from "../shared/contract";
-import { useLessonImages } from "../shared/image-context";
+import type { LessonImageStage } from "../../study/archive";
+import type { Lesson } from "../../study/contract";
+import { useLessonImages } from "../../study/image-context";
 import { defaultImageCrop, lessonMediaFields } from "../shared/image-crop";
 import type { LessonImageField } from "../shared/image-crop";
 

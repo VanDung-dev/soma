@@ -1,5 +1,5 @@
 import { useLanguage } from "../../i18n";
-import type { LessonImageStage } from "./archive";
+import type { LessonImageStage } from "../../study/archive";
 
 export function LessonImageProgress({ stage }: { stage: LessonImageStage }) {
   const { t } = useLanguage();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LessonImageCrop } from "./contract";
+import type { LessonImageCrop } from "../../study/contract";
 
 export const lessonMediaFields = {
   cover: { cropField: "coverCrop", frameAspect: 21 / 9 },

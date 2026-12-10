@@ -4,10 +4,10 @@ import { useLanguage } from "../../i18n";
 import { LineIcon } from "../../icons";
 import { AlertCard } from "../../pages/alert-card";
 import { LessonCoverMedia } from "../shared/cover";
-import type { Lesson } from "../shared/contract";
-import { lessonText } from "../shared/contract";
-import { lessonDisplayLocale } from "../shared/locale";
-import { lessonPlainText } from "../shared/rich-text";
+import type { Lesson } from "../../study/contract";
+import { lessonText } from "../../study/contract";
+import { lessonDisplayLocale } from "../../study/locale";
+import { lessonPlainText } from "../../study/rich-text";
 import "./library.css";
 
 const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
