@@ -25,6 +25,46 @@ fn draft_plan_preserves_previous_tables_and_checks_the_combined_budget() {
 }
 
 #[test]
+fn authored_labels_and_question_annotations_survive_storage_and_sharing() {
+    let mut lesson: Value = serde_json::from_str(&draft()).unwrap();
+    lesson["modelId"] = json!("bones");
+    let title = &lesson["title"];
+    let view = json!({
+        "camera":{"target":[1,2,3],"yaw":0,"pitch":0,"distance":4,"pan":[0,0]},
+        "explosion":30
+    });
+    lesson["steps"] = json!([
+        {"id":"read","kind":"text","title":title,"instruction":title,"labelIds":["jaw"]},
+        {"id":"model","kind":"observe","title":title,"instruction":title,"targetId":"jaw",
+            "modelTags":[{"structureId":"jaw","text":{"vi":"Ghi chú trên mô hình","en":"Note on the model"},
+            "position":{"x":0.25,"y":0.8}}]},
+        {"id":"quiz","kind":"observe","title":title,"instruction":title,"targetId":"jaw",
+            "singleQuestion":true,"questions":[{"id":"question","prompt":title,"explanation":title,
+            "choices":[{"id":"a","text":title},{"id":"b","text":{"vi":"Sai","en":"False"}}],"answerId":"a","view":view,
+            "notesAfterCheck":true,"notes":[
+                {"structureId":"jaw","text":{"vi":"Ghi chú của tác giả","en":"Author's note"},"position":{"x":1,"y":0}},
+                {"structureId":"atlas","text":{"vi":"","en":""}}
+            ]}]}
+    ]);
+    lesson::validate(&lesson, false).unwrap();
+    let mut invalid = lesson.clone();
+    invalid["steps"][1]["modelTags"][0]["position"]["x"] = json!(1.01);
+    assert!(lesson::validate(&invalid, true).is_err());
+    let plan = lessons::prepare_draft(lesson.clone(), None, 0).unwrap();
+    let mut restored: Value = serde_json::from_str(&plan.metadata).unwrap();
+    assert!(
+        lessons::hydrate_lesson_tables(&mut restored, plan.tables)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(restored["steps"], lesson["steps"]);
+
+    let bytes = Package::new(&lesson.to_string()).unwrap().export().unwrap();
+    let shared = Package::open("study.lesson.br", &bytes).unwrap();
+    assert_eq!(shared.lesson["steps"], lesson["steps"]);
+}
+
+#[test]
 fn imported_images_reuse_existing_assets_and_require_referenced_files() {
     let incoming = format!("images/{}.png", "a".repeat(64));
     let existing = format!("images/{}.webp", "b".repeat(64));

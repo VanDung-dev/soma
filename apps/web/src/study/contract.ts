@@ -8,14 +8,21 @@ export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
 export type LessonText = { vi: string; en: string; html?: ("vi" | "en")[] };
 export const emptyLessonText: LessonText = { vi: "", en: "" };
 export type LessonMode = "content" | "questions" | "content_questions";
+export type ModelTagPosition = { x: number; y: number };
+export type ModelTag = { structureId: string; text: Pick<LessonText, "vi" | "en">; position?: ModelTagPosition };
 export type LessonQuestion = {
   id: string;
   prompt: LessonText;
   choices: { id: string; text: LessonText }[];
   explanation: LessonText;
+  view?: SceneView;
+  notes?: ModelTag[];
+  notesAfterCheck?: boolean;
 } & ({ answerId: string; answerIds?: never } | { answerId?: never; answerIds: string[] });
 
-type StepContent = { id: string; title: LessonText; instruction: LessonText; showModel?: boolean; mode?: LessonMode; questions?: LessonQuestion[]; sceneRef?: string; questionRef?: string };
+type StepContent = { id: string; title: LessonText; instruction: LessonText; showModel?: boolean; mode?: LessonMode;
+  questions?: LessonQuestion[]; sceneRef?: string; questionRef?: string; labelIds?: string[]; singleQuestion?: boolean;
+  modelTags?: ModelTag[] };
 export type LessonScene = { modelIds?: string[]; targetId: string; visibleIds?: string[]; view?: SceneView };
 export type LessonStep = StepContent & ({ kind: "text" } | LessonScene & { kind: "observe" });
 export type LessonImageCrop = { zoom: number; x: number; y: number };
@@ -92,12 +99,13 @@ export function removeLessonChoice(question: LessonQuestion, choiceId: string): 
   return content.lesson_remove_choice(question, choiceId);
 }
 
-export function lessonQuestionDisplay({ id, prompt, explanation, choices, answerId, answerIds }: LessonQuestion, language: Language, fallback: boolean) {
+export function lessonQuestionDisplay({ id, prompt, explanation, choices, answerId, answerIds, view, notes, notesAfterCheck }: LessonQuestion,
+  language: Language, fallback: boolean) {
   const display = content.lesson_question_display({ choices, answerId, answerIds }, language, fallback) as {
     choices: [string, Language][]; answerIds: string[]; canSubmit: boolean;
   };
   const texts = new Map(choices.map(choice => [choice.id, choice.text]));
-  return { id, prompt, explanation, answerIds: display.answerIds, canSubmit: display.canSubmit,
+  return { id, prompt, explanation, view, notes, notesAfterCheck, answerIds: display.answerIds, canSubmit: display.canSubmit,
     choices: display.choices.map(([id, language]) => ({ id, label: texts.get(id)?.[language].trim() ?? "" })) };
 }
 

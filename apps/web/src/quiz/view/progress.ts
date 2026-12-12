@@ -41,9 +41,16 @@ export function useLessonProgress(lessonId: string, mode: LessonReaderMode, step
   const invalid = useMemo(() => [...issues.keys()], [issues]);
   const playback = useMemo(() => lesson_playback(progress, rules, invalid, preview) as Playback, [progress, rules, invalid, preview]);
 
-  function update(action: ProgressAction) {
-    const next = update_lesson_progress(latest.current, preview ? undefined : storedProgress(key), action);
-    if (next === undefined) return false;
+  function update(action: ProgressAction, finishSectionWhenCorrect = false) {
+    const updated = update_lesson_progress(latest.current, preview ? undefined : storedProgress(key), action);
+    if (updated === undefined) return false;
+    let next = updated;
+    if (finishSectionWhenCorrect && !preview && action.kind === "check_answers" && !issues.has(action.stepId)) {
+      const checked = lesson_playback(next, rules, invalid, false) as Playback;
+      if (steps[checked.index]?.id === action.stepId && !checked.awaitingAnswers && !checked.read) {
+        next = update_lesson_progress(next, undefined, { kind: "read", stepId: action.stepId }) ?? next;
+      }
+    }
     latest.current = next;
     let saved = false;
     if (!preview) {

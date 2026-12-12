@@ -1,5 +1,5 @@
-use ::renderer::{Camera, Explosion};
-use std::collections::HashSet;
+use ::renderer::{Bounds, Camera, Explosion};
+use std::collections::{HashMap, HashSet};
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
@@ -10,6 +10,33 @@ use super::util::{js_error, read};
 
 #[wasm_bindgen]
 impl AnatomyViewer {
+    pub fn structure_label_positions(&self, ids: Vec<String>) -> Vec<f32> {
+        let mut bounds: HashMap<&str, Option<Bounds>> =
+            ids.iter().map(|id| (id.as_str(), None)).collect();
+        for (index, part) in self.scene.parts.iter().enumerate() {
+            if part.active
+                && part.visible
+                && self.reconstruction.opacity(index) > 0.0
+                && let Some(current) = bounds.get_mut(part.source_id.as_str())
+            {
+                let part_bounds = part.bounds.translated(self.part_offset(index).into());
+                *current = Some(current.map_or(part_bounds, |other| other.union(part_bounds)));
+            }
+        }
+        let project = self.camera.screen_projection();
+        let [left, top, width, height] = self.layout_frame;
+        ids.iter()
+            .flat_map(|id| {
+                bounds[id.as_str()]
+                    .and_then(|part| project(part.center()))
+                    .filter(|[x, y]| {
+                        *x >= left && *x <= left + width && *y >= top && *y <= top + height
+                    })
+                    .unwrap_or([f32::NAN; 2])
+            })
+            .collect()
+    }
+
     pub fn background(canvas: HtmlCanvasElement) -> Result<AnatomyViewer, JsValue> {
         let mut viewer = Self::build(
             canvas,

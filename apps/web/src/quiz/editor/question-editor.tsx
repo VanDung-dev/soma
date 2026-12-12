@@ -5,17 +5,19 @@ import { lessonQuestionDisplay, removeLessonChoice, selectLessonAnswer, updateLe
 import { LessonAnswerControl } from "../shared/answer-control";
 import { newLessonId } from "../shared/source";
 import { useLessonConfirm } from "../shared/confirm";
+import type { SceneView } from "../../viewer/contracts";
 
 function newLessonQuestion(): LessonQuestion {
   return { id: newLessonId(), prompt: { vi: "", en: "" }, explanation: { vi: "", en: "" }, answerId: "",
     choices: Array.from({ length: 2 }, () => ({ id: newLessonId(), text: { vi: "", en: "" } })) };
 }
 
-export function LessonQuestionEditor({ questions, locale, onChange, label }: {
+export function LessonQuestionEditor({ questions, locale, onChange, label, captureView }: {
   questions: LessonQuestion[];
   locale: Language;
   onChange: (questions: LessonQuestion[]) => void;
   label?: string;
+  captureView?: () => SceneView | undefined;
 }) {
   const t = (key: MessageKey, values?: MessageValues) => translateMessage(key, locale, values);
   const confirm = useLessonConfirm();
@@ -54,6 +56,14 @@ export function LessonQuestionEditor({ questions, locale, onChange, label }: {
           <textarea value={question.explanation[locale]} lang={locale} onChange={event => update({ ...question,
             explanation: { ...question.explanation, [locale]: event.target.value } })} />
         </label>
+        {captureView && <div className="quiz-question-view">
+          <button type="button" className="quiz-button" onClick={() => {
+            const view = captureView();
+            if (view) update({ ...question, view });
+          }}>{t(question.view ? "quiz.replaceQuestionView" : "quiz.saveQuestionView")}</button>
+          {question.view && <button type="button" className="quiz-button"
+            onClick={() => update({ ...question, view: undefined })}>{t("quiz.removeQuestionView")}</button>}
+        </div>}
         <button className="quiz-button" onClick={async () => {
           if (await confirm(t("lessons.confirmRemoveQuestion"), t("lessons.removeQuestion"))) onChange(questions.filter(value => value.id !== question.id));
         }}>{t("lessons.removeQuestion")}</button>

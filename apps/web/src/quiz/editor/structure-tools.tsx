@@ -1,15 +1,17 @@
 import { useMemo } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Catalog } from "../../catalog/types";
 import type { StudySession, StudyState } from "../../viewer/session";
 import { useLanguage } from "../../i18n";
 
-export function LessonStructureTools({ catalog, session, state, ids, detailsHost }: {
+export function LessonStructureTools({ catalog, session, state, ids, detailsHost, partDetails }: {
   catalog: Catalog;
   session: StudySession;
   state: Readonly<StudyState>;
   ids: string[];
   detailsHost?: HTMLElement | null;
+  partDetails?: (id: string) => ReactNode;
 }) {
   const { language, t } = useLanguage();
   const id = state.readingId;
@@ -36,6 +38,7 @@ export function LessonStructureTools({ catalog, session, state, ids, detailsHost
           onClick={() => session.focus([part.source_id])}>{t("lessons.isolatePart")}</button>
       </div>}
       {isolated && <button className="quiz-button quiz-restore-region" type="button" onClick={restoreRegion}>{t("lessons.restoreRegion")}</button>}
+      {partDetails?.(part.source_id)}
     </section>;
 
   return <div className="quiz-structure-tools">

@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import type { Ref } from "react";
 import { useLanguage } from "../../i18n";
 import type { LessonQuestionDisplay } from "../shared/contract";
 import type { LessonLocale } from "../../study/locale";
@@ -32,13 +33,16 @@ export function useLessonQuestionAttempt(stepId: string, questions: readonly Les
   };
 }
 
-export function LessonQuestions({ stepId, questions, locale: { language, fallback }, disabled, attempt, imageUrls = noImages }: {
+export function LessonQuestions({ stepId, questions, locale: { language, fallback }, disabled, attempt, imageUrls = noImages,
+  firstQuestionIndex = 0, headingRef }: {
   stepId: string;
   questions: readonly LessonQuestionDisplay[];
   locale: LessonLocale;
   disabled: boolean;
   attempt: ReturnType<typeof useLessonQuestionAttempt>;
   imageUrls?: Map<string, string>;
+  firstQuestionIndex?: number;
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const { t } = useLanguage();
   const headingPrefix = useId();
@@ -56,7 +60,9 @@ export function LessonQuestions({ stepId, questions, locale: { language, fallbac
       const prompt = lessonText(question.prompt, language, fallback);
       const explanation = revealed ? lessonHtml(question.explanation, language, imageUrls, fallback).trim() : "";
       return <section className="quiz-question" key={key} aria-labelledby={headingId}>
-        <h3 id={headingId}>{t("lessons.questionNumber", { number: index + 1 })}</h3>
+        <h3 id={headingId} ref={index === 0 ? headingRef : undefined} tabIndex={headingRef ? -1 : undefined}>
+          {t("lessons.questionNumber", { number: firstQuestionIndex + index + 1 })}
+        </h3>
         <fieldset className="quiz-choices" disabled={disabled || checked || !canSubmit} aria-labelledby={prompt ? undefined : headingId}
           aria-describedby={multiple ? `${headingId}-hint` : undefined}>
           {prompt && <legend>{prompt}</legend>}

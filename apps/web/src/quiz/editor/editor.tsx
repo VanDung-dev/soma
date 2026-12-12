@@ -4,7 +4,8 @@ import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { emptyLessonText, LessonValidationError, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson } from "../shared/contract";
-import type { Lesson, LessonScene, LessonStep } from "../shared/contract";
+import type { Lesson, LessonQuestion, LessonScene, LessonStep, ModelTag } from "../shared/contract";
+import { sectionModelTags } from "../../study/model-tags";
 import { EditorScene, resolveEditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
@@ -17,6 +18,7 @@ import { useLessonSceneVisibleIds } from "../../study/viewer";
 import { LessonOutline } from "./outline";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { useLessonConfirm } from "../shared/confirm";
+import { LessonAnswerControl } from "../shared/answer-control";
 import { lessonDisplayLocale } from "../../study/locale";
 import { restoreSavedScene } from "./saved-scene";
 
@@ -52,6 +54,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const [exporting, setExporting] = useState(false);
   const { imageUpload, imageUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
   const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
+  const [tagQuestionId, setTagQuestionId] = useState<string>();
   const [orderStatus, setOrderStatus] = useState("");
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
@@ -72,9 +75,11 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     }
   }, [draft.languages, editorLanguage]);
   useEffect(() => { setDraft(lesson); }, [lesson]);
-  useEffect(() => { setModelSettingsOpen(false); setSettingsScene(undefined); settingsSceneDirty.current = false; }, [selected]);
+  useEffect(() => { setModelSettingsOpen(false); setSettingsScene(undefined); setTagQuestionId(undefined); settingsSceneDirty.current = false; }, [selected]);
   const index = findLessonSection(draft.steps, selected);
   const { step: active, previous: previousStep, next: nextStep, position } = lessonSectionAt(draft.steps, index);
+  const tagQuestions = active?.singleQuestion ? active.questions ?? [] : [];
+  const tagQuestion = tagQuestions.find(question => question.id === tagQuestionId);
   const primaryModelId = draft.modelIds?.[0] || draft.modelId;
   const scene = useMemo(() => resolveEditorScene(draft, index), [draft, index]);
   const modelIds = catalog.lessonSceneModels(draft, scene);
@@ -140,6 +145,18 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       : step) };
   }
 
+  function captureQuestionView() {
+    const view = sceneHandle.current?.capture()?.view;
+    if (!view) {
+      setError(t("lessons.sceneSaveUnavailable"));
+      return;
+    }
+    setError("");
+    setSceneDirty(false);
+    setResetVersion(value => value + 1);
+    return view;
+  }
+
   function stageSceneDraft() {
     let next = captureSceneDraft();
     if (next && sceneDirty) {
@@ -167,6 +184,21 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     }
     const next = { ...draft, steps: draft.steps.map(step => step.id === value.id ? nextValue : step) };
     return stage(next);
+  }
+
+  function updateTagQuestion(updated: LessonQuestion) {
+    if (!active) return;
+    updateActive({ ...active, questions: tagQuestions.map(question => question.id === updated.id ? updated : question) });
+  }
+
+  function updateModelTags(tags: ModelTag[]) {
+    if (!active) return;
+    if (tagQuestion) {
+      updateTagQuestion({ ...tagQuestion, notes: tags.length ? tags : undefined,
+        notesAfterCheck: tags.length ? tagQuestion.notesAfterCheck : undefined });
+    } else {
+      updateActive({ ...active, modelTags: tags });
+    }
   }
 
   function hideSceneStructures(ids: string[]) {
@@ -371,6 +403,10 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settingsScene ? settingsScene.view : scene?.view }}
       sectionId={active?.id ?? draft.id} sceneRef={sceneHandle}
       revealPart={revealPart}
+      tagAuthoring={active && showModel && !modelSettingsOpen
+        ? { tags: tagQuestion ? tagQuestion.notes ?? [] : sectionModelTags(active), language: editorLanguage,
+          onChange: updateModelTags, questions: tagQuestions, question: tagQuestion,
+          onSelect: setTagQuestionId, onQuestionChange: updateTagQuestion } : undefined}
       onHideStructures={ids => modelSettingsOpen ? updateSettingsVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
       onSceneChange={() => {
         editRevision.current++;
@@ -440,8 +476,16 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
         {active?.questionRef && <p className="model-status model-error" role="status">{t("lessons.questionFileUnavailable")}</p>}
-        {active && <LessonQuestionEditor key={active.id} questions={active.questions ?? []} locale={editorLanguage}
-          onChange={questions => updateActive({ ...active, mode: "questions", questions, questionRef: undefined })} />}
+        {active && <>
+          <label className="quiz-question-layout">
+            <LessonAnswerControl multiple checked={!!active.singleQuestion}
+              onChange={event => updateActive({ ...active, singleQuestion: event.target.checked || undefined })} />
+            {t("quiz.singleQuestion")}
+          </label>
+          <LessonQuestionEditor key={active.id} questions={active.questions ?? []} locale={editorLanguage}
+            captureView={active.singleQuestion && showModel && !active.sceneRef ? captureQuestionView : undefined}
+            onChange={questions => updateActive({ ...active, mode: "questions", questions, questionRef: undefined })} />
+        </>}
         {!draft.steps.length && <>
           <LessonStepNavigation actions={<button type="button" className="quiz-button" onClick={add}>{t("lessons.addStep")}</button>} />
           <p className="quiz-document-hint">{t("quiz.firstSection")}</p>

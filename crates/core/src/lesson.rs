@@ -390,6 +390,26 @@ fn valid_question_answer(question: &Value, choices: &HashSet<&str>) -> bool {
     question["answerId"].is_string()
 }
 
+fn model_tags(value: &Value) -> bool {
+    let mut anchors = HashSet::new();
+    value.as_array().is_some_and(|notes| {
+        notes.iter().all(|note| {
+            note["structureId"]
+                .as_str()
+                .is_some_and(|id| !id.trim().is_empty() && anchors.insert(id))
+                && note["text"].get("html").is_none()
+                && localized(&note["text"], false)
+                && note.get("position").is_none_or(|position| {
+                    ["x", "y"].into_iter().all(|axis| {
+                        position[axis]
+                            .as_f64()
+                            .is_some_and(|coordinate| (0.0..=1.0).contains(&coordinate))
+                    })
+                })
+        })
+    })
+}
+
 pub fn questions(value: &Value, required: bool) -> bool {
     let Some(questions) = value.as_array() else {
         return false;
@@ -404,6 +424,11 @@ pub fn questions(value: &Value, required: bool) -> bool {
             && ids.insert(question["id"].as_str().unwrap())
             && localized(&question["prompt"], required)
             && localized(&question["explanation"], false)
+            && question.get("view").is_none_or(view)
+            && question.get("notes").is_none_or(model_tags)
+            && question
+                .get("notesAfterCheck")
+                .is_none_or(Value::is_boolean)
             && question["choices"].as_array().is_some_and(|items| {
                 items.iter().all(|choice| {
                     choice["id"]
@@ -490,6 +515,9 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
             || step
                 .get("showModel")
                 .is_some_and(|value| !value.is_boolean())
+            || step
+                .get("singleQuestion")
+                .is_some_and(|value| !value.is_boolean())
             || step.get("sceneRef").is_some() && !has_scene_ref(step)
             || step.get("questionRef").is_some() && !has_question_ref(step)
         {
@@ -510,16 +538,23 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
                 format!("Step {number} needs complete questions, choices and correct answers."),
             ));
         }
-        if step["kind"] != "text"
-            && (!scene(step)
-                || !draft
-                    && !has_scene_ref(step)
-                    && step["showModel"] != false
-                    && !has_empty_model_selection(step)
-                    && (step["targetId"] == ""
-                        || step.get("modelIds").is_none()
-                            && lesson["modelId"] == ""
-                            && lesson["modelIds"].as_array().is_none_or(Vec::is_empty)))
+        let invalid_tags = step
+            .get("modelTags")
+            .is_some_and(|value| !model_tags(value))
+            || step.get("labelIds").is_some_and(|labels| {
+                !strings(labels) || labels.as_array().unwrap().iter().any(|id| id == "")
+            });
+        if invalid_tags
+            || step["kind"] != "text"
+                && (!scene(step)
+                    || !draft
+                        && !has_scene_ref(step)
+                        && step["showModel"] != false
+                        && !has_empty_model_selection(step)
+                        && (step["targetId"] == ""
+                            || step.get("modelIds").is_none()
+                                && lesson["modelId"] == ""
+                                && lesson["modelIds"].as_array().is_none_or(Vec::is_empty)))
         {
             return Err(error(
                 "target",

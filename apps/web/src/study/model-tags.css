@@ -1,0 +1,55 @@
+.model-tags { position: absolute; inset: 0; container-type: size; pointer-events: none; overflow: clip; }
+.model-focus-frame:has(.model-tag-anchor[data-moving="true"]) { z-index: 4; }
+.model-tag-anchor {
+  --tag-color: var(--text);
+  --tag-width: min(13rem, 32cqi);
+  --tag-target-x: calc(var(--model-tag-inset) + var(--tag-width));
+  --tag-target-y: calc(var(--tag-slot) * 100cqh);
+  --tag-line-x: calc(var(--tag-target-x) - var(--anchor-x) * 100cqi);
+  --tag-line-y: calc(var(--tag-target-y) - var(--anchor-y) * 100cqh);
+  position: absolute; width: 0; height: 0;
+}
+.model-tag-anchor[data-end="true"] { --tag-target-x: calc(100cqi - var(--model-tag-inset) - var(--tag-width)); }
+.model-tag-anchor[data-placed="true"] {
+  --tag-target-x: calc(var(--model-tag-inset) + var(--tag-x) * (100cqi - 2 * var(--model-tag-inset)));
+  --tag-target-y: calc(var(--model-tag-inset) + var(--tag-y) * (100cqh - 2 * var(--model-tag-inset)));
+}
+.model-tag-anchor[data-selected="true"] { --tag-color: var(--accent); z-index: 1; }
+.model-tag-anchor:has(.model-tag:is(:hover, :focus-visible)) { z-index: 2; }
+.model-tag-anchor[data-moving="true"] { z-index: 3; }
+.model-tag-anchor::before, .model-tag-anchor::after {
+  content: ""; position: absolute; left: 0; top: 0; pointer-events: none;
+}
+.model-tag-anchor::before {
+  width: hypot(var(--tag-line-x), var(--tag-line-y)); height: 1px;
+  background: var(--tag-color); box-shadow: 0 1px var(--surface);
+  transform-origin: left center; transform: rotate(atan2(var(--tag-line-y), var(--tag-line-x)));
+}
+.model-tag-anchor::after {
+  width: 7px; height: 7px; translate: -50% -50%; border: 1px solid var(--tag-color);
+  border-radius: var(--pill-radius); background: var(--surface);
+}
+.model-tag {
+  position: absolute; left: calc(var(--tag-line-x) - var(--tag-width)); top: var(--tag-line-y);
+  translate: 0 -50%; inline-size: var(--tag-width);
+  max-block-size: min(120px, calc(100cqh / var(--tag-count) - 4px)); overflow: auto; padding: 4px 8px;
+  border: 1px solid var(--line-hover); border-radius: var(--control-radius); background: var(--surface);
+  color: var(--tag-color); font: 600 12px/1.4 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere;
+  text-align: start; pointer-events: auto; cursor: pointer;
+}
+.model-tag-anchor[data-end="true"] .model-tag { left: var(--tag-line-x); }
+.model-tag-anchor[data-placed="true"] .model-tag {
+  left: var(--tag-line-x); translate: calc(-100% * var(--tag-x)) calc(-100% * var(--tag-y));
+}
+.model-tag:hover { background: var(--control-hover); }
+.model-tag[data-editable="true"] { cursor: grab; touch-action: none; user-select: none; }
+.model-tag-anchor[data-moving="true"] .model-tag { cursor: grabbing; }
+.model-tag-note { display: block; margin-top: 2px; color: var(--muted-dark); font-weight: 400; }
+.model-tag-editor, .model-tag-editor > label { display: grid; gap: 4px; min-width: 0; }
+.model-tag-editor { font: 12px/1.4 var(--font-ui); }
+.model-tag-editor textarea {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 50px; resize: vertical; padding: 4px 6px;
+  border: 1px solid var(--line); border-radius: var(--control-radius);
+  background: var(--surface); color: var(--text); font: inherit;
+}
+.model-tag-editor textarea:focus-visible { background: var(--selected-bg); }

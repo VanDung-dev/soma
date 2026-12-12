@@ -503,4 +503,15 @@ impl Camera {
             self.radius * 100.0,
         ) * glam::camera::rh::view::look_at_mat4(self.eye(), self.target, self.light_basis().y_axis)
     }
+
+    pub fn screen_projection(&self) -> impl Fn(Vec3) -> Option<[f32; 2]> {
+        let matrix = self.matrix();
+        move |point| {
+            let clip = matrix * point.extend(1.0);
+            if !clip.is_finite() || clip.w <= 0.0 || clip.z.abs() > clip.w {
+                return None;
+            }
+            Some([0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w])
+        }
+    }
 }

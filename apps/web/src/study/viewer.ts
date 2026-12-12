@@ -16,7 +16,7 @@ export function useLessonSceneVisibleIds(catalog: Catalog, scene?: Pick<LessonSc
     [catalog, targetId, visibleIds]);
 }
 
-export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable = true, sectionId, resetVersion, authoring }: {
+export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable = true, sectionId, resetVersion, authoring, labelIds }: {
   catalog: Catalog;
   modelIds: readonly string[];
   scene?: Pick<LessonScene, "targetId" | "visibleIds" | "view">;
@@ -24,6 +24,7 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   sceneUsable?: boolean;
   sectionId?: string | null;
   resetVersion?: number;
+  labelIds?: readonly string[];
   authoring?: { onHide: (ids: string[]) => void; onCameraChange?: () => void };
 }) {
   const [graphics] = useGraphicsSettings();
@@ -31,6 +32,7 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   const focusFrame = useRef<HTMLDivElement>(null);
   const orientation = useRef<OrientationAxesHandle>(null);
   const runtime = useRef<ViewerRuntime | null>(null);
+  const labelNodes = useRef(new Map<string, HTMLElement>());
   const [fps, setFps] = useState(0);
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
@@ -67,6 +69,28 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
       onSnap: setSnapTarget,
       onFps: setFps,
       onOrientation: axes => orientation.current?.update(axes),
+      onStructureLabels: (ids, positions) => {
+        const frame = viewportFrame?.getBoundingClientRect();
+        const area = canvasHost.getBoundingClientRect();
+        ids.forEach((id, index) => {
+          const node = labelNodes.current.get(id);
+          if (!node) return;
+          const projectedX = positions[index * 2];
+          const projectedY = positions[index * 2 + 1];
+          if (!frame?.width || !frame.height || projectedX === undefined || projectedY === undefined
+            || !Number.isFinite(projectedX) || !Number.isFinite(projectedY)) {
+            node.hidden = true;
+            return;
+          }
+          const x = (area.left + projectedX * area.width - frame.left) / frame.width;
+          const y = (area.top + projectedY * area.height - frame.top) / frame.height;
+          node.style.setProperty("--anchor-x", String(x));
+          node.style.setProperty("--anchor-y", String(y));
+          node.style.left = `${x * 100}%`;
+          node.style.top = `${y * 100}%`;
+          node.hidden = false;
+        });
+      },
       canSeparate: () => false,
       canSelect,
       preserveCameraOnResize: true,
@@ -87,6 +111,9 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
       if (runtime.current === viewer) runtime.current = null;
     };
   }, [session]);
+  useEffect(() => {
+    runtime.current?.setStructureLabels(visible && labelIds ? labelIds : []);
+  }, [visible, labelIds, session]);
   useEffect(() => {
     const viewer = runtime.current;
     if (!viewer) return;
@@ -116,6 +143,6 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
     return () => cancelAnimationFrame(animation);
   }, [ready, visible, sceneUsable, editing, applyScene, sectionId, resetVersion, session, state.structureIds]);
 
-  return { host, focusFrame, orientation, showAxes: graphics.showAxes, fps: graphics.showFps ? fps : undefined,
+  return { host, focusFrame, orientation, labelNodes, showAxes: graphics.showAxes, fps: graphics.showFps ? fps : undefined,
     session, state, hold, snapTarget, ids, ready, sceneFailed, resize, applyScene };
 }

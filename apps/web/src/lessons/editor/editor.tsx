@@ -4,7 +4,8 @@ import type { Catalog, LessonSceneVisibilityEdit } from "../../catalog/types";
 import { translateMessage, useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
 import { emptyLessonText, LessonValidationError, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, readLesson } from "../../study/contract";
-import type { Lesson, LessonScene, LessonStep } from "../../study/contract";
+import type { Lesson, LessonScene, LessonStep, ModelTag } from "../../study/contract";
+import { sectionModelTags } from "../../study/model-tags";
 import { EditorScene, resolveEditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
@@ -170,6 +171,10 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     }
     const next = { ...draft, steps: draft.steps.map(step => step.id === value.id ? nextValue : step) };
     return stage(next);
+  }
+
+  function updateModelTags(modelTags: ModelTag[]) {
+    if (active) updateActive({ ...active, modelTags });
   }
 
   function hideSceneStructures(ids: string[]) {
@@ -364,6 +369,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const hasModel = displayModelIds.length > 0 && displayModelIds.some(id => catalog.roots.some(model => model.id === id));
   const showModel = !!active && active.showModel !== false && hasModel;
   const renderScene = showModel || (modelSettingsOpen && hasModel);
+  const tags = useMemo(() => active ? sectionModelTags(active) : [], [active]);
   const loadedModelIds = [...new Set([...catalog.lessonModels(draft), ...displayModelIds])];
   const previousScene = previousStep?.kind === "text" ? lessonSceneStep(draft, index - 1) : previousStep;
   const savedIndex = findLessonSection(saved.steps, active?.id);
@@ -379,6 +385,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settingsScene ? settingsScene.view : scene?.view }}
       sectionId={active?.id ?? draft.id} sceneRef={sceneHandle}
       revealPart={revealPart}
+      tagAuthoring={active && showModel && !modelSettingsOpen
+        ? { tags, language: editorLanguage, onChange: updateModelTags } : undefined}
       onHideStructures={ids => modelSettingsOpen ? updateSettingsVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
       onSceneChange={() => {
         editRevision.current++;
@@ -448,6 +456,17 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
         {active && <div className="lesson-step-tab-panel" key={active.id}>{instructionEditor}</div>}
+        {!!tags.length && <details className="lesson-label-editor">
+          <summary>{t("study.modelTags")}</summary>
+          <ul>{tags.map(({ structureId: id }) => {
+            const names = catalog.detail(id)?.names;
+            const name = names?.[editorLanguage] || names?.[editorLanguage === "vi" ? "en" : "vi"] || id;
+            return <li key={id}><span>{name}</span>
+              <button type="button" className="lesson-button" aria-label={t("study.removeNamedModelTag", { name })}
+                onClick={() => updateModelTags(tags.filter(tag => tag.structureId !== id))}>{t("study.removeModelTag")}</button>
+            </li>;
+          })}</ul>
+        </details>}
         {!draft.steps.length && <>
           <LessonStepNavigation actions={<button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>} />
           <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>

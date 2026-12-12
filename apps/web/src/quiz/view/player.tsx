@@ -14,6 +14,7 @@ import { useLessonImages } from "../../study/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { LessonReaderDetails } from "./details";
 import { useLessonProgress } from "./progress";
+import { displayModelTags, ModelTags, sectionModelTags } from "../../study/model-tags";
 
 type LessonPlayerProps = {
   lesson: Lesson;
@@ -35,10 +36,13 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const modelIds = useMemo(() => catalog.lessonModels(lesson), [catalog, lesson]);
   const modelMembers = useMemo(() => [...new Set(modelIds.flatMap(id => catalog.members(id)))], [catalog, modelIds]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const questionHeading = useRef<HTMLHeadingElement>(null);
   const reader = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const modelId = useId();
   const [modelCollapsed, setModelCollapsed] = useState(false);
+  const [tagsVisible, setTagsVisible] = useState(true);
+  const [questionBySection, setQuestionBySection] = useState(() => new Map<string, string>());
   const [compact, setCompact] = useState(false);
   const issues = useMemo(() => lessonPreviewIssues(lesson, modelMembers, id => catalog.members(id)), [catalog, lesson, modelMembers]);
   const display = useMemo(() => lesson.steps.map(step => {
@@ -54,21 +58,44 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
   const issue = issues.get(step.id);
   const nextDescription = awaitingAnswers ? t("lessons.answersRequired") : undefined;
-  const scene = useMemo(() => lessonSceneStep(lesson, complete ? 0 : index), [complete, index, lesson]);
+  const questions = showQuestions ? display[index]?.questions ?? [] : [];
+  const singleQuestion = step.singleQuestion && !complete;
+  let questionIndex = 0;
+  if (singleQuestion) {
+    const remembered = questions.findIndex(question => question.id === questionBySection.get(step.id));
+    const correct = new Set(correctQuestions);
+    questionIndex = remembered >= 0 ? remembered : Math.max(0, questions.findIndex(question => !correct.has(question.id)));
+  }
+  const currentQuestion = singleQuestion ? questions[questionIndex] : undefined;
+  const presented = currentQuestion ? [currentQuestion] : questions;
+  const attempt = useLessonQuestionAttempt(currentQuestion ? `${step.id}/${currentQuestion.id}` : step.id, presented, correctQuestions);
+  const sectionScene = useMemo(() => lessonSceneStep(lesson, complete ? 0 : index), [complete, index, lesson]);
+  const questionView = currentQuestion?.view;
+  const scene = useMemo(() => sectionScene && questionView ? { ...sectionScene, view: questionView } : sectionScene, [sectionScene, questionView]);
   const showStepModel = !showDetails && usesModel && !!scene;
   const modelVisible = showStepModel && (!compact || !modelCollapsed);
   const sceneUsable = useMemo(() => {
-    if (!scene) return false;
+    if (!sectionScene) return false;
     try {
-      validateLessonTargets({ ...lesson, steps: [{ ...scene, kind: "observe" }] }, modelMembers, id => catalog.members(id));
+      validateLessonTargets({ ...lesson, steps: [{ ...sectionScene, kind: "observe" }] }, modelMembers, id => catalog.members(id));
       return true;
     } catch { return false; }
-  }, [catalog, lesson, scene, modelMembers]);
-  const questions = showQuestions ? display[index]?.questions ?? [] : [];
-  const attempt = useLessonQuestionAttempt(step.id, questions, correctQuestions);
+  }, [catalog, lesson, sectionScene, modelMembers]);
+  const tags = useMemo(() => {
+    if (complete) return [];
+    const visible = new Map(sectionModelTags(step).map(tag => [tag.structureId, tag]));
+    for (const tag of currentQuestion?.notes ?? []) {
+      if (currentQuestion?.notesAfterCheck && !attempt.checked) visible.delete(tag.structureId);
+      else visible.set(tag.structureId, tag);
+    }
+    return displayModelTags([...visible.values()], catalog, contentLanguage, fallback);
+  }, [complete, step, currentQuestion, attempt.checked, catalog, contentLanguage, fallback]);
+  const tagsAvailable = modelVisible && sceneUsable && tags.length > 0;
+  const tagIds = useMemo(() => tagsAvailable && tagsVisible ? tags.map(tag => tag.structureId) : undefined,
+    [tagsAvailable, tagsVisible, tags]);
   const questionsDisabled = !preview && !!issue;
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
-    sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable });
+    sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds: tagIds });
   const { state, ready, sceneFailed, resize, applyScene } = viewer;
   const modelMissing = modelIds.some(id => !catalog.roots.some(root => root.id === id));
 
@@ -87,6 +114,12 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
     heading.current?.focus({ preventScroll: true });
   }, [index, complete, showDetails]);
 
+  useEffect(() => {
+    if (showDetails || !currentQuestion) return;
+    reader.current?.scrollTo(0, 0);
+    questionHeading.current?.focus({ preventScroll: true });
+  }, [showDetails, currentQuestion, step.id]);
+
   function move(next: number) {
     if (rows[next]?.locked) return;
     if (updateProgress({ kind: "jump", stepId: lesson.steps[next]?.id })) setDetailsOpen(false);
@@ -97,19 +130,26 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
     else move(index);
   }
 
+  function showQuestion(id: string) {
+    if (questionBySection.get(step.id) !== id) {
+      setQuestionBySection(current => new Map(current).set(step.id, id));
+    }
+  }
+
   function checkOrRetry() {
+    if (currentQuestion) showQuestion(currentQuestion.id);
     if (attempt.checked) {
-      updateProgress({ kind: "reset_answers", stepId: step.id });
-      attempt.reset();
+      const reset = currentQuestion
+        ? updateProgress({ kind: "check_answers", stepId: step.id,
+          answers: [{ questionId: currentQuestion.id, answerIds: currentQuestion.answerIds, choiceIds: [] }] })
+        : updateProgress({ kind: "reset_answers", stepId: step.id });
+      if (reset) attempt.reset();
       return;
     }
-    const answers = questions.filter(question => question.canSubmit).map(({ id, answerIds }) => ({
+    const answers = presented.filter(question => question.canSubmit).map(({ id, answerIds }) => ({
       questionId: id, answerIds, choiceIds: attempt.selections.get(id) ?? [],
     }));
-    if (!updateProgress({ kind: "check_answers", stepId: step.id, answers })) return;
-    if (!preview && !read && answers.every(answer => answer.answerIds.length === answer.choiceIds.length
-      && answer.answerIds.every(id => answer.choiceIds.includes(id)))) updateProgress({ kind: "read", stepId: step.id });
-    attempt.check();
+    if (updateProgress({ kind: "check_answers", stepId: step.id, answers }, true)) attempt.check();
   }
 
   const hasStep = !showDetails && !complete;
@@ -147,14 +187,20 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
             indicator: <span className="quiz-outline-status" data-read={itemRead || undefined} aria-hidden="true" /> };
         }} />
     </LessonOutlinePanel>}
-    scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible} hud={{
+    scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
+      overlay={tagIds && !state.error && !sceneFailed && <ModelTags tags={tags} viewer={viewer} />}
+      hud={{
       className: "quiz-player-hud", variant: "quiz", totalSystems: modelIds.length, showProgress: !modelMissing,
       status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>
         : sceneFailed ? <p className="model-status model-error" role="alert">{t("lessons.targetError")}</p>
         : undefined,
       afterStatus: !state.building && !state.error && !sceneUsable && <p className="model-status" role="status">{t("lessons.targetError")}</p>,
-      actions: <button className="quiz-button quiz-player-reset" disabled={!ready || !sceneUsable}
-        onClick={applyScene}>{t("lessons.resetStudyScene")}</button>,
+      actions: <>
+        {tagsAvailable && <button type="button" className="quiz-button" aria-expanded={tagsVisible} disabled={!ready}
+          onClick={() => setTagsVisible(value => !value)}>{t(tagsVisible ? "study.hideModelTags" : "study.showModelTags")}</button>}
+        <button className="quiz-button quiz-player-reset" disabled={!ready || !sceneUsable}
+          onClick={applyScene}>{t("lessons.resetStudyScene")}</button>
+      </>,
     }} />}
     document={showDetails ? <LessonContentPanel className="quiz-reader-details" aria-labelledby="quiz-details-title">
         <LessonReaderDetails lesson={lesson} locale={locale}
@@ -191,13 +237,22 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
         {issue && <p className="model-status quiz-preview-issue" role="status">{t(`lessons.validation.${issue.reason}`, { step: issue.step })}</p>}
         </>}
         <div className="quiz-reader-questions" hidden={complete || !questions.length}>
-          <LessonQuestions stepId={step.id} questions={questions} locale={locale} disabled={questionsDisabled} attempt={attempt} imageUrls={images.urls} />
+          <LessonQuestions stepId={step.id} questions={presented} locale={locale} disabled={questionsDisabled} attempt={attempt} imageUrls={images.urls}
+            firstQuestionIndex={currentQuestion ? questionIndex : 0} headingRef={currentQuestion ? questionHeading : undefined} />
         </div>
         </div>
-        {!complete && questions.length > 0 && <div className="quiz-question-actions">
+        {!complete && presented.length > 0 && <div className="quiz-question-actions">
+          {currentQuestion && <nav className="quiz-question-navigation" aria-label={t("quiz.questionNavigation")}>
+            <button type="button" className="quiz-button" aria-label={t("quiz.previousQuestion")} disabled={questionIndex === 0}
+              onClick={() => showQuestion(questions[questionIndex - 1]!.id)}>{t("lessons.previous")}</button>
+            <span aria-live="polite">{t("quiz.questionPosition", { current: questionIndex + 1, total: questions.length })}</span>
+            <button type="button" className="quiz-button" aria-label={t("quiz.nextQuestion")} disabled={questionIndex + 1 >= questions.length}
+              onClick={() => showQuestion(questions[questionIndex + 1]!.id)}>{t("lessons.next")}</button>
+          </nav>}
           <button type="button" className="quiz-button quiz-primary"
-            disabled={questionsDisabled || !questions.some(question => question.canSubmit)}
-            onClick={checkOrRetry}>{t(attempt.checked ? "lessons.redoQuestions" : "lessons.check")}</button>
+            disabled={questionsDisabled || !presented.some(question => question.canSubmit)
+              || (!!currentQuestion && !attempt.checked && !attempt.selections.get(currentQuestion.id)?.length)}
+            onClick={checkOrRetry}>{t(attempt.checked ? currentQuestion ? "quiz.retryQuestion" : "lessons.redoQuestions" : "lessons.check")}</button>
         </div>}
       </LessonContentPanel>}
   />;
