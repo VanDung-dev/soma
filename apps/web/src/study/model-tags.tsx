@@ -1,7 +1,7 @@
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent, RefObject } from "react";
 import type { Catalog } from "../catalog/types";
-import { useLanguage } from "../i18n";
+import { translateMessage, useLanguage } from "../i18n";
 import type { Language } from "../i18n";
 import { lessonTextLanguage } from "./locale";
 import type { useLessonViewer } from "./viewer";
@@ -22,14 +22,12 @@ export function sectionModelTags(step: Pick<LessonStep, "modelTags" | "labelIds"
   return step.modelTags ?? step.labelIds?.map(structureId => ({ structureId, text: emptyLessonText })) ?? [];
 }
 
-export function displayModelTags(notes: readonly ModelTag[] | undefined, catalog: Catalog, language: Language, fallback: boolean) {
-  return (notes ?? []).map(({ structureId, text, position }): DisplayedModelTag => {
-    const names = catalog.detail(structureId)?.names;
-    const nameLanguage = names ? lessonTextLanguage(names, language, true) : language;
-    const noteLanguage = lessonTextLanguage(text, language, fallback);
-    return { structureId, name: names?.[nameLanguage].trim() || structureId, nameLanguage,
-      text: text[noteLanguage].trim(), noteLanguage, position };
-  });
+export function modelTagName(catalog: Catalog, structureId: string, language: Language) {
+  const names = catalog.detail(structureId)?.names;
+  if (!names) return;
+  const nameLanguage = lessonTextLanguage(names, language, true);
+  const name = names[nameLanguage].trim();
+  if (name) return { name, nameLanguage };
 }
 
 type TagPlacement = (structureId: string, position: ModelTagPosition) => void;
@@ -47,18 +45,31 @@ function positionWithinFrame(frame: HTMLDivElement, card: DOMRect, dx: number, d
   };
 }
 
-export function ModelTags({ tags, viewer, onPlace }: {
-  tags: readonly DisplayedModelTag[];
-  viewer: ReturnType<typeof useLessonViewer>;
+export function ModelTags({ tags, catalog, language, fallback = false, viewer, onPlace }: {
+  tags: readonly ModelTag[];
+  catalog: Catalog;
+  language: Language;
+  fallback?: boolean;
+  viewer: LessonViewer;
   onPlace?: TagPlacement;
 }) {
   const { t } = useLanguage();
   const frame = useRef<HTMLDivElement>(null);
   const instructionsId = useId();
+  const structureIds = viewer.state.structureIds;
+  const displayed = useMemo(() => tags.map(({ structureId, text, position }, index): DisplayedModelTag => {
+    const title = modelTagName(catalog, structureId, language);
+    const noteLanguage = lessonTextLanguage(text, language, fallback);
+    return {
+      structureId, text: text[noteLanguage].trim(), noteLanguage, position,
+      name: title?.name ?? translateMessage("study.unavailableTagStructure", language, { number: index + 1 }),
+      nameLanguage: title?.nameLanguage ?? language,
+    };
+  }), [tags, catalog, language, fallback, structureIds]);
   return <div className="model-tags" role="group" aria-label={t("study.modelTags")} ref={frame}
     style={{ "--model-tag-inset": `${inset}px` } as CSSProperties}>
     {onPlace && <span className="sr-only" id={instructionsId}>{t("study.moveModelTag")}</span>}
-    {tags.map((tag, index) => <ModelTagCallout key={tag.structureId} tag={tag} count={tags.length} index={index}
+    {displayed.map((tag, index) => <ModelTagCallout key={tag.structureId} tag={tag} count={displayed.length} index={index}
       frame={frame} viewer={viewer} onPlace={onPlace} instructionsId={instructionsId} />)}
   </div>;
 }

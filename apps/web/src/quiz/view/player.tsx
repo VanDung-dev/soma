@@ -14,7 +14,7 @@ import { useLessonImages } from "../../study/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
 import { LessonReaderDetails } from "./details";
 import { useLessonProgress } from "./progress";
-import { displayModelTags, ModelTags, sectionModelTags } from "../../study/model-tags";
+import { ModelTags, sectionModelTags } from "../../study/model-tags";
 
 type LessonPlayerProps = {
   lesson: Lesson;
@@ -88,8 +88,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
       if (currentQuestion?.notesAfterCheck && !attempt.checked) visible.delete(tag.structureId);
       else visible.set(tag.structureId, tag);
     }
-    return displayModelTags([...visible.values()], catalog, contentLanguage, fallback);
-  }, [complete, step, currentQuestion, attempt.checked, catalog, contentLanguage, fallback]);
+    return [...visible.values()];
+  }, [complete, step, currentQuestion, attempt.checked]);
   const tagsAvailable = modelVisible && sceneUsable && tags.length > 0;
   const tagIds = useMemo(() => tagsAvailable && tagsVisible ? tags.map(tag => tag.structureId) : undefined,
     [tagsAvailable, tagsVisible, tags]);
@@ -188,7 +188,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
         }} />
     </LessonOutlinePanel>}
     scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
-      overlay={tagIds && !state.error && !sceneFailed && <ModelTags tags={tags} viewer={viewer} />}
+      overlay={tagIds && !state.error && !sceneFailed && <ModelTags
+        tags={tags} catalog={catalog} language={contentLanguage} fallback={fallback} viewer={viewer} />}
       hud={{
       className: "quiz-player-hud", variant: "quiz", totalSystems: modelIds.length, showProgress: !modelMissing,
       status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>

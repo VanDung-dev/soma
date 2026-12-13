@@ -219,6 +219,7 @@
     "study.addModelTag": {"vi": "Gắn thẻ 3D", "en": "Attach 3D tag"},
     "study.removeModelTag": {"vi": "Gỡ thẻ 3D", "en": "Remove 3D tag"},
     "study.removeNamedModelTag": {"vi": "Gỡ thẻ 3D cho {name}", "en": "Remove 3D tag for {name}"},
+    "study.unavailableTagStructure": {"vi": "Cấu trúc của thẻ {number} không khả dụng", "en": "Structure for tag {number} unavailable"},
     "study.modelTagNote": {"vi": "Ghi chú trên thẻ (tùy chọn)", "en": "Tag note (optional)"},
     "study.showModelTags": {"vi": "Hiện thẻ 3D", "en": "Show 3D tags"},
     "study.hideModelTags": {"vi": "Ẩn thẻ 3D", "en": "Hide 3D tags"},

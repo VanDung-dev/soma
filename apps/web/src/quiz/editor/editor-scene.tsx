@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { useEffect, useId, useImperativeHandle, useMemo, useRef } from "react";
 import type { Ref } from "react";
 import { createPortal } from "react-dom";
 import type { Catalog } from "../../catalog/types";
@@ -13,8 +13,9 @@ import type { Lesson, LessonQuestion, LessonScene, ModelTag } from "../shared/co
 import { useLessonViewer } from "../../study/viewer";
 import { LessonModelHud } from "../../study/model-hud";
 import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
-import { LessonStructureTools } from "./structure-tools";
-import { displayModelTags, ModelTags } from "../../study/model-tags";
+import { StudyStructureTools } from "../../study/structure-tools";
+import { SettingsOptions } from "../../settings/controls";
+import { ModelTags } from "../../study/model-tags";
 import { ModelTagEditor } from "../../study/model-tag-editor";
 import { LessonAnswerControl } from "../shared/answer-control";
 
@@ -66,11 +67,11 @@ export function EditorScene(props: SceneProps) {
 function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost,
   onHideStructures, sceneRef, revealPart, onSceneChange, tagAuthoring, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
   const { language, t } = useLanguage();
-  const tagNotes = tagAuthoring?.tags;
+  const tags = tagAuthoring?.tags;
   const tagQuestion = tagAuthoring?.question;
   const tagLanguage = tagAuthoring?.language ?? language;
-  const tags = useMemo(() => displayModelTags(tagNotes, catalog, tagLanguage, false), [tagNotes, catalog, tagLanguage]);
-  const labelIds = useMemo(() => tags.map(tag => tag.structureId), [tags]);
+  const tagScopeId = useId();
+  const labelIds = useMemo(() => tags?.map(tag => tag.structureId), [tags]);
   const viewer = useLessonViewer({ catalog, modelIds, scene, visible: !inactive, sectionId, resetVersion,
     labelIds, authoring: { onHide: onHideStructures, onCameraChange: onSceneChange } });
   const { ids, ready, session, state, hold, snapTarget, resize } = viewer;
@@ -114,8 +115,8 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
     {createPortal(<div className="quiz-editor-scene quiz-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
       {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(".quiz-editor")!)}
       <LessonModelSurface viewer={viewer}
-        overlay={!inactive && !state.error && tags.length > 0 && <ModelTags key={`${sectionId}/${tagQuestion?.id ?? ""}`}
-          tags={tags} viewer={viewer} onPlace={tagAuthoring && ((id, position) =>
+        overlay={!inactive && !state.error && !!tags?.length && <ModelTags key={`${sectionId}/${tagQuestion?.id ?? ""}`}
+          tags={tags} catalog={catalog} language={tagLanguage} viewer={viewer} onPlace={tagAuthoring && ((id, position) =>
             tagAuthoring.onChange(tagAuthoring.tags.map(tag => tag.structureId === id ? { ...tag, position } : tag)))} />}
         hud={{ className: "quiz-editor-hud", variant: "quiz", state: hudState, totalSystems: modelIds.length,
         beforeStatus: <>
@@ -123,15 +124,15 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}
         </>,
         actions: tagAuthoring && tagAuthoring.questions.length > 0 && <div className="quiz-model-tag-controls">
-          <label>{translateMessage("quiz.tagQuestion", tagLanguage)}
-            <select value={tagQuestion?.id ?? ""} onChange={event => tagAuthoring.onSelect(event.currentTarget.value || undefined)}>
-              <option value="">{translateMessage("quiz.tagSection", tagLanguage)}</option>
-              {tagAuthoring.questions.map((question, index) => <option value={question.id} key={question.id}>
-                {translateMessage("lessons.questionNumber", tagLanguage, { number: index + 1 })}
-              </option>)}
-            </select>
-          </label>
-          {!!tagNotes?.length && tagQuestion && <label>
+          <SettingsOptions id={tagScopeId} label={translateMessage("quiz.tagQuestion", tagLanguage)}
+            buttons={false} value={tagQuestion?.id ?? ""}
+            options={[
+              ["", translateMessage("quiz.tagSection", tagLanguage)],
+              ...tagAuthoring.questions.map((question, index) =>
+                [question.id, translateMessage("lessons.questionNumber", tagLanguage, { number: index + 1 })] as const),
+            ]}
+            onChange={id => tagAuthoring.onSelect(id || undefined)} />
+          {!!tags?.length && tagQuestion && <label>
             <LessonAnswerControl multiple checked={!!tagQuestion.notesAfterCheck}
               onChange={event => tagAuthoring.onQuestionChange({ ...tagQuestion,
                 notesAfterCheck: event.currentTarget.checked || undefined })} />
@@ -139,7 +140,7 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
           </label>}
         </div>,
       }}>
-        {ready && <LessonStructureTools key={sectionId} catalog={catalog} session={session} state={state} ids={ids}
+        {ready && <StudyStructureTools key={sectionId} variant="quiz" catalog={catalog} session={session} state={state} ids={ids}
           partDetails={tagAuthoring && (id => <ModelTagEditor tags={tagAuthoring.tags} structureId={id}
             language={tagLanguage} buttonClassName="quiz-button" onChange={tagAuthoring.onChange} />)} />}
         {hold && <ViewerHoldProgress key={hold.action} hold={hold} />}

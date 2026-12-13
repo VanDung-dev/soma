@@ -13,8 +13,8 @@ import type { Lesson, LessonScene, ModelTag } from "../../study/contract";
 import { useLessonViewer } from "../../study/viewer";
 import { LessonModelHud } from "../../study/model-hud";
 import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
-import { LessonStructureTools } from "./structure-tools";
-import { displayModelTags, ModelTags } from "../../study/model-tags";
+import { StudyStructureTools } from "../../study/structure-tools";
+import { ModelTags } from "../../study/model-tags";
 import { ModelTagEditor } from "../../study/model-tag-editor";
 
 type SceneProps = {
@@ -58,10 +58,9 @@ export function EditorScene(props: SceneProps) {
 function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost,
   onHideStructures, sceneRef, revealPart, onSceneChange, tagAuthoring, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
   const { language, t } = useLanguage();
-  const tagNotes = tagAuthoring?.tags;
+  const tags = tagAuthoring?.tags;
   const tagLanguage = tagAuthoring?.language ?? language;
-  const tags = useMemo(() => displayModelTags(tagNotes, catalog, tagLanguage, false), [tagNotes, catalog, tagLanguage]);
-  const labelIds = useMemo(() => tags.map(tag => tag.structureId), [tags]);
+  const labelIds = useMemo(() => tags?.map(tag => tag.structureId), [tags]);
   const viewer = useLessonViewer({ catalog, modelIds, scene, visible: !inactive, sectionId, resetVersion, labelIds,
     authoring: { onHide: onHideStructures, onCameraChange: onSceneChange } });
   const { ids, ready, session, state, hold, snapTarget, resize } = viewer;
@@ -105,7 +104,8 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
     {createPortal(<div className="lesson-editor-scene lesson-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
       {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(".lesson-editor")!)}
       <LessonModelSurface viewer={viewer}
-        overlay={!inactive && !state.error && tags.length > 0 && <ModelTags key={sectionId} tags={tags} viewer={viewer}
+        overlay={!inactive && !state.error && !!tags?.length && <ModelTags key={sectionId}
+          tags={tags} catalog={catalog} language={tagLanguage} viewer={viewer}
           onPlace={tagAuthoring && ((id, position) =>
             tagAuthoring.onChange(tagAuthoring.tags.map(tag => tag.structureId === id ? { ...tag, position } : tag)))} />}
         hud={{ className: "lesson-editor-hud", state: hudState, totalSystems: modelIds.length,
@@ -114,7 +114,7 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}
         </>,
       }}>
-        {ready && <LessonStructureTools key={sectionId} catalog={catalog} session={session} state={state} ids={ids}
+        {ready && <StudyStructureTools key={sectionId} variant="lesson" catalog={catalog} session={session} state={state} ids={ids}
           partDetails={tagAuthoring && (id => <ModelTagEditor tags={tagAuthoring.tags} structureId={id}
             language={tagLanguage} buttonClassName="lesson-button" onChange={tagAuthoring.onChange} />)} />}
         {hold && <ViewerHoldProgress key={hold.action} hold={hold} />}

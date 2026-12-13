@@ -9,6 +9,7 @@ import { sectionModelTags } from "../../study/model-tags";
 import { EditorScene, resolveEditorScene } from "./editor-scene";
 import type { EditorSceneHandle } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
+import { LessonModelTagList } from "./model-tag-list";
 import { LessonDetails } from "./details";
 import { useLessonCoverUpload } from "./cover-upload";
 import { exportLesson, newLessonId } from "../shared/source";
@@ -456,17 +457,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
         {active && <div className="lesson-step-tab-panel" key={active.id}>{instructionEditor}</div>}
-        {!!tags.length && <details className="lesson-label-editor">
-          <summary>{t("study.modelTags")}</summary>
-          <ul>{tags.map(({ structureId: id }) => {
-            const names = catalog.detail(id)?.names;
-            const name = names?.[editorLanguage] || names?.[editorLanguage === "vi" ? "en" : "vi"] || id;
-            return <li key={id}><span>{name}</span>
-              <button type="button" className="lesson-button" aria-label={t("study.removeNamedModelTag", { name })}
-                onClick={() => updateModelTags(tags.filter(tag => tag.structureId !== id))}>{t("study.removeModelTag")}</button>
-            </li>;
-          })}</ul>
-        </details>}
+        {!!tags.length && <LessonModelTagList catalog={catalog} tags={tags} language={editorLanguage}
+          onChange={updateModelTags} fallbackFocus={modelSettingsTrigger} />}
         {!draft.steps.length && <>
           <LessonStepNavigation actions={<button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>} />
           <p className="lesson-document-hint">{t("lessons.firstBlock")}</p>

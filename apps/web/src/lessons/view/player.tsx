@@ -9,7 +9,7 @@ import { lessonDisplayLocale } from "../../study/locale";
 import { lessonSectionAt, lessonSectionTitle } from "../shared/sections";
 import { useLessonViewer } from "../../study/viewer";
 import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
-import { displayModelTags, ModelTags, sectionModelTags } from "../../study/model-tags";
+import { ModelTags, sectionModelTags } from "../../study/model-tags";
 import { lessonHtml } from "../../study/rich-text";
 import { useLessonImages } from "../../study/image-context";
 import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
@@ -60,8 +60,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const scene = useMemo(() => lessonSceneStep(lesson, complete ? 0 : index), [complete, index, lesson]);
   const showStepModel = !showDetails && usesModel && !!scene;
   const modelVisible = showStepModel && (!compact || !modelCollapsed);
-  const tags = useMemo(() => displayModelTags(sectionModelTags(step), catalog, contentLanguage, fallback),
-    [step, catalog, contentLanguage, fallback]);
+  const tags = useMemo(() => sectionModelTags(step), [step]);
   const labelIds = useMemo(() => !complete && labelsVisible && modelVisible ? tags.map(tag => tag.structureId) : undefined,
     [complete, labelsVisible, modelVisible, tags]);
   const sceneUsable = useMemo(() => {
@@ -138,7 +137,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
         }} />
     </LessonOutlinePanel>}
     scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
-      overlay={!state.error && !sceneFailed && !!labelIds?.length && <ModelTags tags={tags} viewer={viewer} />} hud={{
+      overlay={!state.error && !sceneFailed && !!labelIds?.length && <ModelTags
+        tags={tags} catalog={catalog} language={contentLanguage} fallback={fallback} viewer={viewer} />} hud={{
       className: "lesson-player-hud", totalSystems: modelIds.length, showProgress: !modelMissing,
       status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>
         : sceneFailed ? <p className="model-status model-error" role="alert">{t("lessons.targetError")}</p>

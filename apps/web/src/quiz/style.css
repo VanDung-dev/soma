@@ -185,7 +185,7 @@
 .quiz-editor-scene[data-active="false"] { opacity: 0; visibility: hidden; }
 .quiz-editor .quiz-scene-region { overflow: visible; border-radius: 0; background: transparent; box-shadow: none; }
 .quiz-editor-scene > .quiz-structure-tools { position: absolute; z-index: 3; top: 44px; left: 10px; width: min(calc(100% - 20px), 280px); align-items: flex-start; }
-.quiz-editor-scene > .quiz-structure-tools .quiz-part-card { width: 100%; margin-top: 0; max-height: 180px; }
+.quiz-editor-scene > .quiz-structure-tools .quiz-part-card { width: 100%; margin-top: 0; max-height: 100%; overscroll-behavior: contain; }
 .quiz-editor-scene > .quiz-structure-tools .quiz-part-actions { justify-content: flex-start; }
 .quiz-editor-scene > .quiz-structure-tools .quiz-part-card .quiz-button { max-width: none; }
 .quiz-editor-scene > .quiz-structure-tools .quiz-restore-region { position: static; }
@@ -314,15 +314,16 @@
 .quiz-question-layout { display: flex; align-items: center; gap: 6px; flex-shrink: 0; font: 13px/1.4 var(--font-ui); cursor: pointer; }
 .quiz-question-view { display: flex; flex-wrap: wrap; gap: 6px; }
 .quiz-model-tag-controls {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 8px;
+  --tag-controls-inset: calc(var(--panel-padding) / 2);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; max-width: 100%; padding: var(--tag-controls-inset);
   border-radius: var(--inner-radius); background: var(--panel-bg); color: var(--text); font: 12px/1.4 var(--font-ui);
 }
 .quiz-model-tag-controls > label { display: flex; align-items: center; gap: 4px; }
-.quiz-model-tag-controls select {
-  min-width: 0; padding: 4px 6px; border: 1px solid var(--line); border-radius: var(--control-radius);
-  background: var(--surface); color: var(--text); font: inherit;
+.quiz-model-tag-controls .settings-row { flex-wrap: wrap; min-width: 0; min-height: 0; gap: 6px; font: inherit; }
+.quiz-model-tag-controls .settings-row > label { padding: 0; font: inherit; }
+.quiz-model-tag-controls .settings-select {
+  max-width: 100%; border-radius: max(0px, calc(var(--inner-radius) - var(--tag-controls-inset))); font: inherit;
 }
-.quiz-model-tag-controls select:focus-visible { background: var(--selected-bg); }
 @container quiz-questions (width >= 380px) {
   .quiz-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
