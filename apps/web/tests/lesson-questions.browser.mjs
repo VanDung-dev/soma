@@ -1,10 +1,31 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { addLessonSection, chooseLessonImage, lessonBody, lessonToolbarButton } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, lessonToolbarButton, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkQuizQuestions(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
+  const checkQuizOutline = async () => {
+    const frame = page.locator('.quiz-workspace-main');
+    const outline = page.locator('.quiz-outline-panel');
+    const sections = outline.locator('.catalog-tree');
+    const toggle = button('Hiện bảng Mục lục');
+    await toggle.waitFor();
+    const titleFontSize = await page.locator('.quiz-header h1').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+    assert(titleFontSize >= 12 && titleFontSize <= 18, 'Use the compact workspace title size in Quiz');
+    assert(await outline.isVisible());
+    assert(await sections.isHidden());
+    const visibleLayout = frame.locator(':scope > .quiz-model, :scope > .quiz-content-panel');
+    const bounds = () => visibleLayout.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+    const before = await bounds();
+    await toggle.click();
+    await sections.waitFor();
+    assert(await button('Câu hỏi của Quiz', outline).isVisible());
+    assert.deepEqual(await bounds(), before, 'The outline overlays the Quiz workspace without resizing it');
+    await page.keyboard.press('Escape');
+    await sections.waitFor({ state: 'hidden' });
+    assert(await toggle.evaluate(node => node === node.ownerDocument.activeElement));
+  };
   await page.goto('/home');
   const legacy = await page.evaluate(() => {
     const text = vi => ({ vi, en: '' });
@@ -25,7 +46,7 @@ export async function checkQuizQuestions(page) {
   assert.equal(await page.locator('.lesson-questions, .lesson-question-actions').count(), 0);
   assert.equal(await page.getByRole('button', { name: 'Mục chỉ có câu hỏi', exact: true }).count(), 0);
   await page.goto('/lessons/lesson-combined/edit');
-  await button('Mục kết hợp', page.locator('#lesson-author-outline')).click();
+  await selectLessonOutlineSection(page, 'Mục kết hợp');
   await page.locator('#lesson-write-body[contenteditable=true]').waitFor();
   assert.equal(await button('Thêm câu hỏi').count(), 0);
   await page.goto('/quiz');
@@ -74,9 +95,11 @@ export async function checkQuizQuestions(page) {
   await page.locator('.quiz-editor > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
   await button('Lưu bộ đề').click();
   await button('Đã lưu').waitFor();
+  await checkQuizOutline();
   await button('Xem trước').click();
   await page.locator('.quiz-player > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
   assert(await page.locator('.quiz-player .quiz-model').isVisible());
+  await checkQuizOutline();
   await page.getByRole('radio', { name: 'Đáp án B', exact: true }).check();
   await button('Kiểm tra').click();
   await page.locator('[data-answer-result=incorrect]').waitFor();
@@ -101,6 +124,7 @@ export async function checkQuizQuestions(page) {
   await button('Làm bài').click();
   await page.locator('.quiz-player > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
   assert(await page.locator('.quiz-player .quiz-model').isVisible());
+  await checkQuizOutline();
   await page.getByRole('radio', { name: 'Đáp án A', exact: true }).check();
   await button('Kiểm tra').click();
   await button('Hoàn thành').click();

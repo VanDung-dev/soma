@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkLessonRichText(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -32,7 +32,7 @@ export async function checkLessonRichText(page) {
   assert.equal(await page.locator('.lesson-rich-content strong').textContent(), 'Quan sát mô hình');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await page.reload();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Định dạng' }).click();
+  await selectLessonOutlineSection(page, 'Định dạng');
   assert.equal(await lessonBody(page).locator('strong').textContent(), 'Quan sát mô hình');
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
@@ -68,7 +68,7 @@ export async function checkLessonRichText(page) {
   try {
     await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), malformed);
     await page.goto('/lessons/rich-safety-check/edit');
-    await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Định dạng' }).click();
+    await selectLessonOutlineSection(page, 'Định dạng');
     assert.equal(await lessonBody(page).locator('script,img,svg,iframe,style').count(), 0);
     await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
     const rendered = page.locator('.lesson-rich-content');

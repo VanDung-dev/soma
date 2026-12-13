@@ -1,4 +1,4 @@
-import { lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { lessonBody, openLessonOutline, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLessonOutlineTouch(page) {
@@ -15,11 +15,11 @@ export async function checkLessonOutlineTouch(page) {
       steps: Array.from({ length: 20 }, (_, i) => ({ id: 'touch-' + i, kind: 'text', title: text('Mục ' + (i + 1)), instruction: text('Nội dung ' + i) })) };
     await mobile.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), lesson);
     await mobile.goto(origin + '/lessons/' + lesson.id + '/edit');
-    const outline = mobile.locator('#lesson-author-outline');
-    await outline.waitFor();
+    const outline = await openLessonOutline(mobile);
     await outline.locator('[data-lesson-step="touch-0"] .lesson-outline-row').click();
     await lessonBody(mobile).waitFor();
     await mobile.evaluate(()=>document.fonts.ready);
+    await openLessonOutline(mobile);
     const cdp = await context.newCDPSession(mobile);
     const saved = () => savedLesson(mobile, 'touch-outline-check');
     const order = () => outline.locator('[data-lesson-step]').evaluateAll(rows => rows.map(row => row.dataset.lessonStep));

@@ -3,7 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, chooseLessonImage, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkLessonImages(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -102,7 +102,7 @@ export async function checkLessonImages(page) {
   assert(!original.steps[0].instruction.vi.includes('data:'));
   assert(!original.steps[0].instruction.vi.includes('data-lesson-image'));
   await page.reload();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Quan sát ảnh' }).click();
+  await selectLessonOutlineSection(page, 'Quan sát ảnh');
   await lessonBody(page).locator('img').first().waitFor();
   await lessonBody(page).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
   assert(await lessonBody(page).locator('img').evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0)));
@@ -158,7 +158,7 @@ export async function checkLessonImages(page) {
   await page.locator('input[type=file]').setInputFiles(upload);
   await card.waitFor();
   await card.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Quan sát ảnh' }).click();
+  await selectLessonOutlineSection(page, 'Quan sát ảnh');
   await lessonBody(page).locator('img').first().waitFor();
   await lessonBody(page).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
   assert(await lessonBody(page).locator('img').evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0)));
@@ -191,7 +191,7 @@ export async function checkLessonImages(page) {
     await imported.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
     await imported.locator('input[type=file]').setInputFiles(upload);
     await imported.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
-    await imported.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Quan sát ảnh' }).click();
+    await selectLessonOutlineSection(imported, 'Quan sát ảnh');
     await lessonBody(imported).locator('img').first().waitFor();
     await lessonBody(imported).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
     assert.equal(await lessonBody(imported).locator('img').count(), 3, 'A fresh profile needs only the package');

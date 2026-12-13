@@ -1,4 +1,4 @@
-import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot } from './lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 import { checkLessonReader } from './lesson-reader.browser.mjs';
 import { checkLessonScenes } from './lesson-scenes.browser.mjs';
@@ -35,7 +35,7 @@ export async function checkLessons(page) {
   await page.getByRole('button', { name: 'Tiếp tục soạn bài', exact: true }).click();
 
   await page.getByLabel('Tên bài học').fill('Bài kiểm thử');
-  const editorOutline = page.locator('#lesson-author-outline');
+  const editorOutline = await openLessonOutline(page);
   const sectionHeading = editorOutline.locator('.lesson-outline-details + .lesson-outline-section-heading');
   await sectionHeading.getByRole('heading', { name: 'Danh sách mục', exact: true }).waitFor();
   await addLessonSection(sectionHeading);
@@ -73,10 +73,10 @@ export async function checkLessons(page) {
   await librarySearch.fill('bai kiem thu');
   await page.getByRole('button', { name: 'Chỉnh sửa' }).click();
   assert.equal(page.url(), editorUrl);
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Đọc phần mở đầu' }).click();
+  await selectLessonOutlineSection(page, 'Đọc phần mở đầu');
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc phần mở đầu');
 
-  await addLessonSection(editorOutline);
+  await addLessonSection(await openLessonOutline(page));
   const incomplete = await savedLesson(page);
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   await page.getByRole('heading', { name: 'Mục chưa đặt tên', exact: true }).waitFor();
@@ -132,13 +132,13 @@ export async function checkLessons(page) {
   await part.getByRole('heading').waitFor();
   assert(await part.isVisible(), 'Keep the selected structure visible after restoring the lesson region');
   await scene.getByRole('button', { name: 'Hủy', exact: true }).click();
-  assert(await page.locator('#lesson-author-outline').isVisible());
+  assert(await editorOutline.locator('.catalog-tree').isHidden());
   assert(await page.locator('.lesson-management-actions').isVisible());
 
   await page.setViewportSize({ width: 320, height: 700 });
   assert(await page.locator('.lessons-screen').evaluate(element => element.scrollWidth <= element.clientWidth));
   assert((await frame.locator('.lesson-scene-viewport').boundingBox()).height >= 140, 'Mobile authoring must leave room to inspect the model');
-  assert(await page.locator('#lesson-author-outline').isVisible());
+  assert(await editorOutline.locator('.catalog-tree').isHidden());
   assert(await page.locator('.lesson-management-actions').isVisible());
   await compose.click();
   await scene.locator('.structure-tree > li').first().waitFor();

@@ -1,4 +1,4 @@
-import { addLessonSection, lessonBody, savedLesson } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, lessonOutlineToggle, openLessonOutline, savedLesson, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 function expectedLessonWidths(shell) {
@@ -7,9 +7,8 @@ function expectedLessonWidths(shell) {
     const width = node.getBoundingClientRect().width;
     const gap = parseFloat(style.getPropertyValue('--panel-gap'));
     const inset = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
-    const outlineWidth = Math.round(width * .1875);
-    const contentWidth = Math.round(width * .46875);
-    return [outlineWidth, Math.round(width - inset - 2 * gap) - outlineWidth - contentWidth, contentWidth];
+    const contentWidth = Math.round(width * .3675);
+    return [Math.round(width - inset - gap) - contentWidth, contentWidth];
   });
 }
 
@@ -30,7 +29,6 @@ export async function checkLessonResponsiveLayout(page) {
   await page.evaluate(lesson => {
     localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson));
     localStorage.setItem('soma.lesson-progress-v1:' + lesson.id, JSON.stringify({ read: ['observe'], answers: {} }));
-    for (const panel of ['editorOutline', 'readerOutline']) localStorage.setItem(`soma.lessons.panel:${panel}`, 'false');
   }, lesson);
   const observeCamera = () => page.evaluate(async () => {
     const { getWasm } = await import('/src/core.ts');
@@ -47,7 +45,6 @@ export async function checkLessonResponsiveLayout(page) {
   const outline = editor => page.locator(editor ? '#lesson-author-outline' : '.lesson-reader-outline');
   const model = editor => page.locator(editor ? '.lesson-scene-region' : '.lesson-player .lesson-model');
   const content = editor => page.locator(editor ? '#lesson-author-writing' : '.lesson-player .lesson-step');
-  const choose = (editor, title) => outline(editor).locator('.lesson-outline-row').filter({ hasText: title }).click();
   const bounds = async locator => Object.values(await locator.boundingBox()).map(value => Math.round(value));
   const checkStepActions = async () => {
     const writing = content(true);
@@ -91,14 +88,26 @@ export async function checkLessonResponsiveLayout(page) {
     assert.equal(await shell.locator('.lesson-workspace-main > .lesson-content-panel > .lesson-step-navigation').count(), 1);
     const frame = model(editor).locator('.model-focus-frame');
     assert.equal(await shell.locator('.lesson-header .sidebar-toggle').count(), 0);
+    assert(await lessonOutlineToggle(page).isVisible());
     assert.equal(await shell.locator('.lesson-author-width-toggle').count(), 0);
     const results = [];
     for (const size of [...sizes, ...sizes.slice(0, -1).reverse()]) {
       const [width, height] = size;
       await page.setViewportSize({ width, height });
-      const panels = await Promise.all([outline(editor), model(editor), content(editor), frame].map(bounds));
-      assert.deepEqual(panels.slice(0, 3).map(rect => rect[2]), await expectedLessonWidths(shell), `${width}px with outline`);
+      const panels = await Promise.all([model(editor), content(editor), frame].map(bounds));
+      assert.deepEqual([panels[0][2], panels[1][2]], await expectedLessonWidths(shell), `Panel widths at ${width}px`);
+      assert(await outline(editor).locator('.catalog-tree').isHidden(), 'The outline starts collapsed');
       if (results.length === 0) {
+        await openLessonOutline(page);
+        assert.deepEqual(await Promise.all([model(editor), content(editor), frame].map(bounds)), panels,
+          'Opening the outline preserves the model and content bounds');
+        assert(await content(editor).evaluate(node => {
+          const { right, top, width, height } = node.getBoundingClientRect();
+          return node.contains(node.ownerDocument.elementFromPoint(right - width / 4, top + height / 2))
+            && !node.closest('[inert]');
+        }), 'The content remains interactive with the outline open');
+        await lessonOutlineToggle(page).click();
+        await outline(editor).locator('.catalog-tree').waitFor({ state: 'hidden' });
         const sheet = content(editor).locator('.lesson-content-sheet');
         await sheet.waitFor();
         assert.deepEqual(await sheet.evaluate(node => {
@@ -119,7 +128,7 @@ export async function checkLessonResponsiveLayout(page) {
             - node.parentElement.getBoundingClientRect().bottom) <= 1), 'Short content fills the reading area');
         }
       }
-      const [modelX, modelY, paneWidth, paneHeight] = panels[1];
+      const [modelX, modelY, paneWidth, paneHeight] = panels[0];
       const [statusX, statusY, statusWidth, statusHeight] = await bounds(model(editor).locator('.lesson-model-hud > .model-status').first());
       assert(Math.abs(statusX + statusWidth / 2 - modelX - paneWidth / 2) <= 1, 'Model status stays centered in the 3D pane');
       const statusBottom = modelY + paneHeight - statusY - statusHeight;
@@ -130,8 +139,8 @@ export async function checkLessonResponsiveLayout(page) {
         await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
         const settings = page.locator('.lesson-model-settings[data-open="true"]');
         await settings.waitFor();
-        assert.deepEqual(await bounds(settings), panels[2], '3D settings share the writing panel bounds');
-        assert.deepEqual(await bounds(frame), panels[3], 'Opening settings preserves the model frame');
+        assert.deepEqual(await bounds(settings), panels[1], '3D settings share the writing panel bounds');
+        assert.deepEqual(await bounds(frame), panels[2], 'Opening settings preserves the model frame');
         const tree = settings.locator(':scope > .lesson-scene-tree');
         const controls = settings.locator(':scope > .lesson-model-settings-controls');
         const actions = settings.locator(':scope > .guide-heading .lesson-model-settings-actions');
@@ -163,8 +172,7 @@ export async function checkLessonResponsiveLayout(page) {
     if (editor) {
       for (const width of [1366, 1369]) {
         await page.setViewportSize({ width, height: 854 });
-        const [outlineWidth, , writingWidth] = await expectedLessonWidths(shell);
-        assert.equal((await outline(editor).boundingBox()).width, outlineWidth, `Outline width rounds to a whole pixel at ${width}px`);
+        const [, writingWidth] = await expectedLessonWidths(shell);
         assert.equal((await content(editor).boundingBox()).width, writingWidth, `Writing width rounds to a whole pixel at ${width}px`);
       }
     }
@@ -178,7 +186,6 @@ export async function checkLessonResponsiveLayout(page) {
       assert(scene.width >= 240 && scene.x + scene.width <= document.x, `Usable side-by-side model at ${width}px`);
       assert(document.y + document.height <= height, `Writing or reading stays within ${width}×${height}`);
       if (editor) {
-        assert.equal((await outline(editor).boundingBox()).width, (await expectedLessonWidths(shell))[0], `Proportional outline width at ${width}px`);
         await checkStepActions();
       } else {
         assert((await page.locator('.lesson-reader-body').boundingBox()).height >= 200, `Usable reading height at ${width}px`);
@@ -187,10 +194,11 @@ export async function checkLessonResponsiveLayout(page) {
     await page.setViewportSize({ width: 1920, height: 1200 });
     const workspace = page.locator(editor ? '.lesson-editor' : '.lesson-player');
     await workspace.evaluate(node => { node.style.width = 'calc(100% - 480px)'; });
-    assert.deepEqual(await Promise.all([outline(editor), model(editor), content(editor)].map(async panel => (await bounds(panel))[2])),
+    assert.deepEqual([(await bounds(model(editor)))[2], (await bounds(content(editor)))[2]],
       await expectedLessonWidths(shell), 'Column widths follow the workspace even when it is narrower than the viewport');
     await workspace.evaluate(node => { node.style.removeProperty('width'); });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await openLessonOutline(page);
     const layoutAnimations = await outline(editor).locator('.lesson-outline-row').filter({ hasText: 'Đọc' }).evaluate(async button => {
       const main = button.closest('.lesson-workspace-body').querySelector('.lesson-workspace-main');
       button.click();
@@ -203,9 +211,9 @@ export async function checkLessonResponsiveLayout(page) {
     await model(editor).waitFor({ state: 'hidden' });
     const [contentX, , contentWidth] = await bounds(content(editor));
     const [mainX, , mainWidth] = await bounds(shell.locator('.lesson-workspace-main'));
-    assert.equal(contentWidth, (await expectedLessonWidths(shell))[2]);
+    assert.equal(contentWidth, (await expectedLessonWidths(shell))[1]);
     assert(Math.abs(2 * (contentX - mainX) + contentWidth - mainWidth) <= 1,
-      'A step with 3D hidden stays centered in the space next to the outline');
+      'A step with 3D hidden stays centered in the main workspace');
     if (editor) await checkStepActions();
     else {
       assert(await page.locator('.lesson-reader-body').evaluate(node => {
@@ -217,11 +225,11 @@ export async function checkLessonResponsiveLayout(page) {
     return results;
   };
 
-  await choose(true, 'Quan sát');
+  await selectLessonOutlineSection(page, 'Quan sát');
   await measure('edit');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await choose(false, 'Quan sát');
+  await selectLessonOutlineSection(page, 'Quan sát');
   const preview = await measure('preview');
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc');
@@ -258,9 +266,9 @@ export async function checkLessonEditorLayout(page) {
     await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
     return saved();
   };
-  const choose = name => outline.locator('.lesson-outline-row').filter({ hasText: name }).click();
+  const choose = name => selectLessonOutlineSection(page, name);
   await page.getByLabel('Tên bài học').waitFor();
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert.deepEqual(await document.evaluate(node => [...node.classList].filter(name => name.startsWith('lesson-author-document--'))), ['lesson-author-document--details']);
   assert.equal(await settings.count(), 0);
   assert(await model.isHidden(), 'Lesson details keep the model controls hidden');
@@ -269,7 +277,7 @@ export async function checkLessonEditorLayout(page) {
   await choose('Một');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   assert.deepEqual(await document.evaluate(node => [...node.classList].filter(name => name.startsWith('lesson-author-document--'))), ['lesson-author-document--step']);
-  assert.deepEqual(await page.evaluate(() => ['#lesson-author-outline', '.lesson-scene-region', '#lesson-author-writing']
+  assert.deepEqual(await page.evaluate(() => ['.lesson-scene-region', '#lesson-author-writing']
     .map(selector => Math.round(document.querySelector(selector).getBoundingClientRect().width))),
     await expectedLessonWidths(page.locator('.lesson-editor')));
   const stepLabel = await document.getAttribute('aria-label');
@@ -299,9 +307,10 @@ export async function checkLessonEditorLayout(page) {
   assert(await page.evaluate(() => window.editorCanvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
   await lessonBody(page).fill('Đã sửa nội dung Một');
   await choose('Hai');
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
   assert.equal(await lessonBody(page).innerText(), 'Nội dung Hai');
+  await openLessonOutline(page);
   const handle = outline.getByRole('button', { name: 'Kéo để sắp xếp “Hai”', exact: true });
   const start = await handle.boundingBox();
   const firstRow = await outline.locator('[data-lesson-step="step-0"]').boundingBox();
@@ -330,26 +339,31 @@ export async function checkLessonEditorLayout(page) {
   assert(listed.steps[0].instruction.vi.includes('Đã sửa nội dung Một'), 'Saved rich text remains readable from the lesson source');
   assert.deepEqual(reordered.steps[0].instruction.html, ['vi']);
   assert.deepEqual(reordered.steps[1], lesson.steps[2], 'Moving a step must preserve its content and scene');
+  await openLessonOutline(page);
   await handle.press('Space');
   await handle.press('Home');
   await handle.press('Escape');
   assert.equal(await handle.getAttribute('aria-pressed'), 'false', 'Escape ends keyboard reordering');
+  assert(await outline.locator('.catalog-tree').isVisible(), 'Cancelling a reorder keeps the outline open');
   assert.deepEqual(await outlineOrder(), ['step-0', 'step-2', 'step-1'], 'Escape cancels keyboard reordering');
   assert.deepEqual(await saved(), reordered, 'Escape must cancel keyboard reordering');
+  await page.keyboard.press('Escape');
+  await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+  assert(await lessonOutlineToggle(page).evaluate(button => button === button.ownerDocument.activeElement), 'Closing the outline returns focus to its toggle');
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Hai');
   await document.getByRole('button', { name: 'Mục trước', exact: true }).click();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Ba');
   await model.locator('.orientation-axes [data-axis="Y"][data-direction="1"] .orientation-hit-target').click();
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
   assert(await page.evaluate(() => window.editorCanvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert.equal(await settings.count(), 0);
   await choose('Hai');
   await addLessonSection(document);
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '', 'Adding a step opens a new draft');
   assert.equal(await document.getByRole('tab', { name: 'Câu hỏi', exact: true }).count(), 0);
@@ -359,32 +373,33 @@ export async function checkLessonEditorLayout(page) {
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   await page.getByRole('heading', { name: 'Bốn', exact: true }).waitFor();
   const readerOutline = page.locator('.lesson-reader-outline');
-  await readerOutline.getByRole('button', { name: 'Ba', exact: true }).click();
-  assert(await readerOutline.isVisible());
+  await selectLessonOutlineSection(page, 'Ba');
+  assert(await readerOutline.locator('.catalog-tree').isHidden());
+  await openLessonOutline(page);
   await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
-  assert(await readerOutline.isVisible());
+  await page.getByRole('heading', { name: 'Hai', exact: true }).waitFor();
+  assert(await readerOutline.locator('.catalog-tree').isHidden());
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await page.getByLabel('Tên mục').waitFor();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Bốn');
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await readerOutline.waitFor();
-  await readerOutline.getByRole('button', { name: 'Một', exact: true }).click();
+  await selectLessonOutlineSection(page, 'Một');
   await page.setViewportSize({ width: 390, height: 844 });
   const playerModel = page.locator('.lesson-player .lesson-model');
   await page.getByRole('button', { name: 'Thu gọn mô hình 3D', exact: true }).click();
   await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
   await playerModel.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Hiện mô hình 3D', exact: true }).click();
-  assert(await readerOutline.isVisible());
+  assert(await readerOutline.locator('.catalog-tree').isHidden());
   assert(await page.locator('.lessons-screen').evaluate(node => node.scrollWidth <= node.clientWidth));
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
   await page.getByLabel('Tên mục').waitFor();
-  assert(await outline.isVisible());
+  await openLessonOutline(page);
   assert((await outline.locator('.catalog-tree').boundingBox()).height >= 70, 'Mobile outline needs usable space for selecting steps');
   await choose('Một');
-  assert(await outline.isVisible());
+  assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
   await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();

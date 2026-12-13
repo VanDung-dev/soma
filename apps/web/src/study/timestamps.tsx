@@ -1,9 +1,9 @@
-import { useLanguage } from "../../i18n";
+import { useLanguage } from "../i18n";
 import type { Lesson } from "./contract";
 
 const showTimestamps = import.meta.env.DEV && import.meta.env.VITE_DEBUG_LESSON_TIMESTAMPS === "1";
 
-export function LessonTimestamps({ lesson }: { lesson: Pick<Lesson, "createdAt" | "updatedAt"> }) {
+export function LessonTimestamps({ lesson, variant }: { lesson: Pick<Lesson, "createdAt" | "updatedAt">; variant: "lesson" | "quiz" }) {
   const { language, t } = useLanguage();
   if (!showTimestamps) return null;
 
@@ -15,7 +15,7 @@ export function LessonTimestamps({ lesson }: { lesson: Pick<Lesson, "createdAt" 
     return <time dateTime={value.toISOString()}>{format.format(value)}</time>;
   }
 
-  return <dl className="quiz-timestamps">
+  return <dl className={`${variant}-timestamps`}>
     <div><dt>{t("lessons.createdAt")}</dt><dd>{date(lesson.createdAt)}</dd></div>
     <div><dt>{t("lessons.updatedAt")}</dt><dd>{date(lesson.updatedAt)}</dd></div>
   </dl>;

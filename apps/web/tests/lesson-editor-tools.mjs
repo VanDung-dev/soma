@@ -25,6 +25,22 @@ export async function addLessonSection(scope) {
   await scope.getByRole('button', { name: 'Thêm mục', exact: true }).click();
 }
 
+export const lessonOutlineToggle = page => page.locator('.study-outline-toggle');
+
+export async function openLessonOutline(page) {
+  const toggle = lessonOutlineToggle(page);
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  const outline = page.locator('.lesson-outline-panel');
+  await outline.locator('.catalog-tree').waitFor();
+  return outline;
+}
+
+export async function selectLessonOutlineSection(page, title) {
+  const outline = await openLessonOutline(page);
+  await outline.locator('.lesson-outline-row').filter({ hasText: title }).click();
+  await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+}
+
 export async function saveLessonDraft(page) {
   await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
   await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();

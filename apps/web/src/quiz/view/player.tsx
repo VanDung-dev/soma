@@ -2,16 +2,15 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Catalog } from "../../catalog/types";
 import { useLanguage } from "../../i18n";
 import type { Language } from "../../i18n";
-import { LineIcon } from "../../icons";
 import type { Lesson, LessonStep } from "../shared/contract";
 import { emptyLessonText, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, validateLessonTargets } from "../shared/contract";
 import { lessonDisplayLocale } from "../../study/locale";
-import { lessonSectionAt, lessonSectionTitle } from "../shared/sections";
+import { lessonSectionAt, lessonSectionTitle } from "../../study/sections";
 import { useLessonViewer } from "../../study/viewer";
 import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
 import { useLessonImages } from "../../study/image-context";
-import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonSectionList, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
+import { LessonContentPanel, LessonOutlineDetails, LessonSectionList, LessonStepNavigation, StudyReaderHeader, StudyWorkspaceLayout, useStudyOutline } from "../../study/workspace";
 import { LessonReaderDetails } from "./details";
 import { useLessonProgress } from "./progress";
 import { ModelTags, sectionModelTags } from "../../study/model-tags";
@@ -40,6 +39,7 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const reader = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const modelId = useId();
+  const outline = useStudyOutline("quiz", mode);
   const [modelCollapsed, setModelCollapsed] = useState(false);
   const [tagsVisible, setTagsVisible] = useState(true);
   const [questionBySection, setQuestionBySection] = useState(() => new Map<string, string>());
@@ -160,33 +160,27 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
     ? t("lessons.resumeSection", { title: sectionTitle })
     : t(resuming ? "lessons.continue" : "quiz.start");
   const author = lesson.author?.trim();
-  return <LessonWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={hasStep} bodyRef={body} onScroll={resize} modelRegionId={modelId}
+  return <StudyWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={hasStep} bodyRef={body} onScroll={resize} modelRegionId={modelId}
+    outlineControl={outline}
     background={<LessonModelCanvas viewer={viewer} className="quiz-model-canvas" inactive={!modelVisible}
       busy={!modelMissing && state.building && !state.error && !sceneFailed} />}
-    header={<LessonHeader title={lessonTitle} lesson={lesson}
+    header={<StudyReaderHeader title={lessonTitle} lesson={lesson}
       subtitle={<span>
         {!showDetails && author && `${t("lessons.author")}: ${author} · `}
         {preview && `${t("lessons.draftPreview")} · `}
         {showDetails ? t("lessons.details") : t(complete ? "quiz.completed" : "lessons.step", section.position)}
       </span>}
-      onBack={() => onBack()}
-      actions={<>
-        {showStepModel && <button className="controls-info quiz-player-model-toggle" aria-controls={modelId} aria-expanded={!modelCollapsed}
-          aria-label={t(modelCollapsed ? "lessons.showModel" : "lessons.hideModel")} title={t(modelCollapsed ? "lessons.showModel" : "lessons.hideModel")}
-          onClick={() => setModelCollapsed(value => !value)}><LineIcon name="sidebar" size={18} /></button>}
-        {onEdit && <button className="quiz-button quiz-primary" onClick={onEdit} aria-label={t("lessons.backEditor")}>
-          <span className="quiz-action-full">{t("lessons.edit")}</span><span className="quiz-action-short">{t("lessons.editShort")}</span>
-        </button>}
-      </>} />}
-    outline={<LessonOutlinePanel>
-      <LessonOutlineDetails current={showDetails} onSelect={() => setDetailsOpen(true)} />
+      onBack={onBack} onEdit={onEdit}
+      model={showStepModel ? { id: modelId, expanded: !modelCollapsed, onToggle: () => setModelCollapsed(value => !value) } : undefined} />}
+    outline={<>
+      <LessonOutlineDetails current={showDetails} onSelect={() => { outline.close(); setDetailsOpen(true); }} />
       <LessonSectionList steps={lesson.steps} selected={showDetails || complete ? undefined : section.step?.id} locale={locale}
-        onSelect={(_, i) => move(i)} configureRow={(_, i) => {
+        onSelect={(_, i) => { outline.close(); move(i); }} configureRow={(_, i) => {
           const itemRead = rows[i]?.read;
           return { button: { "aria-description": t(itemRead ? "quiz.sectionComplete" : "quiz.sectionIncomplete"), disabled: rows[i]?.locked },
             indicator: <span className="quiz-outline-status" data-read={itemRead || undefined} aria-hidden="true" /> };
         }} />
-    </LessonOutlinePanel>}
+    </>}
     scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
       overlay={tagIds && !state.error && !sceneFailed && <ModelTags
         tags={tags} catalog={catalog} language={contentLanguage} fallback={fallback} viewer={viewer} />}

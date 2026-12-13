@@ -31,13 +31,13 @@ export function WorkspaceMenu({ ref, className = "", actionsClassName = "", layo
   </header>;
 }
 
-export function SidebarToggle({ id, controls, expanded, name, shortcut, onToggle }: {
-  id?: string; controls: string; expanded: boolean; name: string; shortcut?: AppShortcut; onToggle: () => void;
+export function SidebarToggle({ ref, id, controls, expanded, name, shortcut, onToggle }: {
+  ref?: Ref<HTMLButtonElement>; id?: string; controls: string; expanded: boolean; name: string; shortcut?: AppShortcut; onToggle: () => void;
 }) {
   const { t } = useLanguage();
   useShortcutBindings();
   const label = t(expanded ? "panels.hide" : "panels.show", { name });
-  return <button id={id} type="button" className="controls-info sidebar-toggle" aria-expanded={expanded} aria-controls={controls}
+  return <button ref={ref} id={id} type="button" className="controls-info sidebar-toggle" aria-expanded={expanded} aria-controls={controls}
     aria-label={label} title={shortcut ? `${label}${shortcutLabel(shortcut) ? ` (${shortcutLabel(shortcut)})` : ""}` : label} onClick={onToggle}>
     <LineIcon name="sidebar" size={18} />
   </button>;

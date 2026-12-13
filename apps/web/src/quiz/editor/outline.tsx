@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LessonStep } from "../shared/contract";
 import type { LessonLocale } from "../../study/locale";
-import { lessonSectionTitle } from "../shared/sections";
-import { LessonSectionList } from "../shared/workspace";
+import { lessonSectionTitle } from "../../study/sections";
+import { LessonSectionList } from "../../study/workspace";
 import { useLanguage } from "../../i18n";
 
 type Drag = { id: string; from: number; to: number; slot: number; pointer?: number; x: number; y: number;

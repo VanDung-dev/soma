@@ -13,10 +13,10 @@ import { LessonModelTagList } from "./model-tag-list";
 import { LessonDetails } from "./details";
 import { useLessonCoverUpload } from "./cover-upload";
 import { exportLesson, newLessonId } from "../shared/source";
-import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "../shared/sections";
+import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "../../study/sections";
 import { useLessonSceneVisibleIds } from "../../study/viewer";
 import { LessonOutline } from "./outline";
-import { LessonContentPanel, LessonHeader, LessonOutlineDetails, LessonOutlinePanel, LessonStepNavigation, LessonWorkspaceLayout } from "../shared/workspace";
+import { LessonContentPanel, LessonOutlineDetails, LessonStepNavigation, StudyEditorHeader, StudyWorkspaceLayout, useStudyOutline } from "../../study/workspace";
 import { useLessonConfirm } from "../shared/confirm";
 import { lessonDisplayLocale } from "../../study/locale";
 import { restoreSavedScene } from "./saved-scene";
@@ -58,6 +58,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const imageUploading = coverUploading || contentImageUploading;
   const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
   const [orderStatus, setOrderStatus] = useState("");
+  const outline = useStudyOutline("lesson", "edit");
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
   const [modelReloadVersion, setModelReloadVersion] = useState(0);
@@ -328,8 +329,9 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
     setOrderStatus(t("lessons.stepMoved", { name: lessonSectionTitle(step, outlineLocale, t("lessons.untitledSection")), position: to + 1 }));
   }
 
-  async function remove() {
+  async function remove(fromOutline = false) {
     if (!active || !await confirm(t("lessons.confirmRemoveBlock"), t("lessons.removeStep"))) return;
+    if (fromOutline) outline.close();
     const steps = draft.steps.filter(step => step.id !== active.id);
     const nextDraft = { ...draft, steps };
     stage(nextDraft);
@@ -380,7 +382,8 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
   const savedModelIds = savedStep ? catalog.lessonSceneModels(saved, savedBaseline) : [];
   const canCopyPreviousScene = !!previousScene && previousScene.targetId !== ""
     && catalog.lessonSceneModels(draft, previousScene).length > 0;
-  return <LessonWorkspaceLayout mode="edit" modelVisible={renderScene} hasStep={!!active} sceneHostRef={setSceneFrame}
+  return <StudyWorkspaceLayout mode="edit" modelVisible={renderScene} hasStep={!!active} sceneHostRef={setSceneFrame}
+    outlineControl={outline}
     onScroll={() => sceneHandle.current?.resize()}
     background={sceneFrame && <EditorScene modelIds={loadedModelIds}
       scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settingsScene ? settingsScene.view : scene?.view }}
@@ -398,42 +401,21 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
       frame={sceneFrame} settingsControlsHost={modelControlsHost}
       settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
-    header={<LessonHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
-      subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={editorLanguage}>{editorLanguage === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
-      lesson={saved} headingRef={heading}
-      onBack={onBack} backDisabled={saving || imageUploading}
-      navigation={<button className="lesson-button lesson-primary" aria-label={t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}
-          data-saved={!isDirty} disabled={!isDirty || saving || modelSettingsOpen || imageUploading} aria-busy={saving} onClick={() => void save(true)}>
-          <span className="lesson-action-full">{t(isDirty ? "lessons.saveLesson" : "lessons.savedShort")}</span>
-          <span className="lesson-action-short">{t(isDirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
-        </button>}
-      actions={<>
-        <div className="lesson-languages" role="group" aria-label={t("lessons.writingLanguage")}>
-          {(["vi", "en"] as const).map(value => {
-            const isConfigured = !draft.languages || draft.languages.includes(value);
-            return <button key={value} type="button" aria-pressed={editorLanguage === value}
-              disabled={!isConfigured}
-              aria-label={value === "vi" ? "Tiếng Việt" : "English"}
-              title={!isConfigured ? t("lessons.languageDisabled") : (value === "vi" ? "Tiếng Việt" : "English")}
-              onClick={() => { if (isConfigured) setLocale(value); }}>{value.toUpperCase()}</button>;
-          })}
-        </div>
-        <button className="lesson-button" aria-label={t("lessons.export")} disabled={exporting || modelSettingsOpen || imageUploading} aria-busy={exporting} onClick={() => void exportDraft()}>
-          <span className="lesson-action-full">{t("lessons.export")}</span><span className="lesson-action-short">{t("lessons.exportShort")}</span>
-        </button>
-        <button className="lesson-button lesson-primary" aria-label={t("lessons.preview")} disabled={modelSettingsOpen || imageUploading} onClick={preview}>
-          <span className="lesson-action-full">{t("lessons.preview")}</span><span className="lesson-action-short">{t("lessons.previewShort")}</span>
-        </button>
-      </>} />}
-    outline={<LessonOutlinePanel id="lesson-author-outline">
-        <LessonOutlineDetails current={!active} onSelect={() => select()} />
-        <div className="lesson-outline-section-heading">
-          <h3>{t("lessons.sectionList")}</h3>
-          <button type="button" className="controls-info lesson-outline-add" aria-label={t("lessons.addStep")}
-            title={t("lessons.addStep")} onClick={add} />
-        </div>
-        <LessonOutline steps={draft.steps} selected={selected} locale={outlineLocale} onSelect={select} onMove={move} onRemove={remove} />
-    </LessonOutlinePanel>}
+    header={<StudyEditorHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
+      lesson={saved} headingRef={heading} onBack={onBack} backDisabled={saving || imageUploading}
+      language={editorLanguage} languages={draft.languages} onLanguageChange={setLocale}
+      dirty={isDirty} saving={saving} exporting={exporting} actionsBlocked={modelSettingsOpen || imageUploading}
+      onSave={() => void save(true)} onExport={() => void exportDraft()} onPreview={preview} />}
+    outline={<>
+      <LessonOutlineDetails current={!active} onSelect={() => { outline.close(); select(); }} />
+      <div className="lesson-outline-section-heading">
+        <h3>{t("lessons.sectionList")}</h3>
+        <button type="button" className="controls-info lesson-outline-add" aria-label={t("lessons.addStep")}
+          title={t("lessons.addStep")} onClick={() => { outline.close(); add(); }} />
+      </div>
+      <LessonOutline steps={draft.steps} selected={selected} locale={outlineLocale}
+        onSelect={id => { outline.close(); select(id); }} onMove={move} onRemove={() => void remove(true)} />
+    </>}
     beforeContent={<p className="sr-only" role="status">{orderStatus}</p>}
     notices={(saveFailed || error || (active ? active.sceneRef : draft.sceneRef)) && <div className="lesson-author-alerts">
         {saveFailed && <p className="model-status model-error" role="alert">{t("lessons.saveError")}</p>}
@@ -466,7 +448,7 @@ export function LessonEditor({ catalog, lesson, saved, selected, saving, saveFai
         {active && <div className="lesson-management-actions">
           <button type="button" className="lesson-button lesson-model-settings-trigger" ref={modelSettingsTrigger}
             aria-controls="lesson-model-settings" aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
-          <button type="button" className="lesson-button lesson-remove-block" onClick={remove}>{t("lessons.removeStep")}</button>
+          <button type="button" className="lesson-button lesson-remove-block" onClick={() => void remove()}>{t("lessons.removeStep")}</button>
         </div>}
       </LessonContentPanel>}
     inspector={<div className="lesson-model-settings-slot">

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliDecompressSync } from 'node:zlib';
 import { readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkLessonEditorExperience(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -161,9 +161,10 @@ export async function checkLessonEditorExperience(page) {
   assert.equal(await part.locator('.lesson-part-actions .lesson-button').count(), 1);
   const bounds = await part.boundingBox();
   const canvas = await frame.boundingBox();
+  const outline = await page.locator('.study-outline-toggle').boundingBox();
   assert(Math.abs(bounds.x - canvas.x - 10) <= 1);
   assert(Math.abs(bounds.width - Math.min(canvas.width - 20, 280)) <= 1, 'Part details fit in the model interaction region');
-  assert(Math.abs(bounds.y - canvas.y - 44) <= 1, 'Part details sit below the model attribution');
+  assert(bounds.y >= outline.y + outline.height, 'Part details sit below the collapsed outline');
   await search.fill('');
   await settings.locator('.structure-tree > li > .tree-row .tree-name').first().click();
   await part.waitFor({ state: 'hidden' });
@@ -204,7 +205,7 @@ export async function checkLessonEditorExperience(page) {
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
   assert.equal(await page.locator('.lesson-model:visible, .lesson-rich-editor').count(), 0);
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Chỉ nội dung' }).click();
+  await selectLessonOutlineSection(page, 'Chỉ nội dung');
   assert(await frame.isHidden());
   assert.equal(await body.innerText(), hidden.instruction.vi.replace(/<[^>]+>/g, ''));
   await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
@@ -214,7 +215,7 @@ export async function checkLessonEditorExperience(page) {
   const headerBounds = await player.locator('.lesson-player-header').boundingBox();
   const headingBounds = await player.locator('.lesson-player-heading').boundingBox();
   assert(Math.abs(headingBounds.x + headingBounds.width / 2 - headerBounds.x - headerBounds.width / 2) <= 1, 'The preview heading is centered');
-  assert(await player.locator('.lesson-reader-outline').isVisible());
+  assert(await player.locator('.lesson-reader-outline .catalog-tree').isHidden());
   assert.equal(await player.locator('.explode-control, .structure-search, .lesson-part-card').count(), 0, 'Student preview has only camera controls');
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -322,7 +323,7 @@ export async function checkLessonEditorExperience(page) {
   assert.equal(await writing.getByRole('status').filter({ hasText: 'Đã lưu bài học trên thiết bị.' }).count(), 0);
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Chỉ nội dung' }).click();
+  await selectLessonOutlineSection(page, 'Chỉ nội dung');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   const external = await saved(); external.title.vi = 'Đã sửa ở tab khác';
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), external);
@@ -339,7 +340,9 @@ export async function checkLessonHeader(page, selector, headingSelector) {
     const box = header.getBoundingClientRect();
     const title = header.querySelector(headingSelector).getBoundingClientRect();
     const style = getComputedStyle(header);
+    const titleStyle = getComputedStyle(header.querySelector("h1"));
     return { height: box.height, radius: style.borderRadius, editor: header.classList.contains('lesson-author-bar'),
+      titleFontSize: parseFloat(titleStyle.fontSize), titleMargin: titleStyle.marginBlockEnd,
       inset: Math.min(parseFloat(style.paddingLeft), parseFloat(style.paddingRight)),
       titleContained: title.left >= box.left && title.right <= box.right,
       center: title.x + title.width / 2 - box.x - box.width / 2,
@@ -352,6 +355,8 @@ export async function checkLessonHeader(page, selector, headingSelector) {
   }, headingSelector);
   assert(geometry.height >= 48);
   assert.equal(geometry.radius, '24px');
+  assert(geometry.titleFontSize >= 12 && geometry.titleFontSize <= 18, 'Use the compact workspace title size');
+  assert.equal(geometry.titleMargin, '0px');
   assert(geometry.titleContained, 'Keep the title within the header');
   if (geometry.editor || page.viewportSize().width >= 601) assert(Math.abs(geometry.center) <= 1, 'Center the lesson title');
   for (const button of geometry.buttons) {

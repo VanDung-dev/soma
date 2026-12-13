@@ -1,4 +1,4 @@
-import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLessonScenes(page) {
@@ -60,7 +60,7 @@ export async function checkLessonScenes(page) {
   assert.notDeepEqual(lesson.steps[1].view, first.view);
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Mặt bên' }).click();
+  await selectLessonOutlineSection(page, 'Mặt bên');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   await openSettings();
   assert.equal(await slider.inputValue(), '30');

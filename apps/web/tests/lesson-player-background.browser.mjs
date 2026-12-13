@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { lessonOutlineToggle, openLessonOutline } from './lesson-editor-tools.mjs';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
 
 export async function checkLessonPlayerBackground(page) {
@@ -93,7 +94,9 @@ export async function checkLessonPlayerBackground(page) {
       await model.waitFor({ state: 'hidden' });
       await page.waitForFunction(() => window.playerViewer.visible_count() === 0);
       assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
+      await openLessonOutline(page);
       assert.equal(await outline.getByRole('button', { name: 'Câu hỏi', exact: true }).count(), 0);
+      await lessonOutlineToggle(page).click();
       await next.click();
       await player.getByRole('heading', { name: 'Quan sát tiếp', exact: true }).waitFor();
       await settle();
@@ -101,7 +104,7 @@ export async function checkLessonPlayerBackground(page) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
         await settle();
-        assert(await outline.isVisible());
+        assert(await outline.locator('.catalog-tree').isHidden());
         await checkLessonResetFocus(page, 'playerViewer', '.lesson-player > .model-canvas canvas');
         assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
         assert(await player.evaluate(node => node.scrollWidth <= node.clientWidth));

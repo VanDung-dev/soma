@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { openLessonOutline, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkLessonOutlineDelete(page) {
   const text = vi => ({ vi, en: '' });
@@ -8,11 +9,12 @@ export async function checkLessonOutlineDelete(page) {
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), lesson);
   await page.goto('/lessons/' + lesson.id + '/edit');
   const card = page.locator('[data-lesson-step="one"] .lesson-outline-row');
-  await card.click();
+  await selectLessonOutlineSection(page, 'one');
   const title = page.getByLabel('Tên mục', { exact: true });
   await title.focus();
   await title.press('Backspace');
   assert.equal(await page.locator('.lesson-confirm-dialog[open]').count(), 0, 'Editing text must not open the removal dialog');
+  await openLessonOutline(page);
   await card.focus();
   await card.press('Delete');
   const dialog = page.locator('.lesson-confirm-dialog[open]');

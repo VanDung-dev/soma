@@ -1,0 +1,299 @@
+import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from "react";
+import { LineIcon } from "../icons";
+import { useLanguage } from "../i18n";
+import type { Language } from "../i18n";
+import { WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
+import type { Lesson, LessonStep } from "./contract";
+import type { LessonLocale } from "./locale";
+import { lessonSectionTitle } from "./sections";
+import { LessonTimestamps } from "./timestamps";
+import "./workspace.css";
+
+type StudyWorkspaceMode = "edit" | "preview" | "view";
+type StudyWorkspaceVariant = "lesson" | "quiz";
+const StudyWorkspaceContext = createContext<{ mode: StudyWorkspaceMode; variant: StudyWorkspaceVariant }>({ mode: "edit", variant: "lesson" });
+
+export function useStudyOutline(variant: StudyWorkspaceVariant, mode: StudyWorkspaceMode) {
+  const id = `${variant}-${mode === "edit" ? "author" : "reader"}-outline`;
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const current = panel.current?.querySelector<HTMLButtonElement>('button[aria-current="true"]:enabled');
+    (current ?? panel.current?.querySelector("button"))?.focus();
+  }, [open]);
+
+  function close(restoreFocus = true) {
+    if (!open) return;
+    setOpen(false);
+    if (restoreFocus) trigger.current?.focus({ preventScroll: true });
+  }
+
+  function toggle() {
+    if (open) close();
+    else setOpen(true);
+  }
+
+  return { variant, id, open, panel, trigger, close, toggle };
+}
+
+type StudyOutlineControl = ReturnType<typeof useStudyOutline>;
+
+export function StudyWorkspaceLayout({
+  mode, header, background, outline, outlineControl, modelVisible, hasStep, bodyRef, onScroll, beforeContent, notices,
+  scene, sceneHostRef, modelRegionId, document, inspector,
+}: {
+  mode: StudyWorkspaceMode;
+  header: ReactNode;
+  background?: ReactNode;
+  outline: ReactNode;
+  outlineControl: StudyOutlineControl;
+  modelVisible: boolean;
+  hasStep?: boolean;
+  bodyRef?: Ref<HTMLDivElement>;
+  onScroll?: UIEventHandler<HTMLDivElement>;
+  beforeContent?: ReactNode;
+  notices?: ReactNode;
+  scene: ReactNode;
+  sceneHostRef?: Ref<HTMLDivElement>;
+  modelRegionId?: string;
+  document: ReactNode;
+  inspector?: ReactNode;
+}) {
+  const { t } = useLanguage();
+  const { variant } = outlineControl;
+  const editing = mode === "edit";
+  const ModelRegion = editing ? "div" : "section";
+  return <StudyWorkspaceContext value={{ mode, variant }}>
+    <WorkspaceLayout className={`${variant}-workspace-shell ${editing ? `${variant}-editor study-shell` : `${variant}-player`}`}
+      data-study-mode={mode} onKeyDown={event => {
+        if (!outlineControl.open || event.defaultPrevented || event.nativeEvent.isComposing || event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        outlineControl.close();
+      }}
+      onClickCapture={event => {
+        if (!outlineControl.open || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)
+          || outlineControl.panel.current?.contains(event.target)) return;
+        const focused = event.currentTarget.ownerDocument.activeElement;
+        outlineControl.close(!!outlineControl.panel.current?.contains(focused));
+      }}>
+      {background}
+      {header}
+      <div className={`${variant}-workspace-body ${editing ? `${variant}-author-workspace` : `${variant}-player-body`}`}
+        data-model={modelVisible} ref={bodyRef}>
+        <LessonOutlinePanel control={outlineControl}>{outline}</LessonOutlinePanel>
+        {beforeContent}
+        <div className={`${variant}-workspace-main ${editing ? `${variant}-author-center` : `${variant}-workspace`}`}
+          data-step={hasStep} data-model={modelVisible} onScroll={onScroll}>
+          {notices}
+          <ModelRegion className={`${variant}-model ${editing ? `${variant}-scene-region` : `${variant}-model-surface`}`}
+            id={modelRegionId} hidden={!modelVisible} inert={!modelVisible} aria-hidden={!modelVisible}
+            aria-label={editing ? undefined : t("viewer.section.label")}>
+            {editing ? <div className={`${variant}-scene-viewport`} ref={sceneHostRef}>{scene}</div> : scene}
+          </ModelRegion>
+          {document}
+          {inspector}
+        </div>
+      </div>
+    </WorkspaceLayout>
+  </StudyWorkspaceContext>;
+}
+
+type StudyHeaderProps = {
+  title: string;
+  lesson: Pick<Lesson, "createdAt" | "updatedAt">;
+  headingRef?: Ref<HTMLHeadingElement>;
+  onBack: () => void;
+  backDisabled?: boolean;
+};
+
+function StudyHeader({
+  title, subtitle, lesson, headingRef, onBack, backDisabled, navigation, actions,
+}: StudyHeaderProps & {
+  subtitle: ReactNode;
+  navigation?: ReactNode;
+  actions: ReactNode;
+}) {
+  const { t } = useLanguage();
+  const { mode, variant } = useContext(StudyWorkspaceContext);
+  const editing = mode === "edit";
+  return <WorkspaceMenu className={`${variant}-header ${editing ? `${variant}-author-bar` : `${variant}-player-header`}`} layout="inline"
+    actionsClassName={editing ? `${variant}-author-actions` : undefined}
+    navigation={<>
+      <button className={`controls-info ${variant}-exit`} aria-label={t("lessons.exit")} title={t("lessons.exit")} disabled={backDisabled} onClick={onBack}>
+        <LineIcon name="arrow-small-left" size={18} />
+        {t("lessons.exit")}
+      </button>
+      {navigation}
+    </>}
+    title={<div className={`${variant}-heading ${editing ? `${variant}-author-heading` : `${variant}-player-heading`}`}>
+      <h1 className={editing ? "app-menu-title" : undefined} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
+      {subtitle}
+      <LessonTimestamps lesson={lesson} variant={variant} />
+    </div>}
+    actions={actions} />;
+}
+
+export function StudyEditorHeader({
+  language, languages, onLanguageChange, dirty, saving, exporting, actionsBlocked, onSave, onExport, onPreview, ...header
+}: StudyHeaderProps & {
+  language: Language;
+  languages?: readonly Language[];
+  onLanguageChange: (language: Language) => void;
+  dirty: boolean;
+  saving: boolean;
+  exporting: boolean;
+  actionsBlocked: boolean;
+  onSave: () => void;
+  onExport: () => void;
+  onPreview: () => void;
+}) {
+  const { t } = useLanguage();
+  const { variant } = useContext(StudyWorkspaceContext);
+  const saveKey = variant === "quiz" ? "quiz.save" : "lessons.saveLesson";
+  const saveLabel = t(dirty ? saveKey : "lessons.savedShort");
+  return <StudyHeader {...header}
+    subtitle={<p className={`${variant}-writing-language`} role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
+    navigation={<button className={`${variant}-button ${variant}-primary`} aria-label={saveLabel}
+      data-saved={!dirty} disabled={!dirty || saving || actionsBlocked} aria-busy={saving} onClick={onSave}>
+      <span className={`${variant}-action-full`}>{saveLabel}</span>
+      <span className={`${variant}-action-short`}>{t(dirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
+    </button>}
+    actions={<>
+      <div className={`${variant}-languages`} role="group" aria-label={t("lessons.writingLanguage")}>
+        {(["vi", "en"] as const).map(value => {
+          const label = value === "vi" ? "Tiếng Việt" : "English";
+          const enabled = !languages || languages.includes(value);
+          return <button key={value} type="button" aria-pressed={language === value} disabled={!enabled}
+            aria-label={label} title={enabled ? label : t("lessons.languageDisabled")}
+            onClick={() => onLanguageChange(value)}>{value.toUpperCase()}</button>;
+        })}
+      </div>
+      <button className={`${variant}-button`} aria-label={t("lessons.export")} disabled={exporting || actionsBlocked}
+        aria-busy={exporting} onClick={onExport}>
+        <span className={`${variant}-action-full`}>{t("lessons.export")}</span>
+        <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
+      </button>
+      <button className={`${variant}-button ${variant}-primary`} aria-label={t("lessons.preview")} disabled={actionsBlocked} onClick={onPreview}>
+        <span className={`${variant}-action-full`}>{t("lessons.preview")}</span>
+        <span className={`${variant}-action-short`}>{t("lessons.previewShort")}</span>
+      </button>
+    </>} />;
+}
+
+export function StudyReaderHeader({ subtitle, model, onEdit, ...header }: StudyHeaderProps & {
+  subtitle: ReactNode;
+  model?: { id: string; expanded: boolean; onToggle: () => void };
+  onEdit?: () => void;
+}) {
+  const { t } = useLanguage();
+  const { variant } = useContext(StudyWorkspaceContext);
+  const modelLabel = t(model?.expanded ? "lessons.hideModel" : "lessons.showModel");
+  return <StudyHeader {...header} subtitle={subtitle} actions={<>
+    {model && <button className={`controls-info ${variant}-player-model-toggle`} aria-controls={model.id} aria-expanded={model.expanded}
+      aria-label={modelLabel} title={modelLabel} onClick={model.onToggle}><LineIcon name="sidebar" size={18} /></button>}
+    {onEdit && <button className={`${variant}-button ${variant}-primary`} onClick={onEdit} aria-label={t("lessons.backEditor")}>
+      <span className={`${variant}-action-full`}>{t("lessons.edit")}</span>
+      <span className={`${variant}-action-short`}>{t("lessons.editShort")}</span>
+    </button>}
+  </>} />;
+}
+
+function LessonOutlinePanel({ control, children }: {
+  control: StudyOutlineControl;
+  children: ReactNode;
+}) {
+  const { t } = useLanguage();
+  const { mode, variant } = useContext(StudyWorkspaceContext);
+  const name = t("lessons.outline");
+  const contentId = `${control.id}-content`;
+  return <nav className={`workspace-panel-surface ${variant}-outline-panel ${variant}-${mode === "edit" ? "author" : "reader"}-outline`}
+    ref={control.panel} id={control.id} data-expanded={control.open} aria-label={name}>
+    <h2 className="study-outline-heading">
+      <button type="button" className="study-outline-toggle" ref={control.trigger}
+        aria-expanded={control.open} aria-controls={contentId} aria-label={t(control.open ? "panels.hide" : "panels.show", { name })}
+        onClick={control.toggle}>
+        <span className="study-outline-label">{name}</span>
+        <span className="panel-edge-toggle study-outline-edge" aria-hidden="true"><LineIcon name="chevron-wide-right" size={24} /></span>
+      </button>
+    </h2>
+    <div className="study-outline-content">
+      <div id={contentId} className="catalog-tree" hidden={!control.open} inert={!control.open}>{children}</div>
+    </div>
+  </nav>;
+}
+
+function LessonOutlineRow({ label, indicator, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  label: string;
+  indicator?: ReactNode;
+}) {
+  const { variant } = useContext(StudyWorkspaceContext);
+  return <button className={`${variant}-outline-row`} {...props}>
+    {indicator}
+    <strong className={`${variant}-outline-label`}>{label}</strong>
+  </button>;
+}
+
+export function LessonOutlineDetails({ current, onSelect }: { current: boolean; onSelect: () => void }) {
+  const { t } = useLanguage();
+  const { variant } = useContext(StudyWorkspaceContext);
+  return <button type="button" className={`${variant}-outline-row ${variant}-outline-details`} aria-current={current ? "true" : undefined}
+    onClick={onSelect}><span className={`${variant}-outline-label`}>{t("lessons.details")}</span></button>;
+}
+
+type SectionRowOptions = {
+  item?: HTMLAttributes<HTMLLIElement> & Record<`data-${string}`, string | boolean | undefined>;
+  button?: ButtonHTMLAttributes<HTMLButtonElement>;
+  controls?: ReactNode;
+  indicator?: ReactNode;
+};
+
+export function LessonSectionList({ steps, selected, locale, onSelect, configureRow, ref, onKeyDown }: {
+  steps: readonly LessonStep[];
+  selected?: string;
+  locale: LessonLocale;
+  onSelect: (id: string, index: number) => void;
+  configureRow: (step: LessonStep, index: number, title: string, current: boolean) => SectionRowOptions;
+  ref?: Ref<HTMLOListElement>;
+  onKeyDown?: KeyboardEventHandler<HTMLOListElement>;
+}) {
+  const { t } = useLanguage();
+  const untitled = t("lessons.untitledSection");
+  const { variant } = useContext(StudyWorkspaceContext);
+  return <ol className={`${variant}-outline-list`} ref={ref} onKeyDown={onKeyDown}>
+    {steps.map((step, index) => {
+      const current = step.id === selected;
+      const label = lessonSectionTitle(step, locale, untitled);
+      const { item, button, controls, indicator } = configureRow(step, index, label, current);
+      return <li key={step.id} className={`${variant}-outline-item`} {...item}>
+        {controls}
+        <LessonOutlineRow {...button} label={label} indicator={indicator} aria-current={current ? "true" : undefined}
+          onClick={() => onSelect(step.id, index)} />
+      </li>;
+    })}
+  </ol>;
+}
+
+export function LessonStepNavigation({ position, onPrevious, previousDisabled, actions }: {
+  position?: { current: number; total: number };
+  onPrevious?: () => void;
+  previousDisabled?: boolean;
+  actions: ReactNode;
+}) {
+  const { t } = useLanguage();
+  const { mode, variant } = useContext(StudyWorkspaceContext);
+  return <div className={`${variant}-step-navigation ${variant}-editor-stepbar${mode === "edit" ? "" : ` ${variant}-player-stepbar`}`}>
+    {onPrevious && <button className={`${variant}-button ${variant}-step-previous`} disabled={previousDisabled} onClick={onPrevious}>{t("lessons.previous")}</button>}
+    {position && <span>{t("lessons.step", position)}</span>}
+    <div className={`${variant}-editor-stepbar-actions`}>{actions}</div>
+  </div>;
+}
+
+export function LessonContentPanel({ className, ...props }: HTMLAttributes<HTMLElement>) {
+  const { variant } = useContext(StudyWorkspaceContext);
+  return <section className={`${variant}-content-panel workspace-panel-surface ${className ?? `${variant}-step`}`} {...props} />;
+}
