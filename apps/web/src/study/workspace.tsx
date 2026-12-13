@@ -11,7 +11,7 @@ import { LessonTimestamps } from "./timestamps";
 import "./workspace.css";
 
 type StudyWorkspaceMode = "edit" | "preview" | "view";
-type StudyWorkspaceVariant = "lesson" | "quiz";
+export type StudyWorkspaceVariant = "lesson" | "quiz";
 const StudyWorkspaceContext = createContext<{ mode: StudyWorkspaceMode; variant: StudyWorkspaceVariant }>({ mode: "edit", variant: "lesson" });
 
 export function useStudyOutline(variant: StudyWorkspaceVariant, mode: StudyWorkspaceMode) {

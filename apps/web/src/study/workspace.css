@@ -30,23 +30,17 @@
 .lesson-workspace-body, .quiz-workspace-body {
   --study-outline-toggle-height: var(--reference-diameter);
   --study-outline-clearance: calc(var(--study-outline-toggle-height) + var(--panel-edge-toggle-width) + 6px);
-  --study-model-card-inset: 0px;
   flex: 1; position: relative; z-index: 1; display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; pointer-events: none;
 }
-.lesson-workspace-body { --study-model-card-inset: 44px; }
 .lesson-outline-panel, .quiz-outline-panel {
-  --study-outline-top: 0px;
-  position: absolute; z-index: 3; inset-block: var(--study-outline-top) var(--panel-edge-toggle-width); inset-inline-start: 0;
+  position: absolute; z-index: 3; inset-block: 0 var(--panel-edge-toggle-width); inset-inline-start: 0;
   display: flex; flex-direction: column; width: min(280px, 100%);
   min-width: 0; min-height: 0; pointer-events: auto;
   box-shadow: 0 4px 12px rgba(var(--shadow-rgb), .16), inset 0 0 0 1px var(--line);
 }
-:is(.lesson-workspace-body, .quiz-workspace-body)[data-model="true"] > :is(.lesson-outline-panel, .quiz-outline-panel) {
-  --study-outline-top: var(--study-model-card-inset);
-}
 :is(.lesson-outline-panel, .quiz-outline-panel)[data-expanded="false"] {
-  inset-block-end: calc(100% - var(--study-outline-top) - var(--study-outline-toggle-height));
+  inset-block-end: calc(100% - var(--study-outline-toggle-height));
   pointer-events: none;
 }
 :is(.lesson-workspace-body, .quiz-workspace-body)[data-model="false"] > :is(.lesson-workspace-main, .quiz-workspace-main) {
@@ -196,7 +190,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lesson-scene-region, .quiz-scene-region, .lesson-editor-scene, .quiz-editor-scene, .lesson-player .lesson-model, .quiz-player .quiz-model, .lesson-model-settings, .quiz-model-settings, .lesson-model-settings[data-open="false"], .quiz-model-settings[data-open="false"] { transition: none; }
+  .lesson-scene-region, .quiz-scene-region, .lesson-editor-scene, .quiz-editor-scene, .lesson-player .lesson-model, .quiz-player .quiz-model { transition: none; }
 }
 
 @container lesson (max-width: 556px) {

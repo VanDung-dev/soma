@@ -4,7 +4,7 @@ import type { LessonQuestion } from "../shared/contract";
 import { lessonQuestionDisplay, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { newLessonId } from "../shared/source";
-import { useLessonConfirm } from "../shared/confirm";
+import { useLessonConfirm } from "../../study/confirm";
 import type { SceneView } from "../../viewer/contracts";
 
 function newLessonQuestion(): LessonQuestion {

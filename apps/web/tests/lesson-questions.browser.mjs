@@ -18,9 +18,18 @@ export async function checkQuizQuestions(page) {
     const visibleLayout = frame.locator(':scope > .quiz-model, :scope > .quiz-content-panel');
     const bounds = () => visibleLayout.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
     const before = await bounds();
+    const credit = await frame.locator('.study-model-credit').evaluate(node => node.getBoundingClientRect().toJSON());
+    assert.deepEqual([Math.round(before[0].right - credit.right), Math.round(before[0].bottom - credit.bottom)], [10, 10],
+      'Quiz uses the shared bottom-right model attribution');
+    const workspaceWidth = await page.locator('.quiz-workspace-shell').evaluate(node => node.getBoundingClientRect().width);
+    assert.equal(before[1].width, Math.round(workspaceWidth * .3675), 'Quiz uses the shared study panel width');
     await toggle.click();
     await sections.waitFor();
-    assert(await button('Câu hỏi của Quiz', outline).isVisible());
+    const currentRow = button('Câu hỏi của Quiz', outline);
+    assert(await currentRow.isVisible());
+    const borders = await currentRow.evaluate(row => [getComputedStyle(row.parentElement).borderTopWidth, getComputedStyle(row).borderTopWidth]);
+    const editing = await page.locator('.quiz-editor').count() > 0;
+    assert.deepEqual(borders, editing ? ['1px', '0px'] : ['0px', '1px'], 'The selected Quiz section has exactly one border');
     assert.deepEqual(await bounds(), before, 'The outline overlays the Quiz workspace without resizing it');
     await page.keyboard.press('Escape');
     await sections.waitFor({ state: 'hidden' });
@@ -93,6 +102,13 @@ export async function checkQuizQuestions(page) {
   await settings.locator('.structure-tree > li[data-target-id="collection:baf3076d0495a617"] > .folder-row input[type=checkbox]').check();
   await button('Áp dụng', settings).click();
   await page.locator('.quiz-editor > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
+  const singleQuestion = writing.getByRole('checkbox', { name: 'Hiển thị từng câu hỏi' });
+  await singleQuestion.check();
+  const tagScope = page.getByRole('combobox', { name: 'Gắn thẻ cho' });
+  await tagScope.selectOption({ label: 'Câu hỏi 1' });
+  assert.equal(await tagScope.locator('option:checked').textContent(), 'Câu hỏi 1');
+  await singleQuestion.uncheck();
+  await tagScope.waitFor({ state: 'detached' });
   await button('Lưu bộ đề').click();
   await button('Đã lưu').waitFor();
   await checkQuizOutline();

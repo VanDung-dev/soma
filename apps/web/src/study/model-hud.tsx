@@ -24,9 +24,9 @@ export function LessonModelHud({
       {status ?? (state && <ViewerStatusNotice state={state} totalSystems={totalSystems} />)}
       {showProgress && state?.building && !state.error && <ViewerLoadingProgress loadedSystems={state.loadedSystems} totalSystems={totalSystems} />}
       {afterStatus}
-      {actions && <div className={`${variant}-model-tools`}>{actions}</div>}
+      {actions && <div className={`study-model-tools ${variant}-model-tools`}>{actions}</div>}
     </div>
-    {showCredit && <a className={`${variant}-model-credit`} href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer"
+    {showCredit && <a className={`study-model-credit ${variant}-model-credit`} href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer"
       aria-label={t("credit.link")}>Z-Anatomy</a>}
   </>;
 }

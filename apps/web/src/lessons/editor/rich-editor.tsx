@@ -11,7 +11,7 @@ import type { Language } from "../../i18n";
 import { useLanguage } from "../../i18n";
 import { editorHtml, lessonImageAlignment, resolveLessonImages, sanitizeLessonHtml } from "../../study/rich-text";
 import { useLessonImages } from "../../study/image-context";
-import { LessonImageProgress } from "../shared/image-progress";
+import { LessonImageProgress } from "../../study/image-progress";
 import type { LessonImageStage } from "../../study/archive";
 import { lessonCellColorControl, lessonColorControl } from "./jodit-colors";
 import { setupLessonToolbars } from "./jodit-toolbar";

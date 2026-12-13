@@ -132,9 +132,9 @@ export async function checkLessonResponsiveLayout(page) {
       const [statusX, statusY, statusWidth, statusHeight] = await bounds(model(editor).locator('.lesson-model-hud > .model-status').first());
       assert(Math.abs(statusX + statusWidth / 2 - modelX - paneWidth / 2) <= 1, 'Model status stays centered in the 3D pane');
       const statusBottom = modelY + paneHeight - statusY - statusHeight;
-      const [creditX, creditY] = await bounds(model(editor).locator('.lesson-model-credit'));
-      const creditInset = [creditX - modelX, creditY - modelY];
-      assert.deepEqual(creditInset, [10, 10], 'Model attribution stays in the top-left corner');
+      const [creditX, creditY, creditWidth, creditHeight] = await bounds(model(editor).locator('.study-model-credit'));
+      const creditInset = [modelX + paneWidth - creditX - creditWidth, modelY + paneHeight - creditY - creditHeight];
+      assert.deepEqual(creditInset, [10, 10], 'Model attribution stays in the bottom-right corner');
       if (editor) {
         await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
         const settings = page.locator('.lesson-model-settings[data-open="true"]');

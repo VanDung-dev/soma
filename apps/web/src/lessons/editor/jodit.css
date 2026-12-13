@@ -63,7 +63,7 @@
 }
 .lesson-context-toolbar > .jodit-popup__content > .jodit-toolbar-editor-collection { flex-direction: row; width: max-content; }
 .lesson-context-toolbar > .jodit-popup__content > .jodit-toolbar-editor-collection > .jodit-ui-group_line_true > .jodit-ui-group { flex-wrap: nowrap; }
-.lesson-rich-editor .jodit-container:not(.jodit_inline) .jodit-workplace { display: flex; flex: 1; background-color: var(--lesson-sheet-bg, var(--highlight)); }
+.lesson-rich-editor .jodit-container:not(.jodit_inline) .jodit-workplace { display: flex; flex: 1; background-color: var(--study-sheet-bg, var(--highlight)); }
 .lesson-rich-editor .jodit-workplace, .lesson-rich-editor .jodit-workplace .lesson-content-sheet {
   border-end-start-radius: var(--lesson-editor-inner-radius);
   border-end-end-radius: var(--lesson-editor-inner-radius);

@@ -14,7 +14,7 @@
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
 | `apps/web/src/lessons/` | Lesson library, editor, player and reading progress. |
 | `apps/web/src/quiz/` | Quiz library, editor, player and question progress. |
-| `apps/web/src/study/` | Shared project format, image processing and storage, archive worker, and 3D view for Lessons and Quiz. |
+| `apps/web/src/study/` | Shared project shell, library, editor and reader layout, image processing and draft storage, archive worker, and 3D view for Lessons and Quiz. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
@@ -43,11 +43,11 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 - Hand controls are opt-in and pause when the workspace loses focus, is hidden or enters separation.
 - Manual separation and automatic explosion are mutually exclusive. Rust restores moved parts.
 
-## Lesson editor
+## Study editor and reader
 
-- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/lessons/shared/details.tsx) · [Details editor](apps/web/src/lessons/editor/details.tsx)
-- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/lessons/editor/cover-editor.tsx) · [Editor styles](apps/web/src/lessons/editor/cover-editor.css)
-- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/lessons/shared/cover.tsx) · [Shared styles](apps/web/src/lessons/style.css)
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/details-content.tsx) · [Details editor](apps/web/src/study/details-editor.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/cover-editor.tsx) · [Editor styles](apps/web/src/study/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/cover.tsx) · [Shared styles](apps/web/src/study/cover.css)
 
 ## Lesson storage and sharing
 

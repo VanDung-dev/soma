@@ -1,15 +1,3 @@
-export function quizEditId(path: string) {
-  return /^\/quiz\/([a-z0-9]+(?:-[a-z0-9]+)*)\/edit\/?$/.exec(path)?.[1];
-}
+import { studyRoutes } from "../study/routes.ts";
 
-export function quizEditPath(id: string) {
-  return `/quiz/${id}/edit`;
-}
-
-export function quizViewId(path: string) {
-  return /^\/quiz\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path)?.[1];
-}
-
-export function quizViewPath(id: string) {
-  return `/quiz/${id}`;
-}
+export const { editId: quizEditId, editPath: quizEditPath, viewId: quizViewId, viewPath: quizViewPath } = studyRoutes("quiz");

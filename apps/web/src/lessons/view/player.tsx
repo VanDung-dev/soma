@@ -1,56 +1,26 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { Catalog } from "../../catalog/types";
+import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject, useStudyReaderSceneUsable } from "../../study/reader";
+import type { StudyPlayerProps } from "../../study/project-workspace";
+import { useMemo, useState } from "react";
 import { useLanguage } from "../../i18n";
-import type { Language } from "../../i18n";
-import type { Lesson, LessonStep } from "../../study/contract";
-import { emptyLessonText, lessonPreviewIssues, lessonSceneStep, lessonSectionDisplay, lessonText, validateLessonTargets } from "../../study/contract";
-import { lessonDisplayLocale } from "../../study/locale";
-import { lessonSectionAt, lessonSectionTitle } from "../../study/sections";
+import type { Lesson } from "../../study/contract";
+import { lessonSceneStep, lessonSectionDisplay } from "../../study/contract";
 import { useLessonViewer } from "../../study/viewer";
-import { LessonModelCanvas, LessonModelSurface } from "../../study/model-surface";
-import { ModelTags, sectionModelTags } from "../../study/model-tags";
+import { sectionModelTags } from "../../study/model-tags";
 import { lessonHtml } from "../../study/rich-text";
 import { useLessonImages } from "../../study/image-context";
-import { LessonContentPanel, LessonOutlineDetails, LessonSectionList, LessonStepNavigation, StudyReaderHeader, StudyWorkspaceLayout, useStudyOutline } from "../../study/workspace";
-import { LessonReaderDetails } from "./details";
 import { useLessonProgress } from "./progress";
 import { useReadingTimer } from "./reading-timer";
 
-type LessonPlayerProps = {
-  lesson: Lesson;
-  catalog: Catalog;
-  onBack: () => void;
-} & (
-  { mode: "preview"; onEdit: () => void; previewLanguage: Language; initialStepId?: string }
-  | { mode: "view"; onEdit?: never; previewLanguage?: never; initialStepId?: never }
-);
-
-export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLanguage, initialStepId }: LessonPlayerProps) {
-  const { language, t } = useLanguage();
-  const preview = mode === "preview";
-  const locale = lessonDisplayLocale(language, previewLanguage);
-  const { language: contentLanguage, fallback } = locale;
+export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLanguage, initialStepId }: StudyPlayerProps<Lesson>) {
+  const { t } = useLanguage();
+  const project = useStudyReaderProject(lesson, catalog, previewLanguage);
+  const { usesModel, modelIds, members, issues, locale: { language: contentLanguage, fallback } } = project;
   const images = useLessonImages();
-  const usesModel = lesson.steps.some(step => step.kind !== "text" && step.modelIds?.length !== 0)
-    && lesson.steps.some(step => step.showModel !== false && (step.kind === "text" || step.modelIds?.length !== 0));
-  const modelIds = useMemo(() => catalog.lessonModels(lesson), [catalog, lesson]);
-  const modelMembers = useMemo(() => [...new Set(modelIds.flatMap(id => catalog.members(id)))], [catalog, modelIds]);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const reader = useRef<HTMLDivElement>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const modelId = useId();
-  const outline = useStudyOutline("lesson", mode);
-  const [modelCollapsed, setModelCollapsed] = useState(false);
   const [labelsVisible, setLabelsVisible] = useState(true);
-  const [compact, setCompact] = useState(false);
-  const issues = useMemo(() => lessonPreviewIssues(lesson, modelMembers, id => catalog.members(id)), [catalog, lesson, modelMembers]);
   const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, mode, lesson.steps, issues, initialStepId);
-  const { complete, index, read, reading, readingDurationMs, rows, nextLocked } = playback;
-  const [detailsOpen, setDetailsOpen] = useState(!initialStepId && !hasSavedProgress);
-  const showDetails = detailsOpen || !lesson.steps.length;
-  const section = lessonSectionAt(lesson.steps, index);
-  const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
-  const issue = issues.get(step.id);
+  const { complete, index, reading, readingDurationMs } = playback;
+  const frame = useStudyReaderFrame({ variant: "lesson", lesson, mode, initialStepId, hasSavedProgress, playback, updateProgress });
+  const { step, showDetails, compact, modelCollapsed } = frame;
   const readingActive = reading && !showDetails;
   const readingRestart = useReadingTimer(step.id, readingActive, readingDurationMs, id => {
     if (id !== step.id || !readingActive) return;
@@ -63,127 +33,17 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const tags = useMemo(() => sectionModelTags(step), [step]);
   const labelIds = useMemo(() => !complete && labelsVisible && modelVisible ? tags.map(tag => tag.structureId) : undefined,
     [complete, labelsVisible, modelVisible, tags]);
-  const sceneUsable = useMemo(() => {
-    if (!scene) return false;
-    try {
-      validateLessonTargets({ ...lesson, steps: [{ ...scene, kind: "observe" }] }, modelMembers, id => catalog.members(id));
-      return true;
-    } catch { return false; }
-  }, [catalog, lesson, scene, modelMembers]);
+  const sceneUsable = useStudyReaderSceneUsable(lesson, scene, catalog, members);
   const { instructionLanguage } = lessonSectionDisplay(step, contentLanguage, fallback);
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
     sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds });
-  const { state, ready, sceneFailed, resize, applyScene } = viewer;
-  const modelMissing = modelIds.some(id => !catalog.roots.some(root => root.id === id));
-
-  useEffect(() => {
-    const element = body.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setCompact(entry.contentRect.width <= 856);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (reader.current) reader.current.scrollTop = 0;
-    heading.current?.focus({ preventScroll: true });
-  }, [index, complete, showDetails]);
-
-  function move(next: number) {
-    if (rows[next]?.locked) return;
-    if (updateProgress({ kind: "jump", stepId: lesson.steps[next]?.id })) setDetailsOpen(false);
-  }
-
-  function openLessonSection() {
-    if (preview || complete) setDetailsOpen(false);
-    else move(index);
-  }
-
-  const hasStep = !showDetails && !complete;
-  const lessonTitle = lessonText(lesson.title, contentLanguage, fallback) || t("lessons.untitled");
-  const sectionTitle = lessonSectionTitle(step, locale, t("lessons.untitledSection"));
-  const resuming = hasSavedProgress || index > 0 || complete;
-  const startLabel = !preview && !complete && resuming
-    ? t("lessons.resumeSection", { title: sectionTitle })
-    : t(resuming ? "lessons.continue" : "lessons.start");
-  const author = lesson.author?.trim();
-  return <StudyWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={hasStep} bodyRef={body} onScroll={resize} modelRegionId={modelId}
-    outlineControl={outline}
-    background={<LessonModelCanvas viewer={viewer} className="lesson-model-canvas" inactive={!modelVisible}
-      busy={!modelMissing && state.building && !state.error && !sceneFailed} />}
-    header={<StudyReaderHeader title={lessonTitle} lesson={lesson}
-      subtitle={<span>
-        {!showDetails && author && `${t("lessons.author")}: ${author} · `}
-        {preview && `${t("lessons.draftPreview")} · `}
-        {showDetails ? t("lessons.details") : t(complete ? "lessons.completed" : "lessons.step", section.position)}
-      </span>}
-      onBack={onBack} onEdit={onEdit}
-      model={showStepModel ? { id: modelId, expanded: !modelCollapsed, onToggle: () => setModelCollapsed(value => !value) } : undefined} />}
-    outline={<>
-      <LessonOutlineDetails current={showDetails} onSelect={() => { outline.close(); setDetailsOpen(true); }} />
-      <LessonSectionList steps={lesson.steps} selected={showDetails || complete ? undefined : section.step?.id} locale={locale}
-        onSelect={(_, i) => { outline.close(); move(i); }} configureRow={(_, i) => {
-          const itemRead = rows[i]?.read;
-          return { button: { "aria-description": t(itemRead ? "lessons.sectionRead" : "lessons.sectionUnread"), disabled: rows[i]?.locked },
-            indicator: <span className="lesson-outline-status" data-read={itemRead || undefined} aria-hidden="true" /> };
-        }} />
-    </>}
-    scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
-      overlay={!state.error && !sceneFailed && !!labelIds?.length && <ModelTags
-        tags={tags} catalog={catalog} language={contentLanguage} fallback={fallback} viewer={viewer} />} hud={{
-      className: "lesson-player-hud", totalSystems: modelIds.length, showProgress: !modelMissing,
-      status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>
-        : sceneFailed ? <p className="model-status model-error" role="alert">{t("lessons.targetError")}</p>
-        : undefined,
-      afterStatus: !state.building && !state.error && !sceneUsable && <p className="model-status" role="status">{t("lessons.targetError")}</p>,
-      actions: <>
-        {!complete && !!tags.length && <button type="button" className="lesson-button" aria-expanded={labelsVisible}
-          disabled={!ready || !sceneUsable} onClick={() => setLabelsVisible(value => !value)}>
-          {t(labelsVisible ? "study.hideModelTags" : "study.showModelTags")}
-        </button>}
-        <button className="lesson-button lesson-player-reset" disabled={!ready || !sceneUsable}
-          onClick={applyScene}>{t("lessons.resetStudyScene")}</button>
-      </>,
-    }} />}
-    document={showDetails ? <LessonContentPanel className="lesson-reader-details" aria-labelledby="lesson-details-title">
-        <LessonReaderDetails lesson={lesson} locale={locale}
-          title={lessonTitle} ref={reader} headingRef={heading}
-          actions={lesson.steps.length > 0 ? <button type="button" className="lesson-button lesson-primary" onClick={openLessonSection}>
-            {startLabel}
-          </button> : <>
-            <p>{t("lessons.previewNoContent")}</p>
-            <button type="button" className="lesson-button lesson-primary" onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>
-          </>} />
-      </LessonContentPanel> : <LessonContentPanel aria-labelledby="lesson-step-title">
-        <LessonStepNavigation position={section.position}
-          onPrevious={complete ? undefined : () => section.previous ? move(index - 1) : setDetailsOpen(true)}
-          actions={complete
-              ? <button className="lesson-button" onClick={() => move(0)}>{t("lessons.review")}</button>
-              : <button key={readingRestart} className="lesson-button lesson-primary" disabled={nextLocked}
-                data-reading={readingActive || undefined} data-read={read || undefined}
-                style={readingActive ? { animationDuration: `${readingDurationMs}ms` } : undefined}
-                title={nextDescription} aria-description={nextDescription} onClick={() => {
-                if (section.next) move(index + 1);
-                else updateProgress({ kind: "finish" });
-              }}>{t(section.next ? "lessons.next" : "lessons.finish")}</button>}
-          />
-        {progressUnsaved && <p className="model-status" role="status">{t("lessons.progressUnsaved")}</p>}
-        <div className="information-content lesson-reader-body" ref={reader}>
-        {complete ? <>
-          <h2 id="lesson-step-title" ref={heading} tabIndex={-1}>{t("lessons.completed")}</h2>
-        </> : <>
-        <h2 id="lesson-step-title" className="lesson-step-title" ref={heading} tabIndex={-1}
-          lang={previewLanguage && step.title[previewLanguage].trim() ? previewLanguage : undefined}>
-          {sectionTitle}
-        </h2>
-        {step.sceneRef && <p className="model-status" role="status">{t("lessons.sceneFileUnavailable")}</p>}
-        {issue && <p className="model-status lesson-preview-issue" role="status">{t(`lessons.validation.${issue.reason}`, { step: issue.step })}</p>}
-        {instructionLanguage && <div className="lesson-instructions lesson-rich-content lesson-content-sheet" lang={instructionLanguage}
-          dangerouslySetInnerHTML={{ __html: lessonHtml(step.instruction, instructionLanguage, images.urls, false) }} />}
-        </>}
-        </div>
-      </LessonContentPanel>}
-  />;
+  return <StudyReaderWorkspace variant="lesson" lesson={lesson} mode={mode} onBack={onBack} onEdit={onEdit}
+    previewLanguage={previewLanguage} catalog={catalog} project={project} frame={frame} viewer={viewer}
+    showStepModel={showStepModel} modelVisible={modelVisible} sceneUsable={sceneUsable} tags={tags} visibleTags={!!labelIds?.length}
+    tagToggle={!complete && tags.length ? { expanded: labelsVisible, onToggle: () => setLabelsVisible(value => !value) } : undefined}
+    progressUnsaved={progressUnsaved} nextDescription={nextDescription}
+    reading={{ active: readingActive, duration: readingDurationMs, restart: readingRestart }}>
+    {!complete && instructionLanguage && <div className="lesson-instructions lesson-rich-content lesson-content-sheet" lang={instructionLanguage}
+      dangerouslySetInnerHTML={{ __html: lessonHtml(step.instruction, instructionLanguage, images.urls, false) }} />}
+  </StudyReaderWorkspace>;
 }
