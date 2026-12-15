@@ -16,5 +16,16 @@
       "decorations": false,
       "shadow": true
     }]
+  },
+  "bundle": {
+    "fileAssociations": [
+      { "ext": ["somalesson"], "name": "Soma.Lesson", "description": "Soma Lesson" },
+      { "ext": ["somaquiz"], "name": "Soma.Quiz", "description": "Soma Quiz" }
+    ],
+    "resources": {
+      "icons/lesson-document.ico": "study-icons/lesson-document.ico",
+      "icons/quiz-document.ico": "study-icons/quiz-document.ico"
+    },
+    "windows": { "nsis": { "installerHooks": "installer-assets/study-files.nsh" } }
   }
 }

@@ -5,7 +5,7 @@
 | Location | Responsibility |
 | --- | --- |
 | `crates/core` | Shared catalog types and validation, lesson validation, edit rules and progress. The Rust library is named `catalog`. |
-| `crates/content` | Catalog queries and indexes, model metadata, lesson drafts and `.lesson.br` packages. Exposes the content WASM module. |
+| `crates/content` | Catalog queries and indexes, model metadata, study drafts and `.somalesson` and `.somaquiz` packages. Exposes the content WASM module. |
 | `crates/renderer` | Geometry, camera, gesture interpretation, animation and transforms. |
 | `crates/wasm` | Browser viewer bindings, WebGL rendering and GPU resources. Uses `renderer`. |
 | `apps/web/src/app.tsx`, `apps/web/src/pages/`, `apps/web/src/settings/` | Routing, workspace layout, desktop window controls and shared preferences. |
@@ -56,11 +56,11 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 | Web | Metadata in `localStorage`. Referenced HTML, scene and question tables, and images in IndexedDB. | Browser download |
 | Tauri | Drafts and resources under `lessons/` in app data. | Native save dialog |
 
-Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM for `.lesson.br` import and export. On import, Rust deduplicates images, rewrites references and chooses which files to write.
+Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM to read and write `.somalesson` and `.somaquiz` packages. On library import, Rust deduplicates images, rewrites references and chooses which files to write. On macOS and Windows, opening an associated file starts a separate document session. Saving replaces the original package if its contents still match the last version read by Soma.
 
 Rust owns lesson validation, scene and question edit rules, progress and draft preparation. TypeScript owns editor interaction, browser timers, sanitization and web storage. The reader stores progress in `localStorage` on both hosts. Learner controls affect the live viewer while authored scenes remain part of the saved lesson.
 
-Quiz uses the same draft and `.lesson.br` archive format with `kind: "quiz"` to route projects to its own library. Quiz attempts have their own progress keys. When an older lesson contains questions, Soma copies its question sections and referenced images into a separate quiz draft. The original draft is kept, and Lessons projects its reading sections for playback and export.
+Quiz uses the same draft and archive format with `kind: "quiz"` and the `.somaquiz` extension. Quiz attempts have their own progress keys. When an older lesson contains questions, Soma copies its question sections and referenced images into a separate quiz draft. The original draft is kept, and Lessons projects its reading sections for playback and export.
 
 ## Validation
 

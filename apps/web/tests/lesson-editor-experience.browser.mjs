@@ -86,7 +86,7 @@ export async function checkLessonEditorExperience(page) {
   await school.getByText(schoolName, { exact: true }).waitFor();
   assert.equal(await readerDetails.locator('.lesson-details-cover > .lesson-school-logo').count(), 0);
   await openStudyEditor(page);
-  const logo = await readFile(new URL('../public/home/games.png', import.meta.url));
+  const logo = await readFile(new URL('../public/home/quiz.png', import.meta.url));
   await logoPicker.evaluate((node, bytes) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([new Uint8Array(bytes)], 'school.png', { type: 'image/png' }));
@@ -250,7 +250,7 @@ export async function checkLessonEditorExperience(page) {
   await saveLessonDraft(page);
   const expected = await saved();
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
+  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
   const download = await downloadEvent;
   const bytes = await readFile(await download.path());
   const files = unpackLessonTar(brotliDecompressSync(bytes));
@@ -273,7 +273,7 @@ export async function checkLessonEditorExperience(page) {
     const imported = await fresh.newPage();
     await imported.goto('/lessons');
     await imported.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
-    await imported.locator('input[type=file]').setInputFiles({ name: 'cover.lesson.br', mimeType: 'application/octet-stream', buffer: bytes });
+    await imported.locator('input[type=file]').setInputFiles({ name: 'cover.somalesson', mimeType: 'application/octet-stream', buffer: bytes });
     const importedCard = imported.locator('.lesson-card');
     assert(await importedCard.locator('.lesson-cover img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     await importedCard.locator('.lesson-school').getByText(schoolName, { exact: true }).waitFor();

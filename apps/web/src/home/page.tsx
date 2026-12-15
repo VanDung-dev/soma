@@ -21,11 +21,10 @@ export function HomePage() {
       <nav className="home-modules" aria-label={t("home.modules.label")}>
         {modules.map(module => {
           const available = module.id !== "radiology";
-          const art = module.id === "quiz" ? "games" : module.id === "radiology" ? undefined : module.id;
           const Card = available ? "a" : "div";
           return <Card key={module.id} className={`home-module home-module-${module.id}`} href={available ? `/${module.id}` : undefined} aria-disabled={available ? undefined : true} draggable={false}>
             <div className="home-module-art" aria-hidden="true">
-              {art ? <img src={`/home/${art}.png`} alt="" width={640} height={640} decoding="async" draggable={false} />
+              {available ? <img src={`/home/${module.id}.png`} alt="" width={640} height={640} decoding="async" draggable={false} />
                 : <LineIcon name="camera" size={24} />}
             </div>
             <div className="home-module-copy">

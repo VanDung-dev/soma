@@ -8,7 +8,7 @@ angle, lighting and transparent background were chosen for the Home page.
 | --- | --- | --- |
 | anatomy.png | Cranium (collection:75ab39af73cd3c0a), 49 structures | skeletal-system.glb |
 | lessons.png | Brain (collection:8ef3d641cd88cc7d), 250 structures | nervous-system.glb |
-| games.png | Heart (collection:2cf0b96099745444), 17 structures | cardiovascular-system.glb |
+| quiz.png | Heart (collection:2cf0b96099745444), 17 structures | cardiovascular-system.glb |
 
 The Cranium preview omits the lateral processes of nasal septal cartilage,
 major alar cartilages and nasal septal cartilage.

@@ -26,7 +26,7 @@ export async function checkLessonLibrary() {
   'Image deduplication must rewrite only the cover and actual image sources');
   const file = value => {
     const pack = new LessonPackage(JSON.stringify(value));
-    try { return new File([pack.export()], 'import.lesson.br', { type: 'application/octet-stream' }); }
+    try { return new File([pack.export()], 'import.somalesson', { type: 'application/octet-stream' }); }
     finally { pack.free(); }
   };
   const drop = (...files) => {
@@ -40,7 +40,7 @@ export async function checkLessonLibrary() {
   const initialCount = Object.keys(localStorage).filter(key => key.startsWith('soma.lesson-v1:')).length;
   try {
     const accept = document.querySelector('input[type="file"]').accept;
-    assert(accept.includes('.lesson.br') && !accept.includes('.json'), 'Picker must only offer lesson packages');
+    assert(accept.includes('.somalesson') && !accept.includes('.json'), 'Picker must only offer lesson packages');
     const transfer = new DataTransfer();
     transfer.items.add(file(lesson));
     window.dispatchEvent(new DragEvent('dragenter', { dataTransfer: transfer, cancelable: true }));
@@ -75,7 +75,7 @@ export async function checkLessonLibrary() {
     await wait(() => document.querySelector('.lesson-confirm-dialog[open]'), 'Replacement confirmation was not shown again');
     document.querySelector('.lesson-confirm-actions button:last-child').click();
     await wait(() => JSON.parse(localStorage.getItem(key)).version === 2, 'Confirmed replacement failed');
-    drop(new File(['not a package'], 'broken.lesson.br'));
+    drop(new File(['not a package'], 'broken.somalesson'));
     await wait(() => !!document.querySelector('[role="alert"]'), 'Corrupt package was not rejected');
     assert(Object.keys(localStorage).filter(key => key.startsWith('soma.lesson-v1:')).length === initialCount + 1, 'Corrupt files must not create a lesson');
     return { jsonRejected: true, multipleFilesRejected: true, dropped: true, replacementConfirmed: true, corruptRejected: true };

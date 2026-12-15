@@ -63,7 +63,7 @@ test('the production server serves module URLs and keeps missing assets as error
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     for (const route of ['/', '/home', '/home/', '/anatomy', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit',
-      '/quiz', '/quiz/example-quiz', '/quiz/example-quiz/edit', '/radiology', '/games', '/anatomy/', '/settings']) {
+      '/quiz', '/quiz/example-quiz', '/quiz/example-quiz/edit', '/radiology', '/anatomy/', '/settings']) {
       const response = await fetch(base + route);
       assert.equal(response.status, 200);
       assert.equal(await response.text(), '<main>Soma</main>');
@@ -74,7 +74,7 @@ test('the production server serves module URLs and keeps missing assets as error
     assert.deepEqual(await manifest.json(), { name: 'Soma' });
     assert.equal((await fetch(base + '/assets/missing.js')).status, 404);
     assert.equal((await fetch(base + '/missing')).status, 404);
-    for (const route of ['/missing', '/lessons/invalid_id/edit', '/%68ome']) {
+    for (const route of ['/missing', '/games', '/lessons/invalid_id/edit', '/%68ome']) {
       const document404 = await fetch(base + route, { headers: { Accept: 'text/html' } });
       assert.equal(document404.status, 404);
       assert.equal(await document404.text(), '<main>Soma</main>');

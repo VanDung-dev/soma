@@ -10,6 +10,24 @@ fn draft() -> String {
 }
 
 #[test]
+fn document_extensions_match_the_archived_kind() {
+    let base: Value = serde_json::from_str(&draft()).unwrap();
+    let mut quiz = base.clone();
+    quiz["kind"] = json!("quiz");
+    for (document, extension, other) in [
+        (base, "somalesson", "somaquiz"),
+        (quiz, "somaquiz", "somalesson"),
+    ] {
+        assert!(lesson::filename(&document, "vi").ends_with(&format!(".{extension}")));
+        let bytes = Package::new(&document.to_string()).unwrap().export().unwrap();
+        let name = format!("document.{}", extension.to_ascii_uppercase());
+        assert_eq!(Package::open(&name, &bytes).unwrap().lesson, document);
+        assert!(Package::open(&format!("document.{other}"), &bytes).is_err());
+        assert!(Package::open("document.lesson.br", &bytes).is_err());
+    }
+}
+
+#[test]
 fn draft_plan_preserves_previous_tables_and_checks_the_combined_budget() {
     let text = json!({"vi":"Bài học","en":""});
     let mut old: Value = serde_json::from_str(&draft()).unwrap();
@@ -60,7 +78,7 @@ fn authored_labels_and_question_annotations_survive_storage_and_sharing() {
     assert_eq!(restored["steps"], lesson["steps"]);
 
     let bytes = Package::new(&lesson.to_string()).unwrap().export().unwrap();
-    let shared = Package::open("study.lesson.br", &bytes).unwrap();
+    let shared = Package::open("study.somalesson", &bytes).unwrap();
     assert_eq!(shared.lesson["steps"], lesson["steps"]);
 }
 
@@ -164,7 +182,7 @@ fn school_branding_round_trips_with_its_image() {
     let mut package = Package::new(&lesson.to_string()).unwrap();
     assert!(package.export().is_err());
     package.add_image(path.clone(), logo.to_vec()).unwrap();
-    let reopened = Package::open("school.lesson.br", &package.export().unwrap()).unwrap();
+    let reopened = Package::open("school.somalesson", &package.export().unwrap()).unwrap();
     assert_eq!(reopened.lesson, lesson);
     assert_eq!(reopened.images[&path].as_slice(), logo.as_slice());
 
@@ -275,12 +293,12 @@ fn package_round_trip_preserves_identity_and_rejects_unsupported_versions() {
     let pack = Package::new(&draft()).unwrap();
     let bytes = pack.export().unwrap();
     assert_eq!(
-        Package::open("Renamed.lesson.br", &bytes).unwrap().lesson,
+        Package::open("Renamed.somalesson", &bytes).unwrap().lesson,
         pack.lesson
     );
     assert!(Package::open("draft.json", draft().as_bytes()).is_err());
     assert!(Package::open("draft.JSON", &bytes).is_err());
-    assert!(Package::open("raw.lesson.br", draft().as_bytes()).is_err());
+    assert!(Package::open("raw.somalesson", draft().as_bytes()).is_err());
     let mut files = tar::unpack(&lessons::decompress(&bytes).unwrap()).unwrap();
     assert_eq!(
         serde_json::from_slice::<Value>(&files["manifest.json"]).unwrap(),
@@ -292,15 +310,15 @@ fn package_round_trip_preserves_identity_and_rejects_unsupported_versions() {
     );
     let unsupported = lessons::compress(&tar::pack(&files).unwrap()).unwrap();
     assert_eq!(
-        Package::open("unsupported.lesson.br", &unsupported)
+        Package::open("unsupported.somalesson", &unsupported)
             .err()
             .as_deref(),
         Some("Unsupported lesson archive format")
     );
-    assert!(Package::open("wrong.game.br", &bytes).is_err());
+    assert!(Package::open("wrong.br", &bytes).is_err());
     assert_eq!(
         lesson::filename(&pack.lesson, "vi"),
-        "Học giải phẫu.lesson.br"
+        "Học giải phẫu.somalesson"
     );
 }
 
@@ -342,7 +360,7 @@ fn package_recovers_each_scene_independently() {
 
     let open = |files: &Files| {
         let bytes = lessons::compress(&tar::pack(files).unwrap()).unwrap();
-        Package::open("scenes.lesson.br", &bytes)
+        Package::open("scenes.somalesson", &bytes)
     };
     let opened = open(&files).unwrap();
     assert_eq!(opened.lesson, lesson);
@@ -371,7 +389,7 @@ fn package_recovers_each_scene_independently() {
         assert_eq!(opened.lesson["steps"][3], lesson["steps"][3]);
         assert_eq!(lesson::scene_index(&opened.lesson, 2), None);
         assert_eq!(lesson::scene_index(&opened.lesson, 1), Some(1));
-        let resaved = Package::open("scenes.lesson.br", &opened.export().unwrap()).unwrap();
+        let resaved = Package::open("scenes.somalesson", &opened.export().unwrap()).unwrap();
         assert_eq!(resaved.lesson, opened.lesson);
     }
     let mut invalid_preload = files.clone();

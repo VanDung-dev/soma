@@ -716,6 +716,17 @@ pub fn validate_resources(lesson: &Value, paths: &HashSet<String>) -> Result<(),
     Ok(())
 }
 
+pub const LESSON_EXTENSION: &str = "somalesson";
+pub const QUIZ_EXTENSION: &str = "somaquiz";
+
+pub fn file_extension(lesson: &Value) -> &'static str {
+    if lesson["kind"] == "quiz" {
+        QUIZ_EXTENSION
+    } else {
+        LESSON_EXTENSION
+    }
+}
+
 pub fn filename(lesson: &Value, language: &str) -> String {
     let primary = if language == "en" { "en" } else { "vi" };
     let secondary = if primary == "vi" { "en" } else { "vi" };
@@ -724,10 +735,11 @@ pub fn filename(lesson: &Value, language: &str) -> String {
         .filter_map(|locale| lesson["title"][locale].as_str())
         .map(str::trim)
         .find(|value| !value.is_empty())
-        .unwrap_or(if primary == "vi" {
-            "Bài học chưa đặt tên"
-        } else {
-            "Untitled lesson"
+        .unwrap_or(match (file_extension(lesson), primary) {
+            (QUIZ_EXTENSION, "vi") => "Bộ đề chưa đặt tên",
+            (QUIZ_EXTENSION, _) => "Untitled quiz",
+            (_, "vi") => "Bài học chưa đặt tên",
+            _ => "Untitled lesson",
         });
     let mut name = String::new();
     for ch in title.chars() {
@@ -746,7 +758,12 @@ pub fn filename(lesson: &Value, language: &str) -> String {
     }
     let mut name = name.trim_matches([' ', '.']).to_owned();
     if name.is_empty() {
-        name = "Lesson".into();
+        name = if file_extension(lesson) == QUIZ_EXTENSION {
+            "Quiz"
+        } else {
+            "Lesson"
+        }
+        .into();
     }
     let stem = name
         .split('.')
@@ -761,5 +778,5 @@ pub fn filename(lesson: &Value, language: &str) -> String {
     {
         name.insert(0, '_');
     }
-    format!("{name}.lesson.br")
+    format!("{name}.{}", file_extension(lesson))
 }

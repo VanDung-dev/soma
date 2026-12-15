@@ -8,6 +8,7 @@ import { SettingsSwitch } from "../settings/controls";
 import type { Lesson, LessonStep } from "./contract";
 import type { LessonLocale } from "./locale";
 import type { LessonWorkspaceMode } from "./screen";
+import { studyFileExtension } from "./file-types";
 import { lessonSectionTitle } from "./sections";
 import { LessonTimestamps } from "./timestamps";
 import "./workspace.css";
@@ -164,6 +165,7 @@ export function StudyEditorHeader({
   const { variant } = useContext(StudyWorkspaceContext);
   const saveKey = variant === "quiz" ? "quiz.save" : "lessons.saveLesson";
   const saveLabel = t(dirty ? saveKey : "lessons.savedShort");
+  const exportLabel = t("lessons.export", { extension: studyFileExtension(variant) });
   return <StudyHeader {...header}
     subtitle={<p className={`${variant}-writing-language`} role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
     navigation={<button className={`${variant}-button ${variant}-primary`} aria-label={saveLabel}
@@ -181,9 +183,9 @@ export function StudyEditorHeader({
             onClick={() => onLanguageChange(value)}>{value.toUpperCase()}</button>;
         })}
       </div>
-      <button className={`${variant}-button`} aria-label={t("lessons.export")} disabled={exporting || actionsBlocked}
+      <button className={`${variant}-button`} aria-label={exportLabel} disabled={exporting || actionsBlocked}
         aria-busy={exporting} onClick={onExport}>
-        <span className={`${variant}-action-full`}>{t("lessons.export")}</span>
+        <span className={`${variant}-action-full`}>{exportLabel}</span>
         <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
       </button>
       <StudyEditModeSwitch checked={true} disabled={saving || actionsBlocked} onToggle={onStopEditing} />

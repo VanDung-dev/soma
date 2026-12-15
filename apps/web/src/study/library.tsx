@@ -8,6 +8,7 @@ import { LessonCoverMedia } from "./cover";
 import type { Lesson } from "./contract";
 import { lessonText } from "./contract";
 import { lessonDisplayLocale } from "./locale";
+import { studyFileExtension } from "./file-types";
 import { lessonPlainText } from "./rich-text";
 
 const libraryMessages = {
@@ -47,11 +48,11 @@ export function LessonImportIcon() {
   </svg>;
 }
 
-function renderLessonEmptyHint(text: string): ReactNode {
-  const parts = text.split(".lesson.br");
+function renderLessonEmptyHint(text: string, extension: string): ReactNode {
+  const parts = text.split(extension);
   if (parts.length <= 1) return text;
   return parts.reduce<ReactNode[]>((acc, part, index) => {
-    if (index > 0) acc.push(<strong key={`br-${index}`}>.lesson.br</strong>);
+    if (index > 0) acc.push(<strong key={index}>{extension}</strong>);
     acc.push(part);
     return acc;
   }, []);
@@ -66,6 +67,8 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
 }) {
   const { language, t } = useLanguage();
   const messages = libraryMessages[variant];
+  const extension = studyFileExtension(variant);
+  const importLabel = t("lessons.import", { extension });
   const picker = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [fileError, setFileError] = useState("");
@@ -82,8 +85,8 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
   async function receiveFiles(files: File[]) {
     if (busy) return;
     setNotice("");
-    if (files.length !== 1 || !/\.lesson\.br$/i.test(files[0]!.name)) {
-      setFileError(t("lessons.importFileError"));
+    if (files.length !== 1 || !files[0]!.name.toLowerCase().endsWith(extension)) {
+      setFileError(t("lessons.importFileError", { extension }));
       return;
     }
     setFileError("");
@@ -146,15 +149,15 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
           </button>
         </div>
       </div>
-      <button type="button" className={`${variant}-import-zone`} disabled={busy} onClick={() => picker.current?.click()} aria-label={t("lessons.import")}>
+      <button type="button" className={`${variant}-import-zone`} disabled={busy} onClick={() => picker.current?.click()} aria-label={importLabel}>
         <span className={`${variant}-import-file-icon`} aria-hidden="true">
           <LessonImportIcon />
         </span>
-        <span><strong>{t(importing ? "lessons.importing" : "lessons.import")}</strong><small>{t("lessons.dropOrChoose")}</small></span>
+        <span><strong>{importing ? t("lessons.importing") : importLabel}</strong><small>{t("lessons.dropOrChoose")}</small></span>
         <span className={`${variant}-import-open`} aria-hidden="true"><LineIcon name="arrow-small-right" size={18} /></span>
       </button>
-      <input ref={picker} className="sr-only" type="file" accept=".lesson.br" disabled={busy} tabIndex={-1}
-        aria-label={t("lessons.import")} onChange={event => {
+      <input ref={picker} className="sr-only" type="file" accept={extension} disabled={busy} tabIndex={-1}
+        aria-label={importLabel} onChange={event => {
           const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
           if (files.length) void receiveFiles(files);
@@ -176,7 +179,7 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
     </div>
     {loading ? <p role="status">{t(messages.loading)}</p> : !matching.length ? <div className={`${variant}-library-empty`} role="status">
       <h3>{t(lessons.length ? messages.noMatches : messages.empty)}</h3>
-      <p>{lessons.length ? t("lessons.searchHint") : renderLessonEmptyHint(t(messages.emptyHint))}</p>
+      <p>{lessons.length ? t("lessons.searchHint") : renderLessonEmptyHint(t(messages.emptyHint, { extension }), extension)}</p>
       {lessons.length > 0 && <button type="button" className={`${variant}-button`} onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}
     </div> : <ul className={`${variant}-library`}>
       {matching.map(lesson => {

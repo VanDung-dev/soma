@@ -6,7 +6,6 @@ export function pageAtPath(pathname: string) {
     case "":
     case "/home": return "home";
     case "/anatomy": return "anatomy";
-    case "/games":
     case "/radiology": return "radiology";
     case "/quiz": return "quiz";
     case "/settings": return "settings";

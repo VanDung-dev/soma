@@ -52,7 +52,11 @@
     "license": "Soma Community and Commercial Use License 1.0",
     "macOS": {
       "signingIdentity": "-",
-      "minimumSystemVersion": "15.0"
+      "minimumSystemVersion": "15.0",
+      "files": {
+        "Resources/lesson-document.icns": "icons/lesson-document.icns",
+        "Resources/quiz-document.icns": "icons/quiz-document.icns"
+      }
     },
     "windows": {
       "nsis": {

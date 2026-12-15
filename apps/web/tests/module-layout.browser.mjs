@@ -106,16 +106,16 @@ export async function checkModuleNavigation() {
         }
         const link = document.createElement('a');
         frame.append(link);
-        for (const href of ['/unknown', '#workspace', '/games?mode=test', '/games#section', 'https://example.com/games']) {
+        for (const href of ['/unknown', '#workspace', '/radiology?mode=test', '/radiology#section', 'https://example.com/radiology']) {
           link.href = href;
           assert(!click(link), 'Preserve non-module URLs');
           check('home');
         }
-        link.href = '/games';
+        link.href = '/radiology';
         link.target = '_blank';
         assert(!click(link), 'Preserve new-window links');
         link.removeAttribute('target');
-        link.download = 'games';
+        link.download = 'radiology';
         assert(!click(link), 'Preserve downloads');
         link.removeAttribute('download');
         link.addEventListener('click', event => event.preventDefault(), { once: true });
@@ -141,7 +141,7 @@ export async function checkModuleLayout() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const root = document.getElementById('root');
   const path = location.pathname.replace(/\/+$/, '');
-  const name = path === '/games' ? 'radiology' : path.slice(1) || 'home';
+  const name = path.slice(1) || 'home';
   const documentBounds = document.documentElement;
   assert(documentBounds.scrollWidth === innerWidth && documentBounds.scrollHeight === innerHeight, 'Keep the document inside the viewport');
   if (!['home', 'anatomy', 'lessons', 'quiz', 'radiology'].includes(name)) {

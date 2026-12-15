@@ -10,7 +10,7 @@ import { useLessonImages } from "../../study/image-context";
 import { useLessonProgress } from "./progress";
 import { sectionModelTags } from "../../study/model-tags";
 
-export function LessonPlayer({ lesson, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
+export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
   const { t } = useLanguage();
   const project = useStudyReaderProject(lesson, catalog);
   const { locale, usesModel, modelIds, members, issues } = project;
@@ -24,7 +24,7 @@ export function LessonPlayer({ lesson, catalog, onBack, onEdit }: StudyPlayerPro
     return { id: step.id, mode: "questions" as const, questionRef: step.questionRef,
       questions: questions.map(question => lessonQuestionDisplay(question, contentLanguage, fallback)) };
   }), [contentLanguage, fallback, lesson.steps]);
-  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, display, issues);
+  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(progressId, display, issues);
   const { complete, index, showQuestions, correctQuestions, awaitingAnswers } = playback;
   const frame = useStudyReaderFrame({ variant: "quiz", lesson, hasSavedProgress, playback, updateProgress });
   const { step, showDetails, compact, modelCollapsed, reader } = frame;

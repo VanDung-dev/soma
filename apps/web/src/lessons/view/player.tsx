@@ -11,13 +11,13 @@ import { useLessonImages } from "../../study/image-context";
 import { useLessonProgress } from "./progress";
 import { useReadingTimer } from "./reading-timer";
 
-export function LessonPlayer({ lesson, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
+export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
   const { t } = useLanguage();
   const project = useStudyReaderProject(lesson, catalog);
   const { usesModel, modelIds, members, issues, locale: { language: contentLanguage, fallback } } = project;
   const images = useLessonImages();
   const [labelsVisible, setLabelsVisible] = useState(true);
-  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, lesson.steps, issues);
+  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(progressId, lesson.steps, issues);
   const { complete, index, reading, readingDurationMs } = playback;
   const frame = useStudyReaderFrame({ variant: "lesson", lesson, hasSavedProgress, playback, updateProgress });
   const { step, showDetails, compact, modelCollapsed } = frame;

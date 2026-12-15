@@ -48,7 +48,7 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   assert.deepEqual(readLesson(lesson), lesson, 'Question-only steps need no instructions or model');
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('questions.lesson.br', pack.export());
+    const reopened = LessonPackage.open('questions.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const questions of [[], [question, question], [{ ...question, prompt: text('') }], [{ ...question, choices: question.choices.slice(0, 1) }],
@@ -78,7 +78,7 @@ test('multiple correct answers survive archive round trips and must reference di
   assert.deepEqual(readLesson(lesson), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('multi.lesson.br', pack.export());
+    const reopened = LessonPackage.open('multi.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const invalid of [{ ...question, answerIds: ['a', 'a'] }, { ...question, answerIds: ['a', 'missing'] },
@@ -102,7 +102,7 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
   assert.deepEqual(readLesson(lesson).steps[0], step);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('whitespace.lesson.br', pack.export());
+    const reopened = LessonPackage.open('whitespace.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
   } finally { pack.free(); }
   const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
@@ -186,7 +186,7 @@ test('lesson setup preserves its scene before any steps exist and validates scen
   assert.deepEqual(readLesson(JSON.parse(JSON.stringify(lesson)), true), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const imported = LessonPackage.open('setup.lesson.br', pack.export());
+    const imported = LessonPackage.open('setup.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(imported.lesson_json()), lesson); }
     finally { imported.free(); }
   } finally { pack.free(); }

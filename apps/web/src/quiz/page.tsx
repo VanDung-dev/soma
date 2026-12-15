@@ -17,7 +17,7 @@ function newQuizDraft(): Lesson {
   return { id, kind: "quiz", ...draft };
 }
 
-export function QuizPage(props: StudyPageRoute) {
+export function QuizPage(props: StudyPageRoute<Lesson>) {
   return <StudyProjectPage {...props} variant="quiz" Workspace={LessonWorkspace} paths={paths}
     createDraft={newQuizDraft} loadLibrary={loadQuizLibrary} importLesson={importLesson} />;
 }

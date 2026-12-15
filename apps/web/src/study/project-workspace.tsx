@@ -7,6 +7,7 @@ import type { Language } from "../i18n";
 import type { StudyWorkspaceVariant } from "./workspace";
 import type { Lesson } from "./contract";
 import { LessonImageProvider } from "./image-context";
+import type { LessonImages } from "./images";
 import { LessonScreen } from "./screen";
 
 export type StudyEditorExitHandle = {
@@ -34,6 +35,7 @@ export type StudyEditorProps<T extends Lesson> = {
 
 export type StudyPlayerProps<T extends Lesson> = {
   lesson: T;
+  progressId?: string;
   catalog: Catalog;
   onBack: () => void;
   onEdit: (stepId?: string) => void;
@@ -41,6 +43,8 @@ export type StudyPlayerProps<T extends Lesson> = {
 
 export type StudyWorkspaceProps<T extends Lesson> = {
   lesson: T;
+  fileImages?: LessonImages;
+  progressId?: string;
   authoring?: {
     saved?: T;
     saving: boolean;
@@ -54,7 +58,7 @@ export type StudyWorkspaceProps<T extends Lesson> = {
 };
 
 export function StudyProjectWorkspace<T extends Lesson>({
-  lesson, authoring, onBack, onToggleEditing, variant, Editor, Player, prepareForReading,
+  lesson, fileImages, progressId, authoring, onBack, onToggleEditing, variant, Editor, Player, prepareForReading,
 }: StudyWorkspaceProps<T> & {
   variant: StudyWorkspaceVariant;
   Editor: ComponentType<StudyEditorProps<T>>;
@@ -73,14 +77,14 @@ export function StudyProjectWorkspace<T extends Lesson>({
         onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef}
         onStopEditing={onToggleEditing} />;
     }
-    return <Player lesson={prepareForReading?.(lesson) ?? lesson} catalog={catalog} onBack={onBack} onEdit={stepId => {
+    return <Player lesson={prepareForReading?.(lesson) ?? lesson} progressId={progressId} catalog={catalog} onBack={onBack} onEdit={stepId => {
       setSelected(stepId);
       onToggleEditing();
     }} />;
   }
 
   return <LessonScreen variant={variant} mode={mode}>
-    <LessonImageProvider lesson={lesson} variant={variant}>
+    <LessonImageProvider lesson={lesson} variant={variant} fileImages={fileImages}>
       <LessonWorkspaceCatalog variant={variant}>{render}</LessonWorkspaceCatalog>
     </LessonImageProvider>
   </LessonScreen>;

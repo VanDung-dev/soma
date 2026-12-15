@@ -1,5 +1,7 @@
 import type { ReactNode, RefObject } from "react";
 import type { StudyEditorProps } from "./project-workspace";
+import { useLessonImages } from "./image-context";
+import type { LessonImages } from "./images";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../catalog/types";
 import { translateMessage, useLanguage } from "../i18n";
@@ -41,11 +43,12 @@ export function StudyEditor<T extends Lesson>({
   onDraftChange, onStopEditing, onBack, exitRef, exportLesson, renderSection, getTagAuthoring,
 }: StudyEditorProps<T> & {
   variant: StudyWorkspaceVariant;
-  exportLesson: (lesson: T, language: string, catalog: Catalog) => Promise<void>;
+  exportLesson: (lesson: T, language: string, catalog: Catalog, fileImages?: LessonImages) => Promise<void>;
   renderSection: (editor: StudySectionEditor) => ReactNode;
   getTagAuthoring?: (base: StudyTagAuthoring, active: LessonStep, updateActive: StudySectionEditor["updateActive"]) => StudyTagAuthoring;
 }) {
   const { language, t } = useLanguage();
+  const { fileImages } = useLessonImages();
   const confirm = useLessonConfirm();
   const [draft, setDraft] = useState<T>(lesson);
   const [error, setError] = useState("");
@@ -354,7 +357,7 @@ export function StudyEditor<T extends Lesson>({
       if (!current) return;
       readLesson(current, true);
       setError("");
-      await exportLesson(current, language, catalog);
+      await exportLesson(current, language, catalog, fileImages);
     } catch (cause) {
       if (cause instanceof LessonValidationError) {
         select(cause.step ? draft.steps[cause.step - 1]?.id : undefined);

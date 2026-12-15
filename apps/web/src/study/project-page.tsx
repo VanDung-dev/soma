@@ -13,10 +13,20 @@ import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./project-works
 import type { StudyWorkspaceVariant } from "./workspace";
 import { newLessonId, nextLessonRevision, removeLesson, saveLesson } from "./source";
 import type { LessonImages } from "./images";
+import { studyFileExtension } from "./file-types";
+import { saveStudyFile } from "./native-file";
+import type { OpenStudyFile } from "./native-file";
 
-export type StudyPageRoute = { editId?: string; viewId?: string; navigate: (path: string) => void; exitRef: Ref<LessonExitGuard> };
+export type StudyPageRoute<T extends Lesson = Lesson> = {
+  editId?: string;
+  viewId?: string;
+  navigate: (path: string) => void;
+  exitRef: Ref<LessonExitGuard>;
+  file?: OpenStudyFile<T>;
+  onFileSaved?: (file: OpenStudyFile<T>) => void;
+};
 
-type StudyPageProps<T extends Lesson> = StudyPageRoute & {
+type StudyPageProps<T extends Lesson> = StudyPageRoute<T> & {
   variant: StudyWorkspaceVariant;
   Workspace: ComponentType<StudyWorkspaceProps<T>>;
   paths: { library: string; edit: (id: string) => string; view: (id: string) => string };
@@ -48,7 +58,7 @@ export function StudyProjectPage<T extends Lesson>(props: StudyPageProps<T>) {
 }
 
 function StudyProjectPageContent<T extends Lesson>({
-  editId, viewId, navigate, exitRef, variant, Workspace, paths, createDraft, loadLibrary, importLesson, migrate,
+  editId, viewId, navigate, exitRef, file, onFileSaved, variant, Workspace, paths, createDraft, loadLibrary, importLesson, migrate,
 }: StudyPageProps<T>) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
@@ -70,6 +80,7 @@ function StudyProjectPageContent<T extends Lesson>({
   const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    if (file) return;
     let active = true;
     void getContent().then(async () => {
       if (!active) return;
@@ -87,9 +98,10 @@ function StudyProjectPageContent<T extends Lesson>({
   }, []);
 
   const activeId = editId || viewId;
+  const activeFile = file?.id === activeId ? file : undefined;
   const editing = !!editId;
-  const savedLesson = lessons.find(item => item.id === activeId);
-  const unsavedDraft = editing && pending?.id === editId ? pending : undefined;
+  const savedLesson = activeFile?.lesson ?? lessons.find(item => item.id === activeId);
+  const unsavedDraft = editing && pending?.id === (activeFile?.lesson.id ?? editId) ? pending : undefined;
   const draft = unsavedDraft ?? savedLesson;
   useEffect(() => { title.current?.focus(); }, [editId, viewId]);
   useImperativeHandle(exitRef, () => ({ needsAttention: needsExitAttention, confirmExit }));
@@ -98,14 +110,19 @@ function StudyProjectPageContent<T extends Lesson>({
     if (saveBusy.current) return false;
     saveBusy.current = true;
     setSaving(true);
-    const previous = lessons.find(lesson => lesson.id === next.id);
+    const previous = activeFile?.lesson ?? lessons.find(lesson => lesson.id === next.id);
     let revised = next;
     try {
       const revision = nextLessonRevision(next.version, previous, Date.now());
       revised = previous ? { ...next, version: revision.version } : next;
       const saved = { ...revised, ...revision };
-      await saveLesson(saved, previous);
-      setLessons(current => previous ? current.map(lesson => lesson.id === saved.id ? saved : lesson) : [...current, saved]);
+      if (activeFile) {
+        await saveStudyFile(activeFile, saved, language);
+        onFileSaved?.({ ...activeFile, lesson: saved });
+      } else {
+        await saveLesson(saved, previous);
+        setLessons(current => previous ? current.map(lesson => lesson.id === saved.id ? saved : lesson) : [...current, saved]);
+      }
       setPending(current => current === pending ? undefined : current);
       setError(undefined);
       return true;
@@ -206,17 +223,18 @@ function StudyProjectPageContent<T extends Lesson>({
   }
 
   async function toggleEditing() {
-    if (!draft) return;
+    if (!activeId) return;
     if (editing) {
-      if (await confirmExit()) navigate(paths.view(draft.id));
+      if (await confirmExit()) navigate(paths.view(activeId));
     } else {
       setError(undefined);
-      navigate(paths.edit(draft.id));
+      navigate(paths.edit(activeId));
     }
   }
 
   return <>
-    {draft ? <Workspace key={draft.id} lesson={draft} onBack={leave} onToggleEditing={() => void toggleEditing()}
+    {draft ? <Workspace key={activeId} lesson={draft} fileImages={activeFile?.images} progressId={activeFile?.progress_id}
+      onBack={leave} onToggleEditing={() => void toggleEditing()}
       authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
       : <LessonScreen variant={variant} mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>
@@ -231,7 +249,7 @@ function StudyProjectPageContent<T extends Lesson>({
           saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(paths.view(lesson.id))} onRemove={remove} />}
       </LessonScreen>}
     {!activeId && dragging && <div className={`${variant}-library-drop-overlay`} role="status">
-      <span className={`${variant}-import-symbol`} aria-hidden="true"><LessonImportIcon /></span><strong>{t(importing ? "lessons.importing" : loading ? messages.loading : "lessons.dropToImport")}</strong><span>{t("lessons.importFileHint")}</span>
+      <span className={`${variant}-import-symbol`} aria-hidden="true"><LessonImportIcon /></span><strong>{t(importing ? "lessons.importing" : loading ? messages.loading : "lessons.dropToImport")}</strong><span>{t("lessons.importFileHint", { extension: studyFileExtension(variant) })}</span>
     </div>}
   </>;
 }

@@ -127,11 +127,11 @@ export async function checkQuizQuestions(page) {
   const savedAttempt = await page.evaluate(key => localStorage.getItem(key), progressKey);
   assert(savedAttempt);
   await openStudyEditor(page);
-  await button('Xuất .lesson.br').waitFor();
+  await button('Xuất .somaquiz').waitFor();
   const downloadEvent = page.waitForEvent('download');
-  await button('Xuất .lesson.br').click();
+  await button('Xuất .somaquiz').click();
   const download = await downloadEvent;
-  assert(download.suggestedFilename().endsWith('.lesson.br'));
+  assert(download.suggestedFilename().endsWith('.somaquiz'));
   const bytes = await readFile(await download.path());
   await page.goto('/quiz');
   const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: quiz, exact: true }) });

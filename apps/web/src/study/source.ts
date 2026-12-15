@@ -111,26 +111,39 @@ export function newLessonId() {
   return Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, "0")).join("");
 }
 
-export async function importStudyDocument<T extends Lesson>(file: File, accepts: (value: unknown) => boolean, title: "Lesson" | "Quiz") {
-  if (!/\.lesson\.br$/i.test(file.name)) throw new Error("Invalid .lesson.br file");
+export async function unpackStudyDocument(name: string, bytes: Uint8Array<ArrayBuffer>) {
   await getContent();
-  validate_lesson_file(file.name, file.size);
-  const result = await lessonJob({ operation: "open", name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+  validate_lesson_file(name, bytes.byteLength);
+  const result = await lessonJob({ operation: "open", name, bytes });
   const images: LessonImages = new Map(result.images!.map(([path, bytes, mime]) => [path, new Blob([bytes], { type: mime })]));
-  const lesson = JSON.parse(result.json!) as T;
-  if (!accepts(lesson)) throw new Error(`Expected a ${title} archive`);
-  if (result.preloadModelIds?.length) lesson.preloadModelIds = result.preloadModelIds;
+  const lesson: unknown = JSON.parse(result.json!);
+  if (result.preloadModelIds?.length && lesson && typeof lesson === "object") {
+    Object.assign(lesson, { preloadModelIds: result.preloadModelIds });
+  }
   return { lesson, images };
 }
 
-export async function exportLesson(lesson: Lesson, language: string, catalog?: Catalog) {
-  const images = await loadLessonImages(lesson.id, lessonImagePaths(lesson));
+export async function importStudyDocument<T extends Lesson>(file: File, accepts: (value: unknown) => boolean, title: "Lesson" | "Quiz") {
+  await getContent();
+  validate_lesson_file(file.name, file.size);
+  const { lesson, images } = await unpackStudyDocument(file.name, new Uint8Array(await file.arrayBuffer()));
+  if (!accepts(lesson)) throw new Error(`Expected a ${title} archive`);
+  return { lesson: lesson as T, images };
+}
+
+export async function packStudyDocument(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
+  const paths = lessonImagePaths(lesson);
+  const images = fileImages ? [...fileImages].filter(([path]) => paths.has(path)) : [...await loadLessonImages(lesson.id, paths)];
   const ownedCatalog = catalog ? undefined : await getCatalog();
   let modelIds: string[];
   try { modelIds = (catalog ?? ownedCatalog!).lessonModels(lesson); }
   finally { ownedCatalog?.free(); }
-  const result = await lessonJob({ operation: "export", json: JSON.stringify(lesson), language, modelIds,
-    images: await Promise.all([...images].map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])) });
+  return lessonJob({ operation: "export", json: JSON.stringify(lesson), language, modelIds,
+    images: await Promise.all(images.map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])) });
+}
+
+export async function exportLesson(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
+  const result = await packStudyDocument(lesson, language, catalog, fileImages);
   if (isTauri()) return invoke<void>("export_lesson_file", result.bytes!, {
     headers: { "soma-lesson-filename": encodeURIComponent(result.name!) },
   });

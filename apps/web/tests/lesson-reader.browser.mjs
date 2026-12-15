@@ -98,8 +98,8 @@ export async function checkLessonReader(page) {
   assert(await page.getByRole('button', { name: 'Hoàn thành', exact: true }).isEnabled());
   await openStudyEditor(page);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
-  assert((await download).suggestedFilename().endsWith('.lesson.br'), 'Unfinished drafts can be exported as portable packages for testing');
+  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
+  assert((await download).suggestedFilename().endsWith('.somalesson'), 'Unfinished drafts can be exported as portable packages for testing');
   assert.deepEqual(await page.evaluate(id => JSON.parse(localStorage.getItem('soma.lesson-v1:' + id)), unfinished.id), unfinished);
 
   const studentContext = await page.context().browser().newContext({ baseURL: new URL(page.url()).origin });

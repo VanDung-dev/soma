@@ -36,9 +36,9 @@ export async function checkLessonRichText(page) {
   await selectLessonOutlineSection(page, 'Định dạng');
   assert.equal(await lessonBody(page).locator('strong').textContent(), 'Quan sát mô hình');
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
+  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
   const download = await downloaded;
-  assert.equal(download.suggestedFilename(), 'Nội dung định dạng.lesson.br');
+  assert.equal(download.suggestedFilename(), 'Nội dung định dạng.somalesson');
   const files = unpackLessonTar(brotliDecompressSync(await readFile(await download.path())));
   const json = new TextDecoder().decode(files.get('lesson.json'));
   assert(json.includes('\n  "id":'), 'Export should be readable, indented JSON');
@@ -47,7 +47,7 @@ export async function checkLessonRichText(page) {
   const edited = { ...exported, title: { vi: 'Bài chỉnh trực tiếp gói', en: '' } };
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
   files.set('lesson.json', new TextEncoder().encode(JSON.stringify({ ...JSON.parse(json), title: edited.title }, null, 2)));
-  const upload = { name: 'edited-lesson.lesson.br', mimeType: 'application/octet-stream', buffer: brotliCompressSync(packLessonTar(files)) };
+  const upload = { name: 'edited-lesson.somalesson', mimeType: 'application/octet-stream', buffer: brotliCompressSync(packLessonTar(files)) };
   const confirm = page.getByRole('dialog', { name: 'Xác nhận' });
   await page.locator('input[type="file"]').setInputFiles(upload);
   await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
