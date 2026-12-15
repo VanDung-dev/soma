@@ -4,21 +4,6 @@
 .lesson-label-editor li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
 .lesson-label-editor li > span { overflow-wrap: anywhere; }
 .lesson-label-status { margin: 4px 0 0; color: var(--muted-dark); font-size: 12px; }
-.lesson-player-stepbar .lesson-primary { --lesson-read-bg: color-mix(in srgb, var(--accent) 28%, var(--surface)); font-weight: 400; }
-.lesson-player-stepbar .lesson-primary:is([data-reading], [data-read]) { color: var(--text); }
-.lesson-player-stepbar .lesson-primary[data-reading] {
-  opacity: 1;
-  background-color: var(--surface);
-  background-image: linear-gradient(var(--lesson-read-bg), var(--lesson-read-bg));
-  background-position: left center;
-  background-repeat: no-repeat;
-  animation: lesson-reading linear both;
-}
-.lesson-player-stepbar .lesson-primary[data-read] { background-color: var(--lesson-read-bg); }
-@keyframes lesson-reading {
-  from { background-size: 0% 100%; }
-  to { background-size: 100% 100%; }
-}
 .lesson-choices { --lesson-answer-result-strength: 21%; min-width: 0; margin: 0; padding: 0; border: 0; }
 :root[data-theme="dark"] .lesson-choices { --lesson-answer-result-strength: 29%; }
 .lesson-choices legend { max-width: 100%; margin-bottom: 6px; padding: 0; font-weight: 650; overflow-wrap: anywhere; }

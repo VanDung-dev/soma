@@ -1,18 +1,3 @@
-.quiz-player-stepbar .quiz-primary { --quiz-read-bg: color-mix(in srgb, var(--accent) 28%, var(--surface)); font-weight: 400; }
-.quiz-player-stepbar .quiz-primary:is([data-reading], [data-read]) { color: var(--text); }
-.quiz-player-stepbar .quiz-primary[data-reading] {
-  opacity: 1;
-  background-color: var(--surface);
-  background-image: linear-gradient(var(--quiz-read-bg), var(--quiz-read-bg));
-  background-position: left center;
-  background-repeat: no-repeat;
-  animation: quiz-reading linear both;
-}
-.quiz-player-stepbar .quiz-primary[data-read] { background-color: var(--quiz-read-bg); }
-@keyframes quiz-reading {
-  from { background-size: 0% 100%; }
-  to { background-size: 100% 100%; }
-}
 .quiz-choices { --quiz-answer-result-strength: 21%; min-width: 0; margin: 0; padding: 0; border: 0; }
 :root[data-theme="dark"] .quiz-choices { --quiz-answer-result-strength: 29%; }
 .quiz-choices legend { max-width: 100%; margin-bottom: 6px; padding: 0; font-weight: 650; overflow-wrap: anywhere; }

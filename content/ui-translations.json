@@ -417,7 +417,6 @@
     "lessons.answersRequired": {"vi":"Trả lời đúng tất cả câu hỏi ở mục này để tiếp tục.","en":"Answer every question in this section correctly to continue."},
     "lessons.sectionRead": {"vi":"Đã đọc","en":"Read"},
     "lessons.sectionUnread": {"vi":"Chưa đọc xong","en":"Reading incomplete"},
-    "lessons.readingRequired": {"vi":"Đang tính thời gian đọc mục này.","en":"The reading timer for this section is running."},
     "lessons.progressUnsaved": {"vi":"Lưu tiến trình thất bại.","en":"Could not save progress."},
     "lessons.untitledSection": {"vi":"Mục chưa đặt tên","en":"Untitled section"},
     "lessons.noSections": {"vi":"Bài học chưa có mục nội dung.","en":"This lesson has no sections yet."},

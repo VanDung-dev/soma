@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { initialize_lesson_progress, lesson_playback, update_lesson_progress } from "../content/content.js";
 
-export type StudyProgressAction = { kind: "jump"; stepId?: string } | { kind: "finish" } | { kind: "read"; stepId: string };
+export type StudyProgressAction = { kind: "jump"; stepId?: string } | { kind: "advance"; stepId: string; nextStepId?: string };
 
 export type StudyPlayback = {
   index: number;

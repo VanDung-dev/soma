@@ -98,14 +98,16 @@ export function useStudyReaderFrame({
 }
 
 export function StudyReaderWorkspace({
-  variant, lesson, onBack, onEdit, catalog, project, frame,
+  variant, lesson, onBack, onEdit, exporting, onExport, catalog, project, frame,
   viewer, showStepModel, modelVisible, sceneUsable, tags, visibleTags, tagToggle,
-  progressUnsaved, nextDescription, reading, sectionNotice, children, footer,
+  progressUnsaved, nextDescription, sectionNotice, children, footer,
 }: {
   variant: StudyWorkspaceVariant;
   lesson: Lesson;
   onBack: () => void;
   onEdit: (stepId?: string) => void;
+  exporting: boolean;
+  onExport: () => void;
   catalog: Catalog;
   project: ReturnType<typeof useStudyReaderProject>;
   frame: ReturnType<typeof useStudyReaderFrame>;
@@ -118,7 +120,6 @@ export function StudyReaderWorkspace({
   tagToggle?: { expanded: boolean; onToggle: () => void };
   progressUnsaved: boolean;
   nextDescription?: string;
-  reading?: { restart: number; active: boolean; duration: number };
   sectionNotice?: ReactNode;
   children?: ReactNode;
   footer?: ReactNode;
@@ -128,7 +129,7 @@ export function StudyReaderWorkspace({
   const { locale, modelIds, issues } = project;
   const { body, modelId, heading, reader, outline, modelCollapsed, setModelCollapsed,
     showDetails, setDetailsOpen, section, step, move, openLessonSection, playback, hasSavedProgress, updateProgress } = frame;
-  const { complete, index, read, rows, nextLocked } = playback;
+  const { complete, index, rows, nextLocked } = playback;
   const { state, ready, sceneFailed, resize, applyScene } = viewer;
   const modelMissing = modelIds.some(id => !catalog.roots.some(root => root.id === id));
   const issue = issues.get(step.id);
@@ -149,7 +150,7 @@ export function StudyReaderWorkspace({
         {!showDetails && author && `${t("lessons.author")}: ${author} · `}
         {showDetails ? t("lessons.details") : t(complete ? messages.complete : "lessons.step", section.position)}
       </span>}
-      onBack={onBack} onEdit={() => onEdit(showDetails || complete ? undefined : section.step?.id)}
+      onBack={onBack} onEdit={() => onEdit(showDetails || complete ? undefined : section.step?.id)} exporting={exporting} onExport={onExport}
       model={showStepModel ? { id: modelId, expanded: !modelCollapsed, onToggle: () => setModelCollapsed(value => !value) } : undefined} />}
     outline={<>
       <LessonOutlineDetails current={showDetails} onSelect={() => { outline.close(); setDetailsOpen(true); }} />
@@ -186,13 +187,11 @@ export function StudyReaderWorkspace({
         onPrevious={complete ? undefined : () => section.previous ? move(index - 1) : setDetailsOpen(true)}
         actions={complete
           ? <button className={`${variant}-button`} onClick={() => move(0)}>{t(messages.review)}</button>
-          : <button key={reading?.restart} className={`${variant}-button ${variant}-primary`} disabled={nextLocked}
-            data-reading={reading?.active || undefined} data-read={read || undefined}
-            style={reading?.active ? { animationDuration: `${reading.duration}ms` } : undefined}
-            title={nextDescription} aria-description={nextDescription} onClick={() => {
-              if (section.next) move(index + 1);
-              else updateProgress({ kind: "finish" });
-            }}>{t(section.next ? "lessons.next" : "lessons.finish")}</button>}
+          : <button className={`${variant}-button ${variant}-primary`} disabled={nextLocked}
+            title={nextDescription} aria-description={nextDescription}
+            onClick={() => updateProgress({ kind: "advance", stepId: step.id, nextStepId: section.next?.id })}>
+            {t(section.next ? "lessons.next" : "lessons.finish")}
+          </button>}
       />
       {progressUnsaved && <p className="model-status" role="status">{t("lessons.progressUnsaved")}</p>}
       <div className={`information-content ${variant}-reader-body`} ref={reader}>

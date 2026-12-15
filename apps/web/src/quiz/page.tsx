@@ -3,7 +3,7 @@ import type { StudyPageRoute } from "../study/project-page";
 import { loadQuizLibrary } from "./migration";
 import { quizEditPath, quizViewPath } from "./routes";
 import type { Lesson } from "./shared/contract";
-import { importLesson } from "./shared/source";
+import { exportLesson, importLesson } from "./shared/source";
 import { LessonWorkspace } from "./workspace";
 import "../study/presentation.css";
 import "./style.css";
@@ -19,5 +19,5 @@ function newQuizDraft(): Lesson {
 
 export function QuizPage(props: StudyPageRoute<Lesson>) {
   return <StudyProjectPage {...props} variant="quiz" Workspace={LessonWorkspace} paths={paths}
-    createDraft={newQuizDraft} loadLibrary={loadQuizLibrary} importLesson={importLesson} />;
+    createDraft={newQuizDraft} loadLibrary={loadQuizLibrary} importLesson={importLesson} exportLesson={exportLesson} />;
 }

@@ -147,6 +147,17 @@ function StudyEditModeSwitch({ checked, disabled, onToggle }: { checked: boolean
     checked={checked} disabled={disabled} onChange={onToggle} />;
 }
 
+function StudyExportButton({ exporting, disabled, onExport }: { exporting: boolean; disabled?: boolean; onExport: () => void }) {
+  const { t } = useLanguage();
+  const { variant } = useContext(StudyWorkspaceContext);
+  const label = t("lessons.export", { extension: studyFileExtension(variant) });
+  return <button type="button" className={`${variant}-button`} aria-label={label} disabled={exporting || disabled}
+    aria-busy={exporting} onClick={onExport}>
+    <span className={`${variant}-action-full`}>{label}</span>
+    <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
+  </button>;
+}
+
 export function StudyEditorHeader({
   language, languages, onLanguageChange, dirty, saving, exporting, actionsBlocked, onSave, onExport, onStopEditing, ...header
 }: StudyHeaderProps & {
@@ -165,7 +176,6 @@ export function StudyEditorHeader({
   const { variant } = useContext(StudyWorkspaceContext);
   const saveKey = variant === "quiz" ? "quiz.save" : "lessons.saveLesson";
   const saveLabel = t(dirty ? saveKey : "lessons.savedShort");
-  const exportLabel = t("lessons.export", { extension: studyFileExtension(variant) });
   return <StudyHeader {...header}
     subtitle={<p className={`${variant}-writing-language`} role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
     navigation={<button className={`${variant}-button ${variant}-primary`} aria-label={saveLabel}
@@ -183,19 +193,17 @@ export function StudyEditorHeader({
             onClick={() => onLanguageChange(value)}>{value.toUpperCase()}</button>;
         })}
       </div>
-      <button className={`${variant}-button`} aria-label={exportLabel} disabled={exporting || actionsBlocked}
-        aria-busy={exporting} onClick={onExport}>
-        <span className={`${variant}-action-full`}>{exportLabel}</span>
-        <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
-      </button>
+      <StudyExportButton exporting={exporting} disabled={actionsBlocked} onExport={onExport} />
       <StudyEditModeSwitch checked={true} disabled={saving || actionsBlocked} onToggle={onStopEditing} />
     </>} />;
 }
 
-export function StudyReaderHeader({ subtitle, model, onEdit, ...header }: StudyHeaderProps & {
+export function StudyReaderHeader({ subtitle, model, onEdit, exporting, onExport, ...header }: StudyHeaderProps & {
   subtitle: ReactNode;
   model?: { id: string; expanded: boolean; onToggle: () => void };
   onEdit: () => void;
+  exporting: boolean;
+  onExport: () => void;
 }) {
   const { t } = useLanguage();
   const { variant } = useContext(StudyWorkspaceContext);
@@ -203,6 +211,7 @@ export function StudyReaderHeader({ subtitle, model, onEdit, ...header }: StudyH
   return <StudyHeader {...header} subtitle={subtitle} actions={<>
     {model && <button className={`controls-info ${variant}-player-model-toggle`} aria-controls={model.id} aria-expanded={model.expanded}
       aria-label={modelLabel} title={modelLabel} onClick={model.onToggle}><LineIcon name="sidebar" size={18} /></button>}
+    <StudyExportButton exporting={exporting} onExport={onExport} />
     <StudyEditModeSwitch checked={false} onToggle={onEdit} />
   </>} />;
 }

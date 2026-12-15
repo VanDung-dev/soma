@@ -72,7 +72,10 @@ export async function checkLessons(page) {
   await librarySearch.fill('khong ton tai');
   await page.getByRole('status').filter({ hasText: 'Không tìm thấy bài học' }).waitFor();
   await librarySearch.fill('bai kiem thu');
-  assert.equal(await savedCard.getByRole('button').count(), 2);
+  assert.equal(await savedCard.getByRole('button').count(), 3);
+  const libraryDownload = page.waitForEvent('download');
+  await savedCard.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
+  assert.equal((await libraryDownload).suggestedFilename(), 'Bài kiểm thử.somalesson');
   await savedCard.getByRole('button', { name: 'Vào học', exact: true }).click();
   await openStudyEditor(page);
   assert.equal(page.url(), editorUrl);

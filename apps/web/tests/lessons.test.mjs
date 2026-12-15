@@ -9,12 +9,16 @@ const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''
 
 test('progress WASM restores legacy progress, merges saved answers and isolates preview', () => {
   const steps = [{ id: 'intro', questions: [] }, { id: 'quiz', mode: 'questions', questions: [{ id: 'q', answerId: 'correct' }] }];
+  const fresh = initialize_lesson_progress('null', false);
+  assert.equal(lesson_playback(fresh, steps, [], false).nextLocked, false);
+  const advanced = update_lesson_progress(fresh, undefined, { kind: 'advance', stepId: 'intro', nextStepId: 'quiz' });
+  assert.deepEqual(JSON.parse(advanced), { position: 'quiz', read: ['intro'], answers: {} });
+  assert.equal(lesson_playback(advanced, steps, [], false).nextLocked, true);
   const saved = JSON.stringify({ position: 'removed', read: ['intro', 'quiz'], answers: {} });
   const current = initialize_lesson_progress(saved, false, undefined);
   const awaiting = lesson_playback(current, steps, [], false);
   assert.equal(awaiting.index, 1);
   assert.equal(awaiting.questionsOnly, true);
-  assert.equal(awaiting.readingDurationMs, 15000);
   assert.equal(awaiting.awaitingAnswers, true);
   assert.equal(awaiting.nextLocked, true);
   const answer = { kind: 'answer', stepId: 'quiz', questionId: 'q', answerId: 'correct', choiceId: 'wrong' };
@@ -33,7 +37,6 @@ test('progress WASM restores legacy progress, merges saved answers and isolates 
   const draftState = lesson_playback(preview, steps, ['quiz'], true);
   assert.equal(draftState.index, 1);
   assert.equal(draftState.nextLocked, false);
-  assert.equal(draftState.reading, false);
   assert.deepEqual(draftState.correctQuestions, []);
   const answered = update_lesson_progress(preview, undefined, { ...answer, choiceId: 'correct' });
   assert.deepEqual(lesson_playback(answered, steps, [], true).correctQuestions, ['q']);

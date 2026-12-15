@@ -132,12 +132,12 @@ export async function importStudyDocument<T extends Lesson>(file: File, accepts:
 }
 
 export async function packStudyDocument(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
-  const paths = lessonImagePaths(lesson);
-  const images = fileImages ? [...fileImages].filter(([path]) => paths.has(path)) : [...await loadLessonImages(lesson.id, paths)];
   const ownedCatalog = catalog ? undefined : await getCatalog();
   let modelIds: string[];
   try { modelIds = (catalog ?? ownedCatalog!).lessonModels(lesson); }
   finally { ownedCatalog?.free(); }
+  const paths = lessonImagePaths(lesson);
+  const images = fileImages ? [...fileImages].filter(([path]) => paths.has(path)) : [...await loadLessonImages(lesson.id, paths)];
   return lessonJob({ operation: "export", json: JSON.stringify(lesson), language, modelIds,
     images: await Promise.all(images.map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])) });
 }

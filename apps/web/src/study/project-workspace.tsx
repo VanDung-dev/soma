@@ -39,6 +39,8 @@ export type StudyPlayerProps<T extends Lesson> = {
   catalog: Catalog;
   onBack: () => void;
   onEdit: (stepId?: string) => void;
+  exporting: boolean;
+  onExport: () => void;
 };
 
 export type StudyWorkspaceProps<T extends Lesson> = {
@@ -55,10 +57,12 @@ export type StudyWorkspaceProps<T extends Lesson> = {
   };
   onBack: () => void;
   onToggleEditing: () => void;
+  exporting: boolean;
+  onExport: (catalog: Catalog) => void;
 };
 
 export function StudyProjectWorkspace<T extends Lesson>({
-  lesson, fileImages, progressId, authoring, onBack, onToggleEditing, variant, Editor, Player, prepareForReading,
+  lesson, fileImages, progressId, authoring, onBack, onToggleEditing, exporting, onExport, variant, Editor, Player, prepareForReading,
 }: StudyWorkspaceProps<T> & {
   variant: StudyWorkspaceVariant;
   Editor: ComponentType<StudyEditorProps<T>>;
@@ -77,7 +81,8 @@ export function StudyProjectWorkspace<T extends Lesson>({
         onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef}
         onStopEditing={onToggleEditing} />;
     }
-    return <Player lesson={prepareForReading?.(lesson) ?? lesson} progressId={progressId} catalog={catalog} onBack={onBack} onEdit={stepId => {
+    return <Player lesson={prepareForReading?.(lesson) ?? lesson} progressId={progressId} catalog={catalog} onBack={onBack}
+      exporting={exporting} onExport={() => onExport(catalog)} onEdit={stepId => {
       setSelected(stepId);
       onToggleEditing();
     }} />;

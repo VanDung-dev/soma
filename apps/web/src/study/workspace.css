@@ -27,6 +27,7 @@
 .lesson-heading .lesson-timestamps, .quiz-heading .quiz-timestamps { margin-top: 3px; }
 .lesson-heading .lesson-timestamps, .quiz-heading .quiz-timestamps, .lesson-heading .lesson-timestamps > div, .quiz-heading .quiz-timestamps > div { justify-content: center; }
 .lesson-player-header .lesson-player-model-toggle, .quiz-player-header .quiz-player-model-toggle { display: none; }
+.lesson-player-header > .app-menu-actions, .quiz-player-header > .app-menu-actions { flex-wrap: wrap; }
 @media (min-width: 601px) {
   .lesson-player-header[data-layout="inline"], .quiz-player-header[data-layout="inline"] { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr); }
 }

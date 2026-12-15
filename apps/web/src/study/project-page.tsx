@@ -2,6 +2,8 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ComponentType, Ref } from "react";
 import { getContent } from "../core";
 import { useLanguage } from "../i18n";
+import { AlertCard } from "../pages/alert-card";
+import type { Catalog } from "../catalog/types";
 import { emptyLessonText, lessonText } from "./contract";
 import type { Lesson } from "./contract";
 import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./images";
@@ -33,6 +35,7 @@ type StudyPageProps<T extends Lesson> = StudyPageRoute<T> & {
   createDraft: () => T;
   loadLibrary: () => Promise<{ lessons: T[]; invalidKeys: string[]; failed?: number }>;
   importLesson: (file: File) => Promise<{ lesson: T; images: LessonImages }>;
+  exportLesson: (lesson: T, language: string, catalog?: Catalog, fileImages?: LessonImages) => Promise<void>;
   migrate?: (lessons: readonly T[]) => void;
 };
 
@@ -58,7 +61,7 @@ export function StudyProjectPage<T extends Lesson>(props: StudyPageProps<T>) {
 }
 
 function StudyProjectPageContent<T extends Lesson>({
-  editId, viewId, navigate, exitRef, file, onFileSaved, variant, Workspace, paths, createDraft, loadLibrary, importLesson, migrate,
+  editId, viewId, navigate, exitRef, file, onFileSaved, variant, Workspace, paths, createDraft, loadLibrary, importLesson, exportLesson, migrate,
 }: StudyPageProps<T>) {
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
@@ -72,6 +75,9 @@ function StudyProjectPageContent<T extends Lesson>({
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [exportingId, setExportingId] = useState<string>();
+  const [exportFailed, setExportFailed] = useState(false);
+  const exportBusy = useRef(false);
   const importBusy = useRef(false);
   const saveBusy = useRef(false);
   const exitBusy = useRef(false);
@@ -188,6 +194,21 @@ function StudyProjectPageContent<T extends Lesson>({
     setPending(next);
   }
 
+  async function exportDocument(lesson: T, catalog?: Catalog) {
+    if (exportBusy.current) return;
+    exportBusy.current = true;
+    setExportingId(lesson.id);
+    try {
+      await exportLesson(lesson, language, catalog, activeFile?.images);
+    } catch (cause) {
+      console.error("Could not export the study file", cause);
+      setExportFailed(true);
+    } finally {
+      exportBusy.current = false;
+      setExportingId(undefined);
+    }
+  }
+
   function needsExitAttention() {
     const hasUnsaved = unsavedDraft && (!savedLesson || JSON.stringify({ ...unsavedDraft, version: savedLesson.version }) !== JSON.stringify(savedLesson));
     return editing && !!(exitBusy.current || saveBusy.current || error === "save" || hasUnsaved
@@ -234,7 +255,8 @@ function StudyProjectPageContent<T extends Lesson>({
 
   return <>
     {draft ? <Workspace key={activeId} lesson={draft} fileImages={activeFile?.images} progressId={activeFile?.progress_id}
-      onBack={leave} onToggleEditing={() => void toggleEditing()}
+      onBack={leave} onToggleEditing={() => void toggleEditing()} exporting={exportingId !== undefined}
+      onExport={catalog => void exportDocument(draft, catalog)}
       authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
       : <LessonScreen variant={variant} mode={editing ? "edit" : viewId ? "view" : "library"}>
         {activeId ? <>
@@ -246,10 +268,13 @@ function StudyProjectPageContent<T extends Lesson>({
             : messages.saveError)
             : migrationFailures ? t("quiz.migrationError", { count: migrationFailures })
             : unreadableCount ? t(messages.unreadable, { count: unreadableCount }) : undefined}
-          saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(paths.view(lesson.id))} onRemove={remove} />}
+          saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(paths.view(lesson.id))}
+          exportingId={exportingId} onExport={lesson => void exportDocument(lesson)} onRemove={remove} />}
       </LessonScreen>}
     {!activeId && dragging && <div className={`${variant}-library-drop-overlay`} role="status">
       <span className={`${variant}-import-symbol`} aria-hidden="true"><LessonImportIcon /></span><strong>{t(importing ? "lessons.importing" : loading ? messages.loading : "lessons.dropToImport")}</strong><span>{t("lessons.importFileHint", { extension: studyFileExtension(variant) })}</span>
     </div>}
+    {exportFailed && <AlertCard title={t("lessons.exportShort")} message={t("lessons.exportError")}
+      onCancel={() => setExportFailed(false)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setExportFailed(false) }]} />}
   </>;
 }

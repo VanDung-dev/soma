@@ -50,8 +50,6 @@
 .quiz-details-value { color: var(--text); font-size: 14px; font-weight: 400; }
 .lesson-reader-body > .lesson-content-sheet,
 .quiz-reader-body > .quiz-content-sheet { border: 1px solid var(--line-strong); border-radius: var(--detail-radius); }
-.lesson-player-stepbar .lesson-primary[data-read]:not(:disabled):hover,
-.quiz-player-stepbar .quiz-primary[data-read]:not(:disabled):hover { background-color: color-mix(in srgb, var(--accent) 34%, var(--surface)); }
 .lesson-structure-tools,
 .quiz-structure-tools { position: absolute; z-index: 2; inset: 10px 10px 48px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
 .lesson-structure-tools > :first-child,

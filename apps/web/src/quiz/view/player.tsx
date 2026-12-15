@@ -10,7 +10,7 @@ import { useLessonImages } from "../../study/image-context";
 import { useLessonProgress } from "./progress";
 import { sectionModelTags } from "../../study/model-tags";
 
-export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
+export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<Lesson>) {
   const { t } = useLanguage();
   const project = useStudyReaderProject(lesson, catalog);
   const { locale, usesModel, modelIds, members, issues } = project;
@@ -90,7 +90,7 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
     if (updateProgress({ kind: "check_answers", stepId: step.id, answers }, true)) attempt.check();
   }
 
-  return <StudyReaderWorkspace variant="quiz" lesson={lesson} onBack={onBack} onEdit={onEdit}
+  return <StudyReaderWorkspace variant="quiz" lesson={lesson} onBack={onBack} onEdit={onEdit} exporting={exporting} onExport={onExport}
     catalog={catalog} project={project} frame={frame} viewer={viewer}
     showStepModel={showStepModel} modelVisible={modelVisible} sceneUsable={sceneUsable} tags={tags} visibleTags={!!tagIds?.length}
     tagToggle={tagsAvailable ? { expanded: tagsVisible, onToggle: () => setTagsVisible(value => !value) } : undefined}

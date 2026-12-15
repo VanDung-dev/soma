@@ -58,17 +58,19 @@ function renderLessonEmptyHint(text: string, extension: string): ReactNode {
   }, []);
 }
 
-export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, onRemove }: {
+export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, exportingId, onExport, onRemove }: {
   variant?: StudyWorkspaceVariant;
   lessons: T[]; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
   dragging: boolean; onDraggingChange: (dragging: boolean) => void;
   onCreate: () => void; onImport: (file: File) => Promise<T | undefined>; onStart: (lesson: T) => void;
+  exportingId?: string; onExport: (lesson: T) => void;
   onRemove: (lesson: T) => void;
 }) {
   const { language, t } = useLanguage();
   const messages = libraryMessages[variant];
   const extension = studyFileExtension(variant);
   const importLabel = t("lessons.import", { extension });
+  const exportLabel = t("lessons.export", { extension });
   const picker = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [fileError, setFileError] = useState("");
@@ -192,6 +194,10 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
             {schoolName && <div className={`${variant}-school`}>{schoolName}</div>}
             <div className={`${variant}-card-actions`}>
               <button type="button" className={`${variant}-button ${variant}-primary`} onClick={() => onStart(lesson)}>{t(messages.start)}<LineIcon name="arrow-small-right" /></button>
+              <button type="button" className="controls-info study-card-export" aria-label={exportLabel} title={exportLabel}
+                disabled={exportingId !== undefined} aria-busy={exportingId === lesson.id} onClick={() => onExport(lesson)}>
+                <LineIcon name="arrow-small-right" />
+              </button>
               <button type="button" className={`controls-info ${variant}-card-delete`} aria-label={t("lessons.remove")} title={`${t("lessons.remove")}: ${name}`} onClick={() => onRemove(lesson)}><LineIcon name="close-small" /></button>
             </div>
           </div>
