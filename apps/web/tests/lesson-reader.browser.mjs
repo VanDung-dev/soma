@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lessonOutlineToggle, openLessonOutline, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { lessonOutlineToggle, openLessonOutline, selectLessonOutlineSection, openStudyEditor, openStudyReader, setReadingProgress } from './lesson-editor-tools.mjs';
 
 export async function checkLessonReader(page) {
   const text = vi => ({ vi, en: '' });
@@ -22,25 +22,27 @@ export async function checkLessonReader(page) {
   };
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), lesson);
-  await page.goto('/lessons/' + lesson.id + '/edit');
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await setReadingProgress(page, lesson, 'intro');
+  await page.goto('/lessons/' + lesson.id);
   const model = page.locator('.lesson-model');
   const reader = page.locator('.lesson-reader-body');
   const details = page.locator('.lesson-reader-details');
-  const start = details.getByRole('button', { name: 'Vào học', exact: true });
-  await details.getByRole('heading', { name: lesson.title.vi, exact: true }).waitFor();
+  const resume = details.getByRole('button', { name: 'Tiếp tục · Giới thiệu', exact: true });
   const outline = await openLessonOutline(page);
   const detailsRow = outline.getByRole('button', { name: 'Thông tin bài học', exact: true });
+  await detailsRow.click();
+  await details.getByRole('heading', { name: lesson.title.vi, exact: true }).waitFor();
+  await openLessonOutline(page);
   assert.equal(await detailsRow.getAttribute('aria-current'), 'true');
   await lessonOutlineToggle(page).click();
   assert.equal(await details.locator('.lesson-details-read-field').filter({ has: page.locator('.lesson-reader-summary') }).innerText(), lesson.summary.vi);
   assert.equal(await details.locator('.lesson-reader-author').textContent(), `Tác giả: ${lesson.author}`);
   assert.equal(await details.locator('.lesson-language-selector').count(), 0);
   assert(await model.isHidden());
-  await start.click();
+  await resume.click();
   await page.getByRole('button', { name: 'Mục trước', exact: true }).click();
   await details.waitFor();
-  await start.click();
+  await resume.click();
   await page.locator('.lesson-player > .model-canvas[aria-busy="false"]').waitFor();
   assert.equal(await model.locator('.structure-search, .explode-control').count(), 0);
   await page.evaluate(() => { window.lessonReaderCanvas = document.querySelector('.lesson-player > .model-canvas canvas'); });
@@ -89,13 +91,12 @@ export async function checkLessonReader(page) {
 
   const unfinished = { ...lesson, id: 'unfinished-reader-check', steps: [{ ...lesson.steps[5], questions: [{ ...lesson.steps[5].questions[0], choices: [], answerId: '' }] }, lesson.steps[6]] };
   await page.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), unfinished);
-  await page.goto('/lessons/' + unfinished.id + '/edit');
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await start.click();
+  await setReadingProgress(page, unfinished, 'summary');
+  await page.goto('/lessons/' + unfinished.id);
   await page.getByRole('heading', { name: 'Tổng kết', exact: true }).waitFor();
   assert.equal(await page.getByRole('button', { name: 'Kiểm tra', exact: true }).count(), 0);
   assert(await page.getByRole('button', { name: 'Hoàn thành', exact: true }).isEnabled());
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
   assert((await download).suggestedFilename().endsWith('.lesson.br'), 'Unfinished drafts can be exported as portable packages for testing');
@@ -162,10 +163,11 @@ export async function checkLessonReader(page) {
     await reading.waitFor();
     await student.clock.fastForward(8_000);
     await student.getByRole('button', { name: 'Thoát', exact: true }).click();
-    const beforePreview = await savedProgress();
-    assert.equal(JSON.parse(beforePreview).position, 'summary');
-    await student.goto(`/lessons/${study.id}/edit`);
-    await student.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    const beforeEditing = await savedProgress();
+    assert.equal(JSON.parse(beforeEditing).position, 'summary');
+    await student.goto(`/lessons/${study.id}`);
+    await openStudyEditor(student);
+    await openStudyReader(student);
     await openLessonOutline(student);
     await introRow.locator(readMarker).waitFor();
     await studentOutline.getByRole('button', { name: 'Đọc về thân não', exact: true }).locator(readMarker).waitFor();
@@ -174,7 +176,7 @@ export async function checkLessonReader(page) {
     await openLessonOutline(student);
     await summaryRow.locator('.lesson-outline-status:not([data-read])').waitFor();
     assert.equal(await studentOutline.locator('.lesson-block-icon').count(), 0);
-    assert.equal(await savedProgress(), beforePreview);
+    assert.equal(await savedProgress(), beforeEditing);
     await student.goto('/lessons');
     await start.click();
     await student.getByRole('heading', { name: 'Tổng kết', exact: true }).waitFor();

@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
-import type { Language } from "../i18n";
 import { emptyLessonText, lessonPreviewIssues, lessonText, validateLessonTargets } from "./contract";
 import type { Lesson, LessonStep, ModelTag, lessonSceneStep } from "./contract";
 import { LessonReaderDetails } from "./details-reader";
@@ -10,7 +9,6 @@ import { lessonDisplayLocale } from "./locale";
 import { LessonModelCanvas, LessonModelSurface } from "./model-surface";
 import { ModelTags } from "./model-tags";
 import type { StudyPlayback, StudyProgressAction } from "./progress";
-import type { LessonReaderMode } from "./screen";
 import { lessonSectionAt, lessonSectionTitle } from "./sections";
 import type { useLessonViewer } from "./viewer";
 import { LessonContentPanel, LessonOutlineDetails, LessonSectionList, LessonStepNavigation, StudyReaderHeader, StudyWorkspaceLayout, useStudyOutline } from "./workspace";
@@ -19,7 +17,7 @@ import type { StudyWorkspaceVariant } from "./workspace";
 const readerMessages = {
   lesson: {
     untitled: "lessons.untitled", start: "lessons.start", complete: "lessons.completed", review: "lessons.review",
-    read: "lessons.sectionRead", unread: "lessons.sectionUnread", empty: "lessons.previewNoContent",
+    read: "lessons.sectionRead", unread: "lessons.sectionUnread", empty: "lessons.noSections",
   },
   quiz: {
     untitled: "quiz.untitled", start: "quiz.start", complete: "quiz.completed", review: "quiz.review",
@@ -27,9 +25,9 @@ const readerMessages = {
   },
 } as const;
 
-export function useStudyReaderProject(lesson: Lesson, catalog: Catalog, previewLanguage?: Language) {
+export function useStudyReaderProject(lesson: Lesson, catalog: Catalog) {
   const { language } = useLanguage();
-  const locale = lessonDisplayLocale(language, previewLanguage);
+  const locale = lessonDisplayLocale(language);
   const usesModel = lesson.steps.some(step => step.kind !== "text" && step.modelIds?.length !== 0)
     && lesson.steps.some(step => step.showModel !== false && (step.kind === "text" || step.modelIds?.length !== 0));
   const modelIds = useMemo(() => catalog.lessonModels(lesson), [catalog, lesson]);
@@ -49,29 +47,26 @@ export function useStudyReaderSceneUsable(lesson: Lesson, scene: ReturnType<type
 }
 
 export function useStudyReaderFrame({
-  variant, lesson, mode, initialStepId, hasSavedProgress, playback, updateProgress,
+  variant, lesson, hasSavedProgress, playback, updateProgress,
 }: {
   variant: StudyWorkspaceVariant;
   lesson: Lesson;
-  mode: LessonReaderMode;
-  initialStepId?: string;
   hasSavedProgress: boolean;
   playback: StudyPlayback;
   updateProgress: (action: StudyProgressAction) => boolean;
 }) {
   const { complete, index, rows } = playback;
-  const preview = mode === "preview";
   const heading = useRef<HTMLHeadingElement>(null);
   const reader = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const modelId = useId();
-  const outline = useStudyOutline(variant, mode);
+  const outline = useStudyOutline(variant, "view");
   const [modelCollapsed, setModelCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(!initialStepId && !hasSavedProgress);
+  const [detailsOpen, setDetailsOpen] = useState(!hasSavedProgress);
   const showDetails = detailsOpen || !lesson.steps.length;
   const section = lessonSectionAt(lesson.steps, index);
-  const step: LessonStep = section.step ?? { id: "preview-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
+  const step: LessonStep = section.step ?? { id: "study-empty", kind: "text", title: emptyLessonText, instruction: emptyLessonText };
 
   useEffect(() => {
     const element = body.current;
@@ -94,25 +89,23 @@ export function useStudyReaderFrame({
   }
 
   function openLessonSection() {
-    if (preview || complete) setDetailsOpen(false);
+    if (complete) setDetailsOpen(false);
     else move(index);
   }
 
-  return { preview, heading, reader, body, modelId, outline, modelCollapsed, setModelCollapsed, compact,
+  return { heading, reader, body, modelId, outline, modelCollapsed, setModelCollapsed, compact,
     showDetails, setDetailsOpen, section, step, move, openLessonSection, playback, hasSavedProgress, updateProgress };
 }
 
 export function StudyReaderWorkspace({
-  variant, lesson, mode, onBack, onEdit, previewLanguage, catalog, project, frame,
+  variant, lesson, onBack, onEdit, catalog, project, frame,
   viewer, showStepModel, modelVisible, sceneUsable, tags, visibleTags, tagToggle,
   progressUnsaved, nextDescription, reading, sectionNotice, children, footer,
 }: {
   variant: StudyWorkspaceVariant;
   lesson: Lesson;
-  mode: LessonReaderMode;
   onBack: () => void;
-  onEdit?: () => void;
-  previewLanguage?: Language;
+  onEdit: (stepId?: string) => void;
   catalog: Catalog;
   project: ReturnType<typeof useStudyReaderProject>;
   frame: ReturnType<typeof useStudyReaderFrame>;
@@ -133,7 +126,7 @@ export function StudyReaderWorkspace({
   const { t } = useLanguage();
   const messages = readerMessages[variant];
   const { locale, modelIds, issues } = project;
-  const { preview, body, modelId, heading, reader, outline, modelCollapsed, setModelCollapsed,
+  const { body, modelId, heading, reader, outline, modelCollapsed, setModelCollapsed,
     showDetails, setDetailsOpen, section, step, move, openLessonSection, playback, hasSavedProgress, updateProgress } = frame;
   const { complete, index, read, rows, nextLocked } = playback;
   const { state, ready, sceneFailed, resize, applyScene } = viewer;
@@ -142,22 +135,21 @@ export function StudyReaderWorkspace({
   const lessonTitle = lessonText(lesson.title, locale.language, locale.fallback) || t(messages.untitled);
   const sectionTitle = lessonSectionTitle(step, locale, t("lessons.untitledSection"));
   const resuming = hasSavedProgress || index > 0 || complete;
-  const startLabel = !preview && !complete && resuming
+  const startLabel = !complete && resuming
     ? t("lessons.resumeSection", { title: sectionTitle })
     : t(resuming ? "lessons.continue" : messages.start);
   const author = lesson.author?.trim();
 
-  return <StudyWorkspaceLayout mode={mode} modelVisible={modelVisible} hasStep={!showDetails && !complete} bodyRef={body} onScroll={resize} modelRegionId={modelId}
+  return <StudyWorkspaceLayout mode="view" modelVisible={modelVisible} hasStep={!showDetails && !complete} bodyRef={body} onScroll={resize} modelRegionId={modelId}
     outlineControl={outline}
     background={<LessonModelCanvas viewer={viewer} className={`${variant}-model-canvas`} inactive={!modelVisible}
       busy={!modelMissing && state.building && !state.error && !sceneFailed} />}
     header={<StudyReaderHeader title={lessonTitle} lesson={lesson}
       subtitle={<span>
         {!showDetails && author && `${t("lessons.author")}: ${author} · `}
-        {preview && `${t("lessons.draftPreview")} · `}
         {showDetails ? t("lessons.details") : t(complete ? messages.complete : "lessons.step", section.position)}
       </span>}
-      onBack={onBack} onEdit={onEdit}
+      onBack={onBack} onEdit={() => onEdit(showDetails || complete ? undefined : section.step?.id)}
       model={showStepModel ? { id: modelId, expanded: !modelCollapsed, onToggle: () => setModelCollapsed(value => !value) } : undefined} />}
     outline={<>
       <LessonOutlineDetails current={showDetails} onSelect={() => { outline.close(); setDetailsOpen(true); }} />
@@ -186,10 +178,9 @@ export function StudyReaderWorkspace({
       }} />}
     document={showDetails ? <LessonContentPanel className={`${variant}-reader-details`} aria-labelledby={`${variant}-details-title`}>
       <LessonReaderDetails variant={variant} lesson={lesson} locale={locale} title={lessonTitle} ref={reader} headingRef={heading}
-        actions={lesson.steps.length > 0 ? <button type="button" className={`${variant}-button ${variant}-primary`} onClick={openLessonSection}>{startLabel}</button> : <>
-          <p>{t(messages.empty)}</p>
-          <button type="button" className={`${variant}-button ${variant}-primary`} onClick={() => (onEdit ?? onBack)()}>{t("lessons.continueEditing")}</button>
-        </>} />
+        actions={lesson.steps.length > 0
+          ? <button type="button" className={`${variant}-button ${variant}-primary`} onClick={openLessonSection}>{startLabel}</button>
+          : <p>{t(messages.empty)}</p>} />
     </LessonContentPanel> : <LessonContentPanel aria-labelledby={`${variant}-step-title`}>
       <LessonStepNavigation position={section.position}
         onPrevious={complete ? undefined : () => section.previous ? move(index - 1) : setDetailsOpen(true)}
@@ -206,8 +197,7 @@ export function StudyReaderWorkspace({
       {progressUnsaved && <p className="model-status" role="status">{t("lessons.progressUnsaved")}</p>}
       <div className={`information-content ${variant}-reader-body`} ref={reader}>
         {complete ? <h2 id={`${variant}-step-title`} ref={heading} tabIndex={-1}>{t(messages.complete)}</h2> : <>
-          <h2 id={`${variant}-step-title`} className={`${variant}-step-title`} ref={heading} tabIndex={-1}
-            lang={previewLanguage && step.title[previewLanguage].trim() ? previewLanguage : undefined}>{sectionTitle}</h2>
+          <h2 id={`${variant}-step-title`} className={`${variant}-step-title`} ref={heading} tabIndex={-1}>{sectionTitle}</h2>
           {step.sceneRef && <p className="model-status" role="status">{t("lessons.sceneFileUnavailable")}</p>}
           {sectionNotice}
           {issue && <p className={`model-status ${variant}-preview-issue`} role="status">{t(`lessons.validation.${issue.reason}`, { step: issue.step })}</p>}

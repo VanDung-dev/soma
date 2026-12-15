@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
-import { addLessonSection, savedLesson, selectLessonModel, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, savedLesson, selectLessonModel, selectLessonOutlineSection, createLesson } from './lesson-editor-tools.mjs';
 
 export async function checkLessonBackground(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học', { exact: true }).fill('Nền liên tục');
   const canvas = page.locator('.lesson-editor > .model-canvas canvas');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();

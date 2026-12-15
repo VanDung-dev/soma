@@ -11,15 +11,15 @@ import { useLessonImages } from "../../study/image-context";
 import { useLessonProgress } from "./progress";
 import { useReadingTimer } from "./reading-timer";
 
-export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLanguage, initialStepId }: StudyPlayerProps<Lesson>) {
+export function LessonPlayer({ lesson, catalog, onBack, onEdit }: StudyPlayerProps<Lesson>) {
   const { t } = useLanguage();
-  const project = useStudyReaderProject(lesson, catalog, previewLanguage);
+  const project = useStudyReaderProject(lesson, catalog);
   const { usesModel, modelIds, members, issues, locale: { language: contentLanguage, fallback } } = project;
   const images = useLessonImages();
   const [labelsVisible, setLabelsVisible] = useState(true);
-  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, mode, lesson.steps, issues, initialStepId);
+  const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(lesson.id, lesson.steps, issues);
   const { complete, index, reading, readingDurationMs } = playback;
-  const frame = useStudyReaderFrame({ variant: "lesson", lesson, mode, initialStepId, hasSavedProgress, playback, updateProgress });
+  const frame = useStudyReaderFrame({ variant: "lesson", lesson, hasSavedProgress, playback, updateProgress });
   const { step, showDetails, compact, modelCollapsed } = frame;
   const readingActive = reading && !showDetails;
   const readingRestart = useReadingTimer(step.id, readingActive, readingDurationMs, id => {
@@ -37,8 +37,8 @@ export function LessonPlayer({ lesson, catalog, mode, onBack, onEdit, previewLan
   const { instructionLanguage } = lessonSectionDisplay(step, contentLanguage, fallback);
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
     sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds });
-  return <StudyReaderWorkspace variant="lesson" lesson={lesson} mode={mode} onBack={onBack} onEdit={onEdit}
-    previewLanguage={previewLanguage} catalog={catalog} project={project} frame={frame} viewer={viewer}
+  return <StudyReaderWorkspace variant="lesson" lesson={lesson} onBack={onBack} onEdit={onEdit}
+    catalog={catalog} project={project} frame={frame} viewer={viewer}
     showStepModel={showStepModel} modelVisible={modelVisible} sceneUsable={sceneUsable} tags={tags} visibleTags={!!labelIds?.length}
     tagToggle={!complete && tags.length ? { expanded: labelsVisible, onToggle: () => setLabelsVisible(value => !value) } : undefined}
     progressUnsaved={progressUnsaved} nextDescription={nextDescription}

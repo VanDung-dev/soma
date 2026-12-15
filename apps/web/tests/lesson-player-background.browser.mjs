@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lessonOutlineToggle, openLessonOutline } from './lesson-editor-tools.mjs';
+import { lessonOutlineToggle, openLessonOutline, openStudyReader } from './lesson-editor-tools.mjs';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
 
 export async function checkLessonPlayerBackground(page) {
@@ -15,7 +15,7 @@ export async function checkLessonPlayerBackground(page) {
       ] },
       { id: 'last', kind: 'observe', modelIds: [root], targetId: root, title: text('Quan sát tiếp'), instruction: text('Quan sát lại hệ xương.') },
     ] };
-  for (const mode of ['preview', 'view']) {
+  for (const startInEdit of [true, false]) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/home');
@@ -25,11 +25,8 @@ export async function checkLessonPlayerBackground(page) {
         read: lesson.steps.map(step => step.id), answers: {},
       }));
     }, lesson);
-    await page.goto('/lessons/' + lesson.id + (mode === 'preview' ? '/edit' : ''));
-    if (mode === 'preview') {
-      await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-      await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
-    }
+    await page.goto('/lessons/' + lesson.id + (startInEdit ? '/edit' : ''));
+    if (startInEdit) await openStudyReader(page);
     const player = page.locator('.lesson-player');
     const canvasHost = player.locator(':scope > .model-canvas');
     const canvas = canvasHost.locator('canvas');
@@ -108,7 +105,7 @@ export async function checkLessonPlayerBackground(page) {
         await checkLessonResetFocus(page, 'playerViewer', '.lesson-player > .model-canvas canvas');
         assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
         assert(await player.evaluate(node => node.scrollWidth <= node.clientWidth));
-        if (process.env.SOMA_LESSON_VISUALS) await page.screenshot({ path: `/tmp/soma-${mode}-background-${width}.png` });
+        if (process.env.SOMA_LESSON_VISUALS) await page.screenshot({ path: `/tmp/soma-${startInEdit ? 'from-edit' : 'view'}-background-${width}.png` });
       }
       await page.setViewportSize({ width: 390, height: 900 });
       const toggle = player.locator('.lesson-player-model-toggle');
@@ -134,10 +131,9 @@ export async function checkLessonPlayerBackground(page) {
   await page.locator('.lesson-player > .model-canvas[aria-busy="false"]').waitFor();
   assert(await page.locator('.lesson-player > .model-canvas canvas').isVisible());
   assert(await page.locator('.lesson-player .lesson-model').isHidden());
-  const empty = { ...readingOnly, id: 'player-empty-preview', steps: [] };
+  const empty = { ...readingOnly, id: 'player-empty', steps: [] };
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), empty);
-  await page.goto('/lessons/' + empty.id + '/edit');
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await page.goto('/lessons/' + empty.id);
   await page.locator('.lesson-player > .model-canvas[aria-busy="false"]').waitFor();
   assert(await page.locator('.lesson-player > .model-canvas canvas').isVisible());
   assert(await page.locator('.lesson-player .lesson-model').isHidden());

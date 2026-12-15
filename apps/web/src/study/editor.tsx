@@ -37,8 +37,8 @@ export type StudySectionEditor = {
 };
 
 export function StudyEditor<T extends Lesson>({
-  variant, catalog, lesson, saved, selected, saving, saveFailed, initialLocale, onSelect, onChange,
-  onDraftChange, onPreview, onBack, exitRef, exportLesson, renderSection, getTagAuthoring,
+  variant, catalog, lesson, saved, selected, saving, saveFailed, locale, onLocaleChange, onSelect, onChange,
+  onDraftChange, onStopEditing, onBack, exitRef, exportLesson, renderSection, getTagAuthoring,
 }: StudyEditorProps<T> & {
   variant: StudyWorkspaceVariant;
   exportLesson: (lesson: T, language: string, catalog: Catalog) => Promise<void>;
@@ -48,7 +48,6 @@ export function StudyEditor<T extends Lesson>({
   const { language, t } = useLanguage();
   const confirm = useLessonConfirm();
   const [draft, setDraft] = useState<T>(lesson);
-  const [locale, setLocale] = useState<Language | undefined>(initialLocale);
   const [error, setError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
   const [draftDirty, setDraftDirty] = useState(() => JSON.stringify(lesson) !== JSON.stringify(saved));
@@ -74,10 +73,11 @@ export function StudyEditor<T extends Lesson>({
   const outlineLocale = lessonDisplayLocale(language);
   const writingText: typeof t = (key, values) => translateMessage(key, editorLanguage, values);
   useEffect(() => {
-    if (draft.languages?.length === 1 && editorLanguage !== draft.languages[0]) {
-      setLocale(draft.languages[0]);
+    const onlyLanguage = draft.languages?.length === 1 ? draft.languages[0] : undefined;
+    if (onlyLanguage && editorLanguage !== onlyLanguage) {
+      onLocaleChange(onlyLanguage);
     }
-  }, [draft.languages, editorLanguage]);
+  }, [draft.languages, editorLanguage, onLocaleChange]);
   useEffect(() => { setDraft(lesson); }, [lesson]);
   useEffect(() => { setModelSettingsOpen(false); setSettingsScene(undefined); settingsSceneDirty.current = false; }, [selected]);
   const index = findLessonSection(draft.steps, selected);
@@ -288,12 +288,6 @@ export function StudyEditor<T extends Lesson>({
     onSelect(id);
   }
 
-  function preview() {
-    if (saving || imageUploading) return;
-    const current = stageSceneDraft();
-    if (current) onPreview(current, editorLanguage);
-  }
-
   function copyPreviousScene() {
     if (!active || index < 1) return;
     const source = previousScene;
@@ -415,9 +409,9 @@ export function StudyEditor<T extends Lesson>({
       inactive={!renderScene} />}
     header={<StudyEditorHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t(variant === "quiz" ? "quiz.editor" : "lessons.editor")}
       lesson={saved} headingRef={heading} onBack={onBack} backDisabled={saving || imageUploading}
-      language={editorLanguage} languages={draft.languages} onLanguageChange={setLocale}
+      language={editorLanguage} languages={draft.languages} onLanguageChange={onLocaleChange}
       dirty={isDirty} saving={saving} exporting={exporting} actionsBlocked={modelSettingsOpen || imageUploading}
-      onSave={() => void save(true)} onExport={() => void exportDraft()} onPreview={preview} />}
+      onSave={() => void save(true)} onExport={() => void exportDraft()} onStopEditing={onStopEditing} />}
     outline={<>
       <LessonOutlineDetails current={!active} onSelect={() => { outline.close(); select(); }} />
       <div className={`${variant}-outline-section-heading`}>

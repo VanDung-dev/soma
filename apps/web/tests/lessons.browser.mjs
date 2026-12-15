@@ -1,4 +1,4 @@
-import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection, openStudyEditor, openStudyReader, studyEditSwitch } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 import { checkLessonReader } from './lesson-reader.browser.mjs';
 import { checkLessonScenes } from './lesson-scenes.browser.mjs';
@@ -29,10 +29,10 @@ export async function checkLessons(page) {
   const created = await savedLesson(page);
   assert(Number.isSafeInteger(created.createdAt));
   assert.equal(created.updatedAt, created.createdAt);
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await page.getByText('Nội dung của mục sẽ xuất hiện ở đây khi bạn soạn bài.', { exact: true }).waitFor();
+  await openStudyReader(page);
+  await page.getByText('Bài học chưa có mục nội dung.', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('soma.lesson-v1:' + location.pathname.split('/')[2])).steps.length), 0);
-  await page.getByRole('button', { name: 'Tiếp tục soạn bài', exact: true }).click();
+  await openStudyEditor(page);
 
   await page.getByLabel('Tên bài học').fill('Bài kiểm thử');
   const editorOutline = await openLessonOutline(page);
@@ -53,7 +53,8 @@ export async function checkLessons(page) {
     : [];
   const timestampsIn = root => root.locator('.lesson-timestamps time').evaluateAll(times => times.map(time => time.dateTime));
   assert.deepEqual(await timestampsIn(page.locator('.lesson-editor')), visibleTimestamps);
-  await page.getByRole('button', { name: 'Xem trước' }).click();
+  await openStudyReader(page);
+  await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
   await page.getByRole('heading', { name: 'Đọc phần mở đầu' }).waitFor();
   assert.deepEqual(await timestampsIn(page.locator('.lesson-player')), visibleTimestamps);
   await page.locator('.lesson-player .lesson-model').waitFor({ state: 'hidden' });
@@ -62,7 +63,7 @@ export async function checkLessons(page) {
   await page.getByRole('heading', { name: 'Đã hoàn thành bài học' }).waitFor();
 
   await page.reload();
-  assert.equal(page.url(), editorUrl);
+  assert.equal(page.url(), editorUrl.replace(/\/edit$/, ''));
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
   const savedCard = page.locator('.lesson-card').filter({ hasText: 'Bài kiểm thử' });
   await savedCard.waitFor();
@@ -71,17 +72,19 @@ export async function checkLessons(page) {
   await librarySearch.fill('khong ton tai');
   await page.getByRole('status').filter({ hasText: 'Không tìm thấy bài học' }).waitFor();
   await librarySearch.fill('bai kiem thu');
-  await page.getByRole('button', { name: 'Chỉnh sửa' }).click();
+  assert.equal(await savedCard.getByRole('button').count(), 2);
+  await savedCard.getByRole('button', { name: 'Vào học', exact: true }).click();
+  await openStudyEditor(page);
   assert.equal(page.url(), editorUrl);
   await selectLessonOutlineSection(page, 'Đọc phần mở đầu');
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc phần mở đầu');
 
   await addLessonSection(await openLessonOutline(page));
   const incomplete = await savedLesson(page);
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await page.getByRole('heading', { name: 'Mục chưa đặt tên', exact: true }).waitFor();
-  assert(await page.locator('.lesson-preview-issue').isVisible(), 'Preview highlights the unfinished section');
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await studyEditSwitch(page).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Tiếp tục soạn bài', exact: true }).click();
+  assert(await studyEditSwitch(page).isChecked());
+  assert.equal(await page.getByLabel('Tên mục').inputValue(), '');
   assert.deepEqual(await savedLesson(page), incomplete);
   const compose = page.getByRole('button', { name: 'Thiết lập 3D', exact: true });
   assert.equal(await page.locator('#lesson-author-inspector').count(), 0);

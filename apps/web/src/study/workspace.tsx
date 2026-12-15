@@ -1,20 +1,21 @@
-import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from "react";
 import { LineIcon } from "../icons";
 import { useLanguage } from "../i18n";
 import type { Language } from "../i18n";
 import { WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
+import { SettingsSwitch } from "../settings/controls";
 import type { Lesson, LessonStep } from "./contract";
 import type { LessonLocale } from "./locale";
+import type { LessonWorkspaceMode } from "./screen";
 import { lessonSectionTitle } from "./sections";
 import { LessonTimestamps } from "./timestamps";
 import "./workspace.css";
 
-type StudyWorkspaceMode = "edit" | "preview" | "view";
 export type StudyWorkspaceVariant = "lesson" | "quiz";
-const StudyWorkspaceContext = createContext<{ mode: StudyWorkspaceMode; variant: StudyWorkspaceVariant }>({ mode: "edit", variant: "lesson" });
+const StudyWorkspaceContext = createContext<{ mode: LessonWorkspaceMode; variant: StudyWorkspaceVariant }>({ mode: "edit", variant: "lesson" });
 
-export function useStudyOutline(variant: StudyWorkspaceVariant, mode: StudyWorkspaceMode) {
+export function useStudyOutline(variant: StudyWorkspaceVariant, mode: LessonWorkspaceMode) {
   const id = `${variant}-${mode === "edit" ? "author" : "reader"}-outline`;
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLElement>(null);
@@ -46,7 +47,7 @@ export function StudyWorkspaceLayout({
   mode, header, background, outline, outlineControl, modelVisible, hasStep, bodyRef, onScroll, beforeContent, notices,
   scene, sceneHostRef, modelRegionId, document, inspector,
 }: {
-  mode: StudyWorkspaceMode;
+  mode: LessonWorkspaceMode;
   header: ReactNode;
   background?: ReactNode;
   outline: ReactNode;
@@ -138,8 +139,15 @@ function StudyHeader({
     actions={actions} />;
 }
 
+function StudyEditModeSwitch({ checked, disabled, onToggle }: { checked: boolean; disabled?: boolean; onToggle: () => void }) {
+  const id = useId();
+  const { t } = useLanguage();
+  return <SettingsSwitch id={id} className="study-edit-mode" role="switch" label={t("lessons.edit")}
+    checked={checked} disabled={disabled} onChange={onToggle} />;
+}
+
 export function StudyEditorHeader({
-  language, languages, onLanguageChange, dirty, saving, exporting, actionsBlocked, onSave, onExport, onPreview, ...header
+  language, languages, onLanguageChange, dirty, saving, exporting, actionsBlocked, onSave, onExport, onStopEditing, ...header
 }: StudyHeaderProps & {
   language: Language;
   languages?: readonly Language[];
@@ -150,7 +158,7 @@ export function StudyEditorHeader({
   actionsBlocked: boolean;
   onSave: () => void;
   onExport: () => void;
-  onPreview: () => void;
+  onStopEditing: () => void;
 }) {
   const { t } = useLanguage();
   const { variant } = useContext(StudyWorkspaceContext);
@@ -178,17 +186,14 @@ export function StudyEditorHeader({
         <span className={`${variant}-action-full`}>{t("lessons.export")}</span>
         <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
       </button>
-      <button className={`${variant}-button ${variant}-primary`} aria-label={t("lessons.preview")} disabled={actionsBlocked} onClick={onPreview}>
-        <span className={`${variant}-action-full`}>{t("lessons.preview")}</span>
-        <span className={`${variant}-action-short`}>{t("lessons.previewShort")}</span>
-      </button>
+      <StudyEditModeSwitch checked={true} disabled={saving || actionsBlocked} onToggle={onStopEditing} />
     </>} />;
 }
 
 export function StudyReaderHeader({ subtitle, model, onEdit, ...header }: StudyHeaderProps & {
   subtitle: ReactNode;
   model?: { id: string; expanded: boolean; onToggle: () => void };
-  onEdit?: () => void;
+  onEdit: () => void;
 }) {
   const { t } = useLanguage();
   const { variant } = useContext(StudyWorkspaceContext);
@@ -196,10 +201,7 @@ export function StudyReaderHeader({ subtitle, model, onEdit, ...header }: StudyH
   return <StudyHeader {...header} subtitle={subtitle} actions={<>
     {model && <button className={`controls-info ${variant}-player-model-toggle`} aria-controls={model.id} aria-expanded={model.expanded}
       aria-label={modelLabel} title={modelLabel} onClick={model.onToggle}><LineIcon name="sidebar" size={18} /></button>}
-    {onEdit && <button className={`${variant}-button ${variant}-primary`} onClick={onEdit} aria-label={t("lessons.backEditor")}>
-      <span className={`${variant}-action-full`}>{t("lessons.edit")}</span>
-      <span className={`${variant}-action-short`}>{t("lessons.editShort")}</span>
-    </button>}
+    <StudyEditModeSwitch checked={false} onToggle={onEdit} />
   </>} />;
 }
 

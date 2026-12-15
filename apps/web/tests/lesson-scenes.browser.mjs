@@ -1,11 +1,11 @@
-import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, selectLessonOutlineSection, createLesson, openStudyReader, openStudyEditor, setReadingProgress } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 export async function checkLessonScenes(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học').fill('Bài học cảnh 3D');
   const url = page.url();
   const saved = () => savedLesson(page);
@@ -75,6 +75,7 @@ export async function checkLessonScenes(page) {
   for (const key of ['yaw', 'pitch', 'distance']) assert(Math.abs(restored.camera[key] - first.view.camera[key]) < 1e-4);
 
   const beforeLearning = await saved();
+  await setReadingProgress(page, beforeLearning, beforeLearning.steps[0].id);
   await page.evaluate(async () => {
     const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
     const applyScene = AnatomyViewer.prototype.apply_study_scene;
@@ -84,7 +85,7 @@ export async function checkLessonScenes(page) {
     };
     window.restoreLessonScenesViewer = () => { AnatomyViewer.prototype.apply_study_scene = applyScene; };
   });
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   const player = page.locator('.lesson-player');
   const playerModel = player.locator('.lesson-model');
   await player.locator(':scope > .model-canvas[aria-busy="false"]').waitFor();
@@ -136,7 +137,7 @@ export async function checkLessonScenes(page) {
   assert(await page.locator('.lessons-screen').evaluate(node => node.scrollWidth <= node.clientWidth));
   assert.equal(await player.locator('.explode-control, .structure-search').count(), 0);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await player.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await frame.getByText(`${first.visibleIds.length}/${first.visibleIds.length} cấu trúc đang hiện`, { exact: true }).waitFor();
   assert.equal(await page.getByRole('tab', { name: 'Câu hỏi', exact: true }).count(), 0);
   assert.equal((await saved()).steps[0].kind, 'observe');
@@ -147,9 +148,9 @@ export async function checkLessonScenes(page) {
   await openSettings();
   assert.equal(await slider.inputValue(), '30');
   await settings.getByRole('button', { name: 'Hủy', exact: true }).click();
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   await player.locator(':scope > .model-canvas[aria-busy="false"]').waitFor();
-  assert.equal(page.url(), url);
+  assert.equal(page.url(), url.replace(/\/edit$/, ''));
   await page.evaluate(() => window.restoreLessonScenesViewer());
 }
 

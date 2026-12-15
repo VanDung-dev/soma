@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ComponentType, ReactNode, Ref } from "react";
 import type { Catalog } from "../catalog/types";
 import { useCatalog } from "../catalog/use-catalog";
@@ -8,8 +8,6 @@ import type { StudyWorkspaceVariant } from "./workspace";
 import type { Lesson } from "./contract";
 import { LessonImageProvider } from "./image-context";
 import { LessonScreen } from "./screen";
-
-type AuthoringView = { mode: "edit"; language?: Language } | { mode: "preview"; language: Language };
 
 export type StudyEditorExitHandle = {
   hasUnstagedChanges: () => boolean;
@@ -24,11 +22,12 @@ export type StudyEditorProps<T extends Lesson> = {
   selected?: string;
   saving: boolean;
   saveFailed: boolean;
-  initialLocale?: Language;
+  locale?: Language;
+  onLocaleChange: (language: Language) => void;
   onSelect: (id?: string) => void;
   onChange: (lesson: T) => Promise<boolean>;
   onDraftChange?: (lesson: T) => void;
-  onPreview: (lesson: T, locale: Language) => void;
+  onStopEditing: () => void;
   onBack: () => void;
   exitRef?: Ref<StudyEditorExitHandle>;
 };
@@ -37,10 +36,8 @@ export type StudyPlayerProps<T extends Lesson> = {
   lesson: T;
   catalog: Catalog;
   onBack: () => void;
-} & (
-  { mode: "preview"; onEdit: () => void; previewLanguage: Language; initialStepId?: string }
-  | { mode: "view"; onEdit?: never; previewLanguage?: never; initialStepId?: never }
-);
+  onEdit: (stepId?: string) => void;
+};
 
 export type StudyWorkspaceProps<T extends Lesson> = {
   lesson: T;
@@ -53,10 +50,11 @@ export type StudyWorkspaceProps<T extends Lesson> = {
     exitRef: Ref<StudyEditorExitHandle>;
   };
   onBack: () => void;
+  onToggleEditing: () => void;
 };
 
 export function StudyProjectWorkspace<T extends Lesson>({
-  lesson, authoring, onBack, variant, Editor, Player, prepareForReading,
+  lesson, authoring, onBack, onToggleEditing, variant, Editor, Player, prepareForReading,
 }: StudyWorkspaceProps<T> & {
   variant: StudyWorkspaceVariant;
   Editor: ComponentType<StudyEditorProps<T>>;
@@ -64,32 +62,21 @@ export function StudyProjectWorkspace<T extends Lesson>({
   prepareForReading?: (lesson: T) => T;
 }) {
   const [selected, setSelected] = useState<string>();
-  const [authoringView, setAuthoringView] = useState<AuthoringView>({ mode: "edit" });
-  const editing = !!authoring;
-  const mode = authoring ? authoringView.mode : "view";
-
-  useEffect(() => {
-    if (editing) return;
-    setSelected(undefined);
-    setAuthoringView({ mode: "edit" });
-  }, [editing]);
+  const [locale, setLocale] = useState<Language>();
+  const mode = authoring ? "edit" : "view";
 
   function render(catalog: Catalog) {
-    if (!authoring) return <Player mode="view" lesson={prepareForReading?.(lesson) ?? lesson} catalog={catalog} onBack={onBack} />;
-
-    if (authoringView.mode === "edit") {
+    if (authoring) {
       return <Editor catalog={catalog} lesson={lesson} saved={authoring.saved ?? lesson} selected={selected}
-        onSelect={setSelected} saving={authoring.saving} saveFailed={authoring.saveFailed} initialLocale={authoringView.language}
-        onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef} onPreview={(draft, language) => {
-          authoring.onDraftChange({ ...draft, createdAt: authoring.saved?.createdAt, updatedAt: authoring.saved?.updatedAt });
-          setAuthoringView({ mode: "preview", language });
-        }} />;
+        onSelect={setSelected} saving={authoring.saving} saveFailed={authoring.saveFailed}
+        locale={locale} onLocaleChange={setLocale}
+        onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef}
+        onStopEditing={onToggleEditing} />;
     }
-    const contentLesson = prepareForReading?.(lesson) ?? lesson;
-    return <Player mode="preview" lesson={contentLesson} catalog={catalog}
-      initialStepId={!prepareForReading || contentLesson.steps.some(step => step.id === selected) ? selected : undefined}
-      previewLanguage={authoringView.language} onBack={onBack}
-      onEdit={() => setAuthoringView({ mode: "edit", language: authoringView.language })} />;
+    return <Player lesson={prepareForReading?.(lesson) ?? lesson} catalog={catalog} onBack={onBack} onEdit={stepId => {
+      setSelected(stepId);
+      onToggleEditing();
+    }} />;
   }
 
   return <LessonScreen variant={variant} mode={mode}>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lessonOutlineToggle, openLessonOutline, savedLesson, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { lessonOutlineToggle, openLessonOutline, savedLesson, selectLessonOutlineSection, openStudyReader } from './lesson-editor-tools.mjs';
 
 export async function checkLessonCanvas(page) {
   const text = vi => ({ vi, en: vi });
@@ -217,7 +217,7 @@ export async function checkLessonCanvas(page) {
       assert.deepEqual(await region.boundingBox(), model, 'Closing the outline leaves the model bounds fixed');
       assert(await page.evaluate(() => window.lessonCanvasElement === document.querySelector('.lesson-editor > .model-canvas canvas')));
     }
-    await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await openStudyReader(page);
     await page.locator('.lesson-player .model-canvas[aria-busy="false"]').waitFor();
     assert.equal(await page.locator('.lesson-player .explode-control, .lesson-player .structure-search').count(), 0);
     assert.deepEqual((await saved()).steps[0], authored);

@@ -3,7 +3,7 @@ import type { Lesson } from "../study/contract";
 import { newStudyDraft, StudyProjectPage } from "../study/project-page";
 import type { StudyPageRoute } from "../study/project-page";
 import { lessonEditPath, lessonViewPath } from "./routes";
-import { exportLesson, importLesson, listLessons } from "./shared/source";
+import { importLesson, listLessons } from "./shared/source";
 import { LessonWorkspace } from "./workspace";
 import "../study/presentation.css";
 import "./style.css";
@@ -18,5 +18,5 @@ function migrate(lessons: readonly Lesson[]) {
 
 export function LessonsPage(props: StudyPageRoute) {
   return <StudyProjectPage {...props} variant="lesson" Workspace={LessonWorkspace} paths={paths}
-    createDraft={newStudyDraft} loadLibrary={listLessons} importLesson={importLesson} exportLesson={exportLesson} migrate={migrate} />;
+    createDraft={newStudyDraft} loadLibrary={listLessons} importLesson={importLesson} migrate={migrate} />;
 }

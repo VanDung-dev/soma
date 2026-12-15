@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliDecompressSync } from 'node:zlib';
 import { readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection, openStudyReader, openStudyEditor, setReadingProgress } from './lesson-editor-tools.mjs';
 
 export async function checkLessonEditorExperience(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -56,7 +56,8 @@ export async function checkLessonEditorExperience(page) {
   assert.equal(await card.locator('.lesson-school-logo').count(), 0);
   await page.reload();
   await card.locator('img').waitFor();
-  await card.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+  await card.getByRole('button', { name: 'Vào học', exact: true }).click();
+  await openStudyEditor(page);
   assert.equal(await page.getByLabel('Mô tả ngắn').inputValue(), details.summary.vi);
   assert.equal(await page.locator('.lesson-rich-editor').count(), 0);
   const coverFrame = locator => locator.evaluate(node => {
@@ -68,7 +69,7 @@ export async function checkLessonEditorExperience(page) {
     '.lesson-details-cover, #lesson-details-title, .lesson-school-fields, .lesson-reader-author, .lesson-reader-summary, #lesson-language-select',
   )].map(field => field.id || field.classList[0]));
   const editorCoverFrame = await coverFrame(writing.locator('.lesson-cover'));
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   const readerDetails = page.locator('.lesson-reader-details');
   const detailsCover = readerDetails.locator('.lesson-cover');
   await detailsCover.locator('img').waitFor();
@@ -77,14 +78,14 @@ export async function checkLessonEditorExperience(page) {
   assert.deepEqual(await readDetailsOrder(readerDetails),
     ['lesson-details-cover', 'lesson-details-title', 'lesson-reader-author', 'lesson-reader-summary']);
   assert.equal(await readerDetails.locator('.lesson-school').count(), 0);
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   const schoolName = 'Trường Soma';
   const school = readerDetails.locator('.lesson-school');
   await page.getByRole('textbox', { name: 'Đơn vị biên soạn', exact: true }).fill(schoolName);
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page, { save: true });
   await school.getByText(schoolName, { exact: true }).waitFor();
   assert.equal(await readerDetails.locator('.lesson-details-cover > .lesson-school-logo').count(), 0);
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   const logo = await readFile(new URL('../public/home/games.png', import.meta.url));
   await logoPicker.evaluate((node, bytes) => {
     const dataTransfer = new DataTransfer();
@@ -121,7 +122,7 @@ export async function checkLessonEditorExperience(page) {
   const { schoolLogoCrop } = await saved();
   assert.equal(schoolLogoCrop.zoom, 2);
   assert(schoolLogoCrop.x > 0 && schoolLogoCrop.y > 0);
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   assert(await readerDetails.locator('.lesson-details-cover > .lesson-school-logo').evaluate(async frame => {
     await frame.querySelector('img').decode();
     const { width, height } = frame.getBoundingClientRect();
@@ -131,7 +132,7 @@ export async function checkLessonEditorExperience(page) {
   assert.deepEqual(await readDetailsOrder(readerDetails), brandedFields);
   assert.equal(await readerDetails.locator('.lesson-school-fields').textContent(), schoolName);
   assert.deepEqual(await coverFrame(detailsCover), editorCoverFrame);
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await addLessonSection(writing);
   await page.getByLabel('Tên mục').fill('Hai dòng');
   assert.equal(await page.locator('#lesson-author-inspector, #lesson-toggle-inspector, #lesson-scene-structures').count(), 0);
@@ -208,15 +209,16 @@ export async function checkLessonEditorExperience(page) {
   await selectLessonOutlineSection(page, 'Chỉ nội dung');
   assert(await frame.isHidden());
   assert.equal(await body.innerText(), hidden.instruction.vi.replace(/<[^>]+>/g, ''));
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await setReadingProgress(page, await saved(), hidden.id);
+  await openStudyReader(page);
   const player = page.locator('.lesson-player');
   await player.getByRole('heading', { name: 'Chỉ nội dung', exact: true }).waitFor();
   await player.locator('.model-canvas[aria-busy="false"]').waitFor();
   const headerBounds = await player.locator('.lesson-player-header').boundingBox();
   const headingBounds = await player.locator('.lesson-player-heading').boundingBox();
-  assert(Math.abs(headingBounds.x + headingBounds.width / 2 - headerBounds.x - headerBounds.width / 2) <= 1, 'The preview heading is centered');
+  assert(Math.abs(headingBounds.x + headingBounds.width / 2 - headerBounds.x - headerBounds.width / 2) <= 1, 'The study heading is centered');
   assert(await player.locator('.lesson-reader-outline .catalog-tree').isHidden());
-  assert.equal(await player.locator('.explode-control, .structure-search, .lesson-part-card').count(), 0, 'Student preview has only camera controls');
+  assert.equal(await player.locator('.explode-control, .structure-search, .lesson-part-card').count(), 0, 'The learner has only camera controls');
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await checkLessonHeader(page, '.lesson-player-header', '.lesson-player-heading');
@@ -230,7 +232,7 @@ export async function checkLessonEditorExperience(page) {
   await player.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
   assert(await player.locator('.lesson-model').isHidden());
   assert(await viewer.evaluate(canvas => canvas === document.querySelector('.lesson-player canvas')), 'Changing model visibility keeps the learner viewer');
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await settingsButton.click();
   await settings.getByRole('button', { name: 'Sao chép cảnh mục trước', exact: true }).click();
   await slider.and(settings.locator('input:enabled')).waitFor();
@@ -296,16 +298,17 @@ export async function checkLessonEditorExperience(page) {
       modelId: '', steps: [{ ...lesson.steps[1], showModel: false }],
     })), expected);
     await imported.goto('/lessons/hidden-only/edit');
-    await imported.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await openStudyReader(imported);
     await imported.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
     await imported.getByRole('heading', { name: 'Chỉ nội dung', exact: true }).waitFor();
     assert.equal(await imported.locator('.lesson-model:visible, .lesson-preview-issue').count(), 0, 'Hidden-only lessons need no 3D model');
-    await imported.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
-    await imported.getByLabel('Tên bài học').waitFor();
-    await imported.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await openStudyEditor(imported);
+    await imported.getByLabel('Tên mục').waitFor();
+    await openStudyReader(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
-    assert.equal(new URL(imported.url()).pathname, '/lessons', 'Preview exit goes to the library');
-    await imported.locator('.lesson-card:has(img)').getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+    assert.equal(new URL(imported.url()).pathname, '/lessons', 'Reader exit goes to the library');
+    await imported.locator('.lesson-card:has(img)').getByRole('button', { name: 'Vào học', exact: true }).click();
+    await openStudyEditor(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
     assert.equal(new URL(imported.url()).pathname, '/lessons', 'Editor exit goes to the library');
   } finally { await fresh.close(); }

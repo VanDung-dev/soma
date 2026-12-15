@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { lesson_playback, update_lesson_progress } from "../../content/content.js";
 import { useStudyProgress } from "../../study/progress";
 import type { StudyPlayback, StudyProgressAction } from "../../study/progress";
-import type { LessonReaderMode } from "../../study/screen";
 import type { LessonQuestionDisplay, LessonStep } from "../shared/contract";
 
 type ProgressAction = StudyProgressAction
@@ -11,19 +10,19 @@ type ProgressAction = StudyProgressAction
 
 type Playback = StudyPlayback & { awaitingAnswers: boolean; showQuestions: boolean; correctQuestions: string[] };
 
-export function useLessonProgress(lessonId: string, mode: LessonReaderMode, steps: readonly (Pick<LessonStep, "id" | "mode" | "questionRef"> & {
+export function useLessonProgress(lessonId: string, steps: readonly (Pick<LessonStep, "id" | "mode" | "questionRef"> & {
   questions: readonly LessonQuestionDisplay[];
-})[], issues: ReadonlyMap<string, unknown>, initialStepId?: string) {
+})[], issues: ReadonlyMap<string, unknown>) {
   const rules = useMemo(() => steps.map(({ id, mode, questionRef, questions }) => ({
     id, mode, questionRef, questions: questions.map(({ id, answerIds, canSubmit }) => ({ id, answerIds: canSubmit ? answerIds : [] })),
   })), [steps]);
   const invalid = useMemo(() => [...issues.keys()], [issues]);
   const [playback, updateProgress, unsaved, hasSavedProgress] = useStudyProgress<Playback, ProgressAction>(
-    "soma.quiz-progress-v1:" + lessonId, mode, rules, issues, initialStepId,
+    "soma.quiz-progress-v1:" + lessonId, rules, issues,
   );
 
   function update(action: ProgressAction, finishSectionWhenCorrect = false) {
-    if (!finishSectionWhenCorrect || mode === "preview" || action.kind !== "check_answers" || issues.has(action.stepId)) {
+    if (!finishSectionWhenCorrect || action.kind !== "check_answers" || issues.has(action.stepId)) {
       return updateProgress(action);
     }
     return updateProgress(action, next => {

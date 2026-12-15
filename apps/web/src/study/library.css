@@ -82,8 +82,6 @@
 .quiz-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 16px; margin-top: auto; border-top: 1px solid var(--line); }
 .lesson-card-actions > .lesson-primary,
 .quiz-card-actions > .quiz-primary { margin-right: auto; }
-.lesson-card-export .line-md-icon,
-.quiz-card-export .line-md-icon { transform: rotate(90deg); }
 .lesson-card-delete:not(:disabled):hover,
 .quiz-card-delete:not(:disabled):hover { color: var(--accent); background: var(--selected-bg); }
 .lesson-library-empty,

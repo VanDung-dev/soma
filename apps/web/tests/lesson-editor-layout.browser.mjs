@@ -1,4 +1,4 @@
-import { addLessonSection, lessonBody, lessonOutlineToggle, openLessonOutline, savedLesson, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, lessonOutlineToggle, openLessonOutline, savedLesson, saveLessonDraft, setReadingProgress, selectLessonOutlineSection, openStudyReader, openStudyEditor } from './lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 
 function expectedLessonWidths(shell) {
@@ -228,16 +228,17 @@ export async function checkLessonResponsiveLayout(page) {
   await selectLessonOutlineSection(page, 'Quan sát');
   await measure('edit');
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   await selectLessonOutlineSection(page, 'Quan sát');
-  const preview = await measure('preview');
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  const fromEditor = await measure('view');
+  await openStudyEditor(page);
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc');
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lessons');
   await observeCamera();
   await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
-  assert.deepEqual(await measure('view'), preview, 'View uses the same layout and camera frame as the preview');
+  await selectLessonOutlineSection(page, 'Quan sát');
+  assert.deepEqual(await measure('view'), fromEditor, 'The reader uses the same layout and camera frame from either entry point');
 }
 
 export async function checkLessonEditorLayout(page) {
@@ -370,7 +371,10 @@ export async function checkLessonEditorLayout(page) {
   await page.getByLabel('Tên mục').fill('Bốn');
   await lessonBody(page).fill('Nội dung Bốn');
   assert.equal(await outline.locator('[data-lesson-step]').count(), 4, 'The added draft appears in the outline');
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await saveLessonDraft(page);
+  const authored = await savedLesson(page);
+  await setReadingProgress(page, authored, authored.steps.find(step => step.title.vi === 'Bốn').id);
+  await openStudyReader(page);
   await page.getByRole('heading', { name: 'Bốn', exact: true }).waitFor();
   const readerOutline = page.locator('.lesson-reader-outline');
   await selectLessonOutlineSection(page, 'Ba');
@@ -379,12 +383,12 @@ export async function checkLessonEditorLayout(page) {
   await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
   await page.getByRole('heading', { name: 'Hai', exact: true }).waitFor();
   assert(await readerOutline.locator('.catalog-tree').isHidden());
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await page.getByLabel('Tên mục').waitFor();
-  assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Bốn');
+  assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Hai');
   assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
   await selectLessonOutlineSection(page, 'Một');
   await page.setViewportSize({ width: 390, height: 844 });
   const playerModel = page.locator('.lesson-player .lesson-model');
@@ -394,15 +398,15 @@ export async function checkLessonEditorLayout(page) {
   await page.getByRole('button', { name: 'Hiện mô hình 3D', exact: true }).click();
   assert(await readerOutline.locator('.catalog-tree').isHidden());
   assert(await page.locator('.lessons-screen').evaluate(node => node.scrollWidth <= node.clientWidth));
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await page.getByLabel('Tên mục').waitFor();
   await openLessonOutline(page);
   assert((await outline.locator('.catalog-tree').boundingBox()).height >= 70, 'Mobile outline needs usable space for selecting steps');
   await choose('Một');
   assert(await outline.locator('.catalog-tree').isHidden());
   assert(await settings.isVisible());
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyReader(page);
+  await openStudyEditor(page);
   await page.getByLabel('Tên mục').waitFor();
   assert(await settings.isVisible());
 }

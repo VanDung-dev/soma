@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { addLessonSection, chooseLessonImage, lessonBody, lessonToolbarButton, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, lessonToolbarButton, selectLessonOutlineSection, createLesson, openStudyReader, openStudyEditor } from './lesson-editor-tools.mjs';
 
 export async function checkQuizQuestions(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -84,8 +84,11 @@ export async function checkQuizQuestions(page) {
   assert.equal(await page.evaluate(() => localStorage.getItem('soma.lesson-v1:lesson-combined')), legacy);
   await page.goto('/quiz');
   await button('Tạo bộ đề').click();
+  await page.waitForURL(/\/quiz\/[a-z0-9]+$/);
+  await openStudyEditor(page);
   await page.waitForURL(/\/quiz\/[a-z0-9]+\/edit$/);
   const editUrl = page.url();
+  const id = new URL(editUrl).pathname.split('/')[2];
   const quiz = 'Quiz tạo mới';
   const writing = page.locator('#quiz-author-writing');
   await page.getByLabel('Tên bộ đề', { exact: true }).fill(quiz);
@@ -112,23 +115,28 @@ export async function checkQuizQuestions(page) {
   await button('Lưu bộ đề').click();
   await button('Đã lưu').waitFor();
   await checkQuizOutline();
-  await button('Xem trước').click();
+  await openStudyReader(page);
+  await button('Làm bài', page.locator('.quiz-reader-details')).click();
   await page.locator('.quiz-player > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
   assert(await page.locator('.quiz-player .quiz-model').isVisible());
   await checkQuizOutline();
   await page.getByRole('radio', { name: 'Đáp án B', exact: true }).check();
   await button('Kiểm tra').click();
   await page.locator('[data-answer-result=incorrect]').waitFor();
-  await button('Quay lại soạn bài').click();
+  const progressKey = `soma.quiz-progress-v1:${id}`;
+  const savedAttempt = await page.evaluate(key => localStorage.getItem(key), progressKey);
+  assert(savedAttempt);
+  await openStudyEditor(page);
   await button('Xuất .lesson.br').waitFor();
   const downloadEvent = page.waitForEvent('download');
   await button('Xuất .lesson.br').click();
   const download = await downloadEvent;
   assert(download.suggestedFilename().endsWith('.lesson.br'));
   const bytes = await readFile(await download.path());
-  const id = new URL(editUrl).pathname.split('/')[2];
   await page.goto('/quiz');
   const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: quiz, exact: true }) });
+  await card.waitFor();
+  assert.equal(await card.getByRole('button').count(), 2);
   await button('Xóa', card).click();
   await button('Xóa', page.getByRole('dialog')).click();
   await card.waitFor({ state: 'detached' });
@@ -137,7 +145,7 @@ export async function checkQuizQuestions(page) {
   });
   await page.getByRole('heading', { name: quiz, exact: true }).waitFor();
   await page.goto('/quiz/' + id);
-  await button('Làm bài').click();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), progressKey), savedAttempt);
   await page.locator('.quiz-player > .model-canvas[aria-busy=false]').waitFor({ timeout: 25000 });
   assert(await page.locator('.quiz-player .quiz-model').isVisible());
   await checkQuizOutline();
@@ -164,7 +172,7 @@ export async function checkQuizQuestions(page) {
 export async function checkLessonImageProgress(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học').fill('Tiến trình xử lý ảnh');
   await page.evaluate(() => {
     const OriginalWorker = window.Worker;

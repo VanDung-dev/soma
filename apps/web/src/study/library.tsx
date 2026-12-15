@@ -57,12 +57,12 @@ function renderLessonEmptyHint(text: string): ReactNode {
   }, []);
 }
 
-export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, loading, saving, importing, error, exportingId, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, onEdit, onExport, onRemove }: {
+export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, onRemove }: {
   variant?: StudyWorkspaceVariant;
-  lessons: T[]; loading: boolean; saving: boolean; importing: boolean; error?: string; exportingId?: string; titleRef: Ref<HTMLHeadingElement>;
+  lessons: T[]; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
   dragging: boolean; onDraggingChange: (dragging: boolean) => void;
   onCreate: () => void; onImport: (file: File) => Promise<T | undefined>; onStart: (lesson: T) => void;
-  onEdit: (lesson: T) => void; onExport: (lesson: T) => void; onRemove: (lesson: T) => void;
+  onRemove: (lesson: T) => void;
 }) {
   const { language, t } = useLanguage();
   const messages = libraryMessages[variant];
@@ -189,9 +189,6 @@ export function LessonLibrary<T extends Lesson>({ variant = "lesson", lessons, l
             {schoolName && <div className={`${variant}-school`}>{schoolName}</div>}
             <div className={`${variant}-card-actions`}>
               <button type="button" className={`${variant}-button ${variant}-primary`} onClick={() => onStart(lesson)}>{t(messages.start)}<LineIcon name="arrow-small-right" /></button>
-              <button type="button" className={`${variant}-button`} onClick={() => onEdit(lesson)}>{t("lessons.edit")}</button>
-              <button type="button" className={`controls-info ${variant}-card-export`} disabled={exportingId === lesson.id} aria-busy={exportingId === lesson.id}
-                aria-label={t("lessons.export")} title={`${t("lessons.export")}: ${name}`} onClick={() => onExport(lesson)}><LineIcon name="arrow-small-right" /></button>
               <button type="button" className={`controls-info ${variant}-card-delete`} aria-label={t("lessons.remove")} title={`${t("lessons.remove")}: ${name}`} onClick={() => onRemove(lesson)}><LineIcon name="close-small" /></button>
             </div>
           </div>

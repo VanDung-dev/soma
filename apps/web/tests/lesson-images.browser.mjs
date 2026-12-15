@@ -3,12 +3,12 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, chooseLessonImage, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
+import { addLessonSection, chooseLessonImage, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection, createLesson, openStudyReader, openStudyEditor } from './lesson-editor-tools.mjs';
 
 export async function checkLessonImages(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học').fill('Bài học có ảnh');
   await addLessonSection(page.locator('#lesson-author-writing'));
   await page.getByLabel('Tên mục').fill('Quan sát ảnh');
@@ -106,7 +106,8 @@ export async function checkLessonImages(page) {
   await lessonBody(page).locator('img').first().waitFor();
   await lessonBody(page).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
   assert(await lessonBody(page).locator('img').evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0)));
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
+  await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
   const rendered = page.locator('.lesson-rich-content img');
   await rendered.first().waitFor();
   await rendered.evaluateAll(images => Promise.all(images.map(img => img.decode())));
@@ -135,7 +136,7 @@ export async function checkLessonImages(page) {
   assert(widths.every(([imageWidth, contentWidth]) => imageWidth <= contentWidth + 0.5),
     `Reader images must fit within their content at 320px: ${JSON.stringify(widths)}`);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   const downloadEvent = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
   const download = await downloadEvent;
@@ -157,7 +158,8 @@ export async function checkLessonImages(page) {
   const upload = { name: 'renamed.lesson.br', mimeType: 'application/octet-stream', buffer: compressed };
   await page.locator('input[type=file]').setInputFiles(upload);
   await card.waitFor();
-  await card.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+  await card.getByRole('button', { name: 'Vào học', exact: true }).click();
+  await openStudyEditor(page);
   await selectLessonOutlineSection(page, 'Quan sát ảnh');
   await lessonBody(page).locator('img').first().waitFor();
   await lessonBody(page).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
@@ -190,7 +192,8 @@ export async function checkLessonImages(page) {
     await imported.goto('/lessons');
     await imported.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
     await imported.locator('input[type=file]').setInputFiles(upload);
-    await imported.getByRole('button', { name: 'Chỉnh sửa', exact: true }).click();
+    await imported.getByRole('button', { name: 'Vào học', exact: true }).click();
+    await openStudyEditor(imported);
     await selectLessonOutlineSection(imported, 'Quan sát ảnh');
     await lessonBody(imported).locator('img').first().waitFor();
     await lessonBody(imported).locator('img').evaluateAll(images => Promise.all(images.map(img => img.decode())));
