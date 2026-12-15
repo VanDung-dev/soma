@@ -155,9 +155,9 @@ export function StudyReaderWorkspace({
     outline={<>
       <LessonOutlineDetails current={showDetails} onSelect={() => { outline.close(); setDetailsOpen(true); }} />
       <LessonSectionList steps={lesson.steps} selected={showDetails || complete ? undefined : section.step?.id} locale={locale}
-        onSelect={(_, i) => { outline.close(); move(i); }} configureRow={(_, i) => {
+        onSelect={(_, i) => { outline.close(); move(i); }} configureRow={(_, i, title) => {
           const itemRead = rows[i]?.read;
-          return { button: { "aria-description": t(itemRead ? messages.read : messages.unread), disabled: rows[i]?.locked },
+          return { button: { title: outline.open ? undefined : title, "aria-description": t(itemRead ? messages.read : messages.unread), disabled: rows[i]?.locked },
             indicator: <span className={`${variant}-outline-status`} data-read={itemRead || undefined} aria-hidden="true" /> };
         }} />
     </>}

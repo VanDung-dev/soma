@@ -224,18 +224,20 @@ function LessonOutlinePanel({ control, children }: {
   const { mode, variant } = useContext(StudyWorkspaceContext);
   const name = t("lessons.outline");
   const contentId = `${control.id}-content`;
+  const hideContent = mode === "edit" && !control.open;
+  const toggleLabel = t(control.open ? "panels.hide" : "panels.show", { name });
   return <nav className={`workspace-panel-surface ${variant}-outline-panel ${variant}-${mode === "edit" ? "author" : "reader"}-outline`}
     ref={control.panel} id={control.id} data-expanded={control.open} aria-label={name}>
-    <h2 className="study-outline-heading">
+    <div className="study-outline-header">
       <button type="button" className="study-outline-toggle" ref={control.trigger}
-        aria-expanded={control.open} aria-controls={contentId} aria-label={t(control.open ? "panels.hide" : "panels.show", { name })}
+        aria-expanded={control.open} aria-controls={contentId} aria-label={toggleLabel} title={toggleLabel}
         onClick={control.toggle}>
-        <span className="study-outline-label">{name}</span>
-        <span className="panel-edge-toggle study-outline-edge" aria-hidden="true"><LineIcon name="chevron-wide-right" size={24} /></span>
+        <LineIcon name="chevron-wide-right" size={24} />
       </button>
-    </h2>
+      {control.open && <h2 className="study-outline-heading">{name}</h2>}
+    </div>
     <div className="study-outline-content">
-      <div id={contentId} className="catalog-tree" hidden={!control.open} inert={!control.open}>{children}</div>
+      <div id={contentId} className="catalog-tree" hidden={hideContent} inert={hideContent}>{children}</div>
     </div>
   </nav>;
 }
@@ -254,8 +256,12 @@ function LessonOutlineRow({ label, indicator, ...props }: ButtonHTMLAttributes<H
 export function LessonOutlineDetails({ current, onSelect }: { current: boolean; onSelect: () => void }) {
   const { t } = useLanguage();
   const { variant } = useContext(StudyWorkspaceContext);
+  const label = t("lessons.details");
   return <button type="button" className={`${variant}-outline-row ${variant}-outline-details`} aria-current={current ? "true" : undefined}
-    onClick={onSelect}><span className={`${variant}-outline-label`}>{t("lessons.details")}</span></button>;
+    title={label} onClick={onSelect}>
+    <span className={`${variant}-outline-label`}>{label}</span>
+    <span className="study-outline-details-icon" aria-hidden="true">i</span>
+  </button>;
 }
 
 type SectionRowOptions = {

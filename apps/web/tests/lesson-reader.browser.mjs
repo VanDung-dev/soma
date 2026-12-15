@@ -61,7 +61,10 @@ export async function checkLessonReader(page) {
     await selectLessonOutlineSection(page, title);
     await page.getByRole('heading', { name: title, exact: true }).waitFor();
   };
-  await jump('Đọc về cầu não');
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  await outline.getByRole('button', { name: 'Đọc về cầu não', exact: true }).click();
+  await page.getByRole('heading', { name: 'Đọc về cầu não', exact: true }).waitFor();
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false', 'Jumping from a dot keeps the outline collapsed');
   await jump('Đọc về thân não');
   assert(await model.isVisible());
   assert(await canvasUnchanged());
@@ -71,7 +74,7 @@ export async function checkLessonReader(page) {
   await jump('Tổng kết');
   assert(await canvasUnchanged());
   await page.setViewportSize({ width: 320, height: 700 });
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
   assert(await page.locator('.lessons-screen').evaluate(node => node.scrollWidth <= node.clientWidth));
   const expandedReader = await page.locator('.lesson-step').boundingBox();
   await page.getByRole('button', { name: 'Thu gọn mô hình 3D', exact: true }).click();

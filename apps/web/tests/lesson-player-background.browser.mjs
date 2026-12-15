@@ -101,7 +101,7 @@ export async function checkLessonPlayerBackground(page) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
         await settle();
-        assert(await outline.locator('.catalog-tree').isHidden());
+        assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
         await checkLessonResetFocus(page, 'playerViewer', '.lesson-player > .model-canvas canvas');
         assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
         assert(await player.evaluate(node => node.scrollWidth <= node.clientWidth));

@@ -217,7 +217,7 @@ export async function checkLessonEditorExperience(page) {
   const headerBounds = await player.locator('.lesson-player-header').boundingBox();
   const headingBounds = await player.locator('.lesson-player-heading').boundingBox();
   assert(Math.abs(headingBounds.x + headingBounds.width / 2 - headerBounds.x - headerBounds.width / 2) <= 1, 'The study heading is centered');
-  assert(await player.locator('.lesson-reader-outline .catalog-tree').isHidden());
+  assert.equal(await player.locator('.study-outline-toggle').getAttribute('aria-expanded'), 'false');
   assert.equal(await player.locator('.explode-control, .structure-search, .lesson-part-card').count(), 0, 'The learner has only camera controls');
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });

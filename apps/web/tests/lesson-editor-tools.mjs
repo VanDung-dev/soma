@@ -53,13 +53,14 @@ export async function openLessonOutline(page) {
   if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
   const outline = page.locator('.lesson-outline-panel');
   await outline.locator('.catalog-tree').waitFor();
+  await outline.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
   return outline;
 }
 
 export async function selectLessonOutlineSection(page, title) {
   const outline = await openLessonOutline(page);
   await outline.locator('.lesson-outline-row').filter({ hasText: title }).click();
-  await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+  await lessonOutlineToggle(page).and(page.locator('[aria-expanded="false"]')).waitFor();
 }
 
 export async function saveLessonDraft(page) {
