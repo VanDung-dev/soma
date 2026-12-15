@@ -1,17 +1,9 @@
-import { importStudyDocument, listStudyDocuments } from "../../study/source";
-import { readLesson } from "./contract";
-import type { Lesson } from "./contract";
+import { isQuizDocument } from "../../study/contract";
+import type { QuizDocument } from "../../study/contract";
+import { importStudyDocument } from "../../study/source";
 
-export { exportLesson, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "../../study/source";
-
-function isQuizDocument(value: unknown) {
-  return !!value && typeof value === "object" && "kind" in value && value.kind === "quiz";
-}
-
-export function listLessons() {
-  return listStudyDocuments(isQuizDocument, readLesson);
-}
+export { exportLesson, listQuizDocuments as listLessons, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "../../study/source";
 
 export function importLesson(file: File) {
-  return importStudyDocument<Lesson>(file, isQuizDocument, "Quiz");
+  return importStudyDocument<QuizDocument>(file, isQuizDocument, "Quiz");
 }

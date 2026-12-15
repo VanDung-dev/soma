@@ -1,19 +1,11 @@
 import type { Catalog } from "../../catalog/types";
-import { readLesson } from "../../study/contract";
+import { isLessonDocument } from "../../study/contract";
 import type { Lesson } from "../../study/contract";
-import { exportLesson as exportStudyLesson, importStudyDocument, listStudyDocuments } from "../../study/source";
+import { exportLesson as exportStudyLesson, importStudyDocument } from "../../study/source";
 import { lessonContentOnly } from "./content-only";
 import type { LessonImages } from "../../study/images";
 
-export { newLessonId, nextLessonRevision, removeLesson, saveLesson } from "../../study/source";
-
-function isLessonDocument(value: unknown) {
-  return !(value && typeof value === "object" && "kind" in value && value.kind !== "lesson");
-}
-
-export function listLessons() {
-  return listStudyDocuments(isLessonDocument, readLesson);
-}
+export { listLessons, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "../../study/source";
 
 export function importLesson(file: File) {
   return importStudyDocument<Lesson>(file, isLessonDocument, "Lesson");

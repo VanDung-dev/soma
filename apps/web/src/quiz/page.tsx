@@ -1,6 +1,6 @@
 import { newStudyDraft, StudyProjectPage } from "../study/project-page";
 import type { StudyPageRoute } from "../study/project-page";
-import { loadQuizLibrary } from "./migration";
+import { loadQuizLibrary } from "../study/quiz-migration";
 import { quizEditPath, quizViewPath } from "./routes";
 import type { Lesson } from "./shared/contract";
 import { exportLesson, importLesson } from "./shared/source";

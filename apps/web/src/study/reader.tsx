@@ -2,15 +2,15 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
-import { emptyLessonText, lessonPreviewIssues, lessonText, validateLessonTargets } from "./contract";
-import type { Lesson, LessonStep, ModelTag, lessonSceneStep } from "./contract";
+import { emptyLessonText, lessonPreviewIssues, lessonSceneStep, lessonText, validateLessonTargets } from "./contract";
+import type { Lesson, LessonScene, LessonStep, ModelTag } from "./contract";
 import { LessonReaderDetails } from "./details-reader";
 import { lessonDisplayLocale } from "./locale";
 import { LessonModelCanvas, LessonModelSurface } from "./model-surface";
-import { ModelTags } from "./model-tags";
+import { ModelTags, sectionModelTags } from "./model-tags";
 import type { StudyPlayback, StudyProgressAction } from "./progress";
 import { lessonSectionAt, lessonSectionTitle } from "./sections";
-import type { useLessonViewer } from "./viewer";
+import { useLessonViewer } from "./viewer";
 import { LessonContentPanel, LessonOutlineDetails, LessonSectionList, LessonStepNavigation, StudyReaderHeader, StudyWorkspaceLayout, useStudyOutline } from "./workspace";
 import type { StudyWorkspaceVariant } from "./workspace";
 
@@ -36,7 +36,7 @@ export function useStudyReaderProject(lesson: Lesson, catalog: Catalog) {
   return { locale, usesModel, modelIds, members, issues };
 }
 
-export function useStudyReaderSceneUsable(lesson: Lesson, scene: ReturnType<typeof lessonSceneStep>, catalog: Catalog, members: string[]) {
+function useStudyReaderSceneUsable(lesson: Lesson, scene: ReturnType<typeof lessonSceneStep>, catalog: Catalog, members: string[]) {
   return useMemo(() => {
     if (!scene) return false;
     try {
@@ -99,7 +99,7 @@ export function useStudyReaderFrame({
 
 export function StudyReaderWorkspace({
   variant, lesson, onBack, onEdit, exporting, onExport, catalog, project, frame,
-  viewer, showStepModel, modelVisible, sceneUsable, tags, visibleTags, tagToggle,
+  modelView, modelTags,
   progressUnsaved, nextDescription, sectionNotice, children, footer,
 }: {
   variant: StudyWorkspaceVariant;
@@ -111,13 +111,8 @@ export function StudyReaderWorkspace({
   catalog: Catalog;
   project: ReturnType<typeof useStudyReaderProject>;
   frame: ReturnType<typeof useStudyReaderFrame>;
-  viewer: ReturnType<typeof useLessonViewer>;
-  showStepModel: boolean;
-  modelVisible: boolean;
-  sceneUsable: boolean;
-  tags: readonly ModelTag[];
-  visibleTags: boolean;
-  tagToggle?: { expanded: boolean; onToggle: () => void };
+  modelView?: LessonScene["view"];
+  modelTags?: readonly ModelTag[];
   progressUnsaved: boolean;
   nextDescription?: string;
   sectionNotice?: ReactNode;
@@ -126,10 +121,21 @@ export function StudyReaderWorkspace({
 }) {
   const { t } = useLanguage();
   const messages = readerMessages[variant];
-  const { locale, modelIds, issues } = project;
-  const { body, modelId, heading, reader, outline, modelCollapsed, setModelCollapsed,
+  const { locale, usesModel, modelIds, members, issues } = project;
+  const { body, modelId, heading, reader, outline, compact, modelCollapsed, setModelCollapsed,
     showDetails, setDetailsOpen, section, step, move, openLessonSection, playback, hasSavedProgress, updateProgress } = frame;
   const { complete, index, rows, nextLocked } = playback;
+  const [tagsVisible, setTagsVisible] = useState(true);
+  const sectionScene = useMemo(() => lessonSceneStep(lesson, complete ? 0 : index), [lesson, complete, index]);
+  const scene = useMemo(() => sectionScene && modelView ? { ...sectionScene, view: modelView } : sectionScene, [sectionScene, modelView]);
+  const showStepModel = !showDetails && usesModel && !!scene;
+  const modelVisible = showStepModel && (!compact || !modelCollapsed);
+  const sceneUsable = useStudyReaderSceneUsable(lesson, sectionScene, catalog, members);
+  const tags = useMemo(() => complete ? [] : modelTags ?? sectionModelTags(step), [complete, modelTags, step]);
+  const labelIds = useMemo(() => modelVisible && sceneUsable && tagsVisible && tags.length ? tags.map(tag => tag.structureId) : undefined,
+    [modelVisible, sceneUsable, tagsVisible, tags]);
+  const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
+    sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds });
   const { state, ready, sceneFailed, resize, applyScene } = viewer;
   const modelMissing = modelIds.some(id => !catalog.roots.some(root => root.id === id));
   const issue = issues.get(step.id);
@@ -162,7 +168,7 @@ export function StudyReaderWorkspace({
         }} />
     </>}
     scene={<LessonModelSurface viewer={viewer} disabled={!ready || !modelVisible}
-      overlay={!state.error && !sceneFailed && visibleTags && <ModelTags
+      overlay={!state.error && !sceneFailed && labelIds && <ModelTags
         tags={tags} catalog={catalog} language={locale.language} fallback={locale.fallback} viewer={viewer} />}
       hud={{
         className: `${variant}-player-hud`, variant, totalSystems: modelIds.length, showProgress: !modelMissing,
@@ -171,8 +177,8 @@ export function StudyReaderWorkspace({
           : undefined,
         afterStatus: !state.building && !state.error && !sceneUsable && <p className="model-status" role="status">{t("lessons.targetError")}</p>,
         actions: <>
-          {tagToggle && <button type="button" className={`${variant}-button`} aria-expanded={tagToggle.expanded}
-            disabled={!ready || !sceneUsable} onClick={tagToggle.onToggle}>{t(tagToggle.expanded ? "study.hideModelTags" : "study.showModelTags")}</button>}
+          {tags.length > 0 && <button type="button" className={`${variant}-button`} aria-expanded={tagsVisible}
+            disabled={!ready || !sceneUsable} onClick={() => setTagsVisible(value => !value)}>{t(tagsVisible ? "study.hideModelTags" : "study.showModelTags")}</button>}
           <button className={`${variant}-button ${variant}-player-reset`} disabled={!ready || !sceneUsable}
             onClick={applyScene}>{t("lessons.resetStudyScene")}</button>
         </>,

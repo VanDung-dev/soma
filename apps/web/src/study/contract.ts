@@ -47,6 +47,15 @@ export type Lesson = {
   steps: LessonStep[];
   languages?: ("vi" | "en")[];
 };
+export type QuizDocument = Lesson & { kind: "quiz" };
+
+export function isLessonDocument(value: unknown) {
+  return !(value && typeof value === "object" && "kind" in value && value.kind !== "lesson");
+}
+
+export function isQuizDocument(value: unknown): value is { kind: "quiz" } {
+  return !!value && typeof value === "object" && "kind" in value && value.kind === "quiz";
+}
 
 type ValidationReason = "details" | "stepText" | "target" | "choices" | "scope";
 export class LessonValidationError extends Error {
@@ -149,6 +158,12 @@ function validation(action: () => void) {
 export function readLesson(value: unknown, draft = false): Lesson {
   validation(() => content.validate_lesson(JSON.stringify(value) ?? "null", draft));
   return value as Lesson;
+}
+
+export function readQuizDocument(value: unknown, draft = false): QuizDocument {
+  const lesson = readLesson(value, draft);
+  if (!isQuizDocument(lesson)) throw new Error("Expected a Quiz archive");
+  return lesson;
 }
 
 function membership(lesson: Lesson, members: (id: string) => readonly string[]) {

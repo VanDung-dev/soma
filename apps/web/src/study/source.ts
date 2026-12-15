@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { LESSON_STORAGE_PREFIX, readLesson } from "./contract";
+import { isLessonDocument, isQuizDocument, LESSON_STORAGE_PREFIX, readLesson, readQuizDocument } from "./contract";
 import type { Lesson } from "./contract";
 import { lessonJob } from "./archive";
 import { lesson_draft_matches, lesson_draft_paths, next_lesson_revision, prepare_browser_lesson_draft, restore_lesson_draft, validate_lesson_file } from "../content/content.js";
@@ -28,7 +28,7 @@ async function readStoredLesson<T extends Lesson>(id: string, raw: string, read:
   return read(JSON.parse(restore_lesson_draft(raw, [...contents])), true);
 }
 
-export async function listStudyDocuments<T extends Lesson>(accepts: (value: unknown) => boolean, read: StudyDocumentReader<T>) {
+async function listStudyDocuments<T extends Lesson>(accepts: (value: unknown) => boolean, read: StudyDocumentReader<T>) {
   const lessons: T[] = [];
   const invalidKeys: string[] = [];
   if (isTauri()) {
@@ -57,6 +57,14 @@ export async function listStudyDocuments<T extends Lesson>(accepts: (value: unkn
     }
   }
   return { lessons, invalidKeys };
+}
+
+export function listLessons() {
+  return listStudyDocuments(isLessonDocument, readLesson);
+}
+
+export function listQuizDocuments() {
+  return listStudyDocuments(isQuizDocument, readQuizDocument);
 }
 
 export async function saveLesson(lesson: Lesson, previous?: Lesson) {

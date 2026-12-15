@@ -1,7 +1,7 @@
-import { loadQuizLibrary } from "../quiz/migration";
 import type { Lesson } from "../study/contract";
 import { newStudyDraft, StudyProjectPage } from "../study/project-page";
 import type { StudyPageRoute } from "../study/project-page";
+import { loadQuizLibrary } from "../study/quiz-migration";
 import { lessonEditPath, lessonViewPath } from "./routes";
 import { exportLesson, importLesson, listLessons } from "./shared/source";
 import { LessonWorkspace } from "./workspace";

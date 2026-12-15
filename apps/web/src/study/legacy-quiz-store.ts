@@ -1,4 +1,4 @@
-import type { LessonQuestion, LessonText } from "./shared/contract";
+import type { LessonQuestion, LessonText } from "./contract";
 
 export type Quiz = { id: string; title: LessonText; questions: LessonQuestion[] };
 
@@ -37,7 +37,7 @@ function readQuiz(raw: string, id: string): Quiz {
   return { id, title: value.title, questions: value.questions };
 }
 
-export function listQuizzes() {
+export function listLegacyQuizzes() {
   const quizzes: Quiz[] = [];
   let unreadable = 0;
   for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {

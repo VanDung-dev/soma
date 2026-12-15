@@ -1,37 +1,34 @@
-import type { Lesson as OriginalLesson } from "../study/contract";
-import { lessonSceneStep } from "../study/contract";
-import { listLessons as listOriginalLessons } from "../lessons/shared/source";
-import { emptyLessonText } from "./shared/contract";
-import type { Lesson, LessonStep } from "./shared/contract";
-import { loadLessonImages, storeLessonImages } from "../study/images";
-import { lessonImagePaths } from "../study/rich-text";
-import { listLessons, saveLesson } from "./shared/source";
-import { listQuizzes as listOriginalQuizzes } from "./store";
+import { emptyLessonText, lessonSceneStep } from "./contract";
+import type { Lesson, LessonStep, QuizDocument } from "./contract";
+import { loadLessonImages, storeLessonImages } from "./images";
+import { listLegacyQuizzes } from "./legacy-quiz-store";
+import { lessonImagePaths } from "./rich-text";
+import { applySavedScene } from "./saved-scene";
+import { listLessons, listQuizDocuments, saveLesson } from "./source";
 
 const migratedPrefix = "soma.quiz-migration-v1:";
 
-function fromLesson(source: OriginalLesson): Lesson | undefined {
+function fromLesson(source: Lesson): QuizDocument | undefined {
   const steps = source.steps.flatMap((step, index): LessonStep[] => {
     if (!step.questions?.length && !step.questionRef) return [];
     const questionStep = { ...step, instruction: emptyLessonText, mode: "questions" as const };
     const scene = step.kind === "text" ? lessonSceneStep(source, index) : undefined;
     if (!scene) return [questionStep];
-    const { modelIds, targetId, visibleIds, view, sceneRef } = scene;
-    return [{ ...questionStep, kind: "observe", modelIds, targetId, visibleIds, view, sceneRef }];
+    return [applySavedScene(questionStep, scene)];
   });
   if (!steps.length) return;
   return { ...source, id: `quiz-from-${source.id}`, kind: "quiz", version: 1, steps };
 }
 
-export async function loadQuizLibrary(originalLessons?: readonly OriginalLesson[]) {
+export async function loadQuizLibrary(originalLessons?: readonly Lesson[]) {
   const migrate = async () => {
-    const library = await listLessons();
-    const copies = listOriginalQuizzes();
-    const originals = originalLessons ?? (await listOriginalLessons()).lessons;
+    const library = await listQuizDocuments();
+    const copies = listLegacyQuizzes();
+    const originals = originalLessons ?? (await listLessons()).lessons;
     const existing = new Set(library.lessons.map(quiz => quiz.id));
     let failed = copies.unreadable;
 
-    async function copy(quiz: Lesson, sourceId?: string) {
+    async function copy(quiz: QuizDocument, sourceId?: string) {
       const key = migratedPrefix + quiz.id;
       try {
         if (localStorage.getItem(key)) return;

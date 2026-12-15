@@ -5,7 +5,7 @@ import type { Catalog, LessonSceneVisibilityEdit } from "../catalog/types";
 import { StructureSearch, useStructureSearch } from "../catalog/structure-search";
 import { StructureTree } from "../catalog/structure-tree";
 import { useLanguage } from "../i18n";
-import { loadModelMetadata } from "../model-assets";
+import { useStudyModelMetadata } from "./model-metadata";
 
 export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibleIds, selectedPart, settingsOpen, controls, onCloseSettings, onApply, onChangeScene, onSelectPart }: {
   variant?: StudyWorkspaceVariant;
@@ -21,12 +21,9 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
   onSelectPart: (id: string, target?: boolean) => void;
 }) {
   const { t } = useLanguage();
-  const [metadata, setMetadata] = useState<{ catalog: Catalog; ready: boolean }>();
   const [query, setQuery] = useState("");
   const cancelButton = useRef<HTMLButtonElement>(null);
   const closeSettings = useEffectEvent(onCloseSettings);
-  const ready = metadata?.catalog === catalog && metadata.ready;
-  const failed = metadata?.catalog === catalog && !metadata.ready;
 
   useEffect(() => {
     if (!settingsOpen) {
@@ -49,21 +46,9 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
     return () => { cancelAnimationFrame(frame); host.removeEventListener("keydown", onKeyDown); };
   }, [settingsOpen, variant]);
 
-  useEffect(() => {
-    if (!settingsOpen || ready || failed) return;
-    const abort = new AbortController();
-    void loadModelMetadata(catalog, abort.signal).then(() => {
-      if (abort.signal.aborted) return;
-      setMetadata({ catalog, ready: true });
-    }).catch(error => {
-      if (abort.signal.aborted) return;
-      abort.abort();
-      console.error("Lesson structure search failed", error);
-      setMetadata({ catalog, ready: false });
-    });
-    return () => abort.abort();
-  }, [catalog, failed, ready, settingsOpen]);
-
+  const { status, resetFailure } = useStudyModelMetadata(catalog, settingsOpen, "Lesson structure search failed");
+  const ready = status === "ready";
+  const failed = status === "failed";
   const shown = useMemo(() => new Set(visibleIds), [visibleIds]);
   const reveal = useMemo(() => selectedPart || targetId ? { id: selectedPart || targetId } : undefined, [selectedPart, targetId]);
   const search = useStructureSearch(catalog, query, settingsOpen && ready);
@@ -84,7 +69,7 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
       </div>
       <StructureSearch query={query} onChange={setQuery} disabled={!ready} empty={!!search && !search.bestId} />
       {!ready && !failed && <p aria-live="polite">{t("lessons.loadingStructures")}</p>}
-      {failed && <p role="alert">{t("lessons.targetError")} <button className={`${variant}-save-retry`} onClick={() => setMetadata(undefined)}>{t("lessons.retry")}</button></p>}
+      {failed && <p role="alert">{t("lessons.targetError")} <button className={`${variant}-save-retry`} onClick={resetFailure}>{t("lessons.retry")}</button></p>}
       {ready && <StructureTree catalog={catalog} visibleIds={shown} selected={selectedPart ?? ""}
         targetId={catalog.target(selectedPart ?? "") ? selectedPart : targetId} reveal={reveal} disabled={false}
         search={search}

@@ -1,10 +1,9 @@
-import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject, useStudyReaderSceneUsable } from "../../study/reader";
+import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../study/reader";
 import type { StudyPlayerProps } from "../../study/project-workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../i18n";
 import type { Lesson } from "../shared/contract";
-import { lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay } from "../shared/contract";
-import { useLessonViewer } from "../../study/viewer";
+import { lessonQuestionDisplay, lessonSectionDisplay } from "../shared/contract";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
 import { useLessonImages } from "../../study/image-context";
 import { useLessonProgress } from "./progress";
@@ -13,11 +12,10 @@ import { sectionModelTags } from "../../study/model-tags";
 export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<Lesson>) {
   const { t } = useLanguage();
   const project = useStudyReaderProject(lesson, catalog);
-  const { locale, usesModel, modelIds, members, issues } = project;
+  const { locale, issues } = project;
   const { language: contentLanguage, fallback } = locale;
   const images = useLessonImages();
   const questionHeading = useRef<HTMLHeadingElement>(null);
-  const [tagsVisible, setTagsVisible] = useState(true);
   const [questionBySection, setQuestionBySection] = useState(() => new Map<string, string>());
   const display = useMemo(() => lesson.steps.map(step => {
     const { questions } = lessonSectionDisplay(step, contentLanguage, fallback);
@@ -27,7 +25,7 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
   const [playback, updateProgress, progressUnsaved, hasSavedProgress] = useLessonProgress(progressId, display, issues);
   const { complete, index, showQuestions, correctQuestions, awaitingAnswers } = playback;
   const frame = useStudyReaderFrame({ variant: "quiz", lesson, hasSavedProgress, playback, updateProgress });
-  const { step, showDetails, compact, modelCollapsed, reader } = frame;
+  const { step, showDetails, reader } = frame;
   const issue = issues.get(step.id);
   const nextDescription = awaitingAnswers ? t("lessons.answersRequired") : undefined;
   const questions = showQuestions ? display[index]?.questions ?? [] : [];
@@ -41,27 +39,16 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
   const currentQuestion = singleQuestion ? questions[questionIndex] : undefined;
   const presented = currentQuestion ? [currentQuestion] : questions;
   const attempt = useLessonQuestionAttempt(currentQuestion ? `${step.id}/${currentQuestion.id}` : step.id, presented, correctQuestions);
-  const sectionScene = useMemo(() => lessonSceneStep(lesson, complete ? 0 : index), [complete, index, lesson]);
-  const questionView = currentQuestion?.view;
-  const scene = useMemo(() => sectionScene && questionView ? { ...sectionScene, view: questionView } : sectionScene, [sectionScene, questionView]);
-  const showStepModel = !showDetails && usesModel && !!scene;
-  const modelVisible = showStepModel && (!compact || !modelCollapsed);
-  const sceneUsable = useStudyReaderSceneUsable(lesson, sectionScene, catalog, members);
-  const tags = useMemo(() => {
-    if (complete) return [];
+  const modelTags = useMemo(() => {
+    if (!currentQuestion?.notes?.length) return;
     const visible = new Map(sectionModelTags(step).map(tag => [tag.structureId, tag]));
-    for (const tag of currentQuestion?.notes ?? []) {
-      if (currentQuestion?.notesAfterCheck && !attempt.checked) visible.delete(tag.structureId);
+    for (const tag of currentQuestion.notes) {
+      if (currentQuestion.notesAfterCheck && !attempt.checked) visible.delete(tag.structureId);
       else visible.set(tag.structureId, tag);
     }
     return [...visible.values()];
-  }, [complete, step, currentQuestion, attempt.checked]);
-  const tagsAvailable = modelVisible && sceneUsable && tags.length > 0;
-  const tagIds = useMemo(() => tagsAvailable && tagsVisible ? tags.map(tag => tag.structureId) : undefined,
-    [tagsAvailable, tagsVisible, tags]);
+  }, [step, currentQuestion, attempt.checked]);
   const questionsDisabled = !!issue;
-  const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
-    sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds: tagIds });
   useEffect(() => {
     if (showDetails || !currentQuestion) return;
     reader.current?.scrollTo(0, 0);
@@ -91,9 +78,7 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
   }
 
   return <StudyReaderWorkspace variant="quiz" lesson={lesson} onBack={onBack} onEdit={onEdit} exporting={exporting} onExport={onExport}
-    catalog={catalog} project={project} frame={frame} viewer={viewer}
-    showStepModel={showStepModel} modelVisible={modelVisible} sceneUsable={sceneUsable} tags={tags} visibleTags={!!tagIds?.length}
-    tagToggle={tagsAvailable ? { expanded: tagsVisible, onToggle: () => setTagsVisible(value => !value) } : undefined}
+    catalog={catalog} project={project} frame={frame} modelView={currentQuestion?.view} modelTags={modelTags}
     progressUnsaved={progressUnsaved} nextDescription={nextDescription}
     sectionNotice={step.questionRef && <p className="model-status" role="status">{t("lessons.questionFileUnavailable")}</p>}
     footer={!complete && presented.length > 0 && <div className="quiz-question-actions">
