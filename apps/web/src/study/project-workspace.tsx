@@ -81,7 +81,7 @@ export function StudyProjectWorkspace<T extends Lesson>({
 
   return <LessonScreen variant={variant} mode={mode}>
     <LessonImageProvider lesson={lesson} variant={variant}>
-      <LessonWorkspaceCatalog key={mode} variant={variant}>{render}</LessonWorkspaceCatalog>
+      <LessonWorkspaceCatalog variant={variant}>{render}</LessonWorkspaceCatalog>
     </LessonImageProvider>
   </LessonScreen>;
 }

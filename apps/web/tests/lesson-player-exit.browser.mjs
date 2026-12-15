@@ -24,6 +24,26 @@ export async function checkLessonPlayerExit(page) {
     }
     const viewPath = '/lessons/' + lesson.id;
     await page.goto(viewPath);
+    await studyEditSwitch(page).waitFor();
+    await page.locator('.lessons-screen').evaluate(screen => {
+      let loadingScreens = 0;
+      const observer = new MutationObserver(records => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof HTMLElement && node.matches('p[role="status"]')
+              && node.textContent === 'Đang mở danh mục giải phẫu…') loadingScreens++;
+          }
+        }
+      });
+      observer.observe(screen, { childList: true });
+      window.stopCatalogLoadingCheck = () => {
+        observer.disconnect();
+        return loadingScreens;
+      };
+    });
+    await openStudyEditor(page);
+    await openStudyReader(page);
+    assert.equal(await page.evaluate(() => window.stopCatalogLoadingCheck()), 0, 'Switching modes keeps the anatomy catalog loaded');
     await openStudyEditor(page);
     await page.getByLabel('Tên bài học', { exact: true }).fill('Bản sửa chưa lưu');
     await studyEditSwitch(page).click();
