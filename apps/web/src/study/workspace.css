@@ -46,6 +46,12 @@
 :is(.lesson-workspace-body, .quiz-workspace-body)[data-model="false"] > :is(.lesson-workspace-main, .quiz-workspace-main) {
   margin-block-start: var(--study-outline-clearance);
 }
+@container lesson (min-width: 1192px) {
+  :is(.lesson-workspace-body, .quiz-workspace-body)[data-model="false"]
+    > :is(.lesson-workspace-main, .quiz-workspace-main):not(:has(> :is(.lesson-author-alerts, .quiz-author-alerts))) {
+    margin-block-start: 0;
+  }
+}
 .study-outline-heading { flex-shrink: 0; margin: 0; border-radius: inherit; }
 .study-outline-toggle {
   display: block; width: 100%; min-height: var(--study-outline-toggle-height); padding: 7px 30.5px;
