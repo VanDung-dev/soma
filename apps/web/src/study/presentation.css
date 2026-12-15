@@ -74,9 +74,7 @@
 .quiz-part-card :is(.international-name, .latin-name) { margin: 4px 0 0; padding: 0; font-size: 12px; overflow-wrap: anywhere; }
 .lesson-structure-tools .lesson-button, .lesson-part-card .lesson-button,
 .quiz-structure-tools .quiz-button, .quiz-part-card .quiz-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.lesson-choice-hint,
 .quiz-choice-hint { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
-.lesson-choice-grid,
 .quiz-choice-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; }
 .lesson-instructions,
 .quiz-instructions { white-space: pre-wrap; }

@@ -5,7 +5,7 @@ import { exportLesson as exportStudyLesson, importStudyDocument } from "../../st
 import { lessonContentOnly } from "./content-only";
 import type { LessonImages } from "../../study/images";
 
-export { listLessons, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "../../study/source";
+export { listLessons } from "../../study/source";
 
 export function importLesson(file: File) {
   return importStudyDocument<Lesson>(file, isLessonDocument, "Lesson");

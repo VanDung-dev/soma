@@ -4,54 +4,6 @@
 .lesson-label-editor li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
 .lesson-label-editor li > span { overflow-wrap: anywhere; }
 .lesson-label-status { margin: 4px 0 0; color: var(--muted-dark); font-size: 12px; }
-.lesson-choices { --lesson-answer-result-strength: 21%; min-width: 0; margin: 0; padding: 0; border: 0; }
-:root[data-theme="dark"] .lesson-choices { --lesson-answer-result-strength: 29%; }
-.lesson-choices legend { max-width: 100%; margin-bottom: 6px; padding: 0; font-weight: 650; overflow-wrap: anywhere; }
-.lesson-choices label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border-radius: var(--lesson-question-inner-radius); }
-.lesson-choices label[data-answer-result="correct"] { background-color: color-mix(in oklab, #638968 var(--lesson-answer-result-strength), var(--panel-bg)); }
-.lesson-choices label[data-answer-result="incorrect"] { background-color: color-mix(in oklab, #ab6a65 var(--lesson-answer-result-strength), var(--panel-bg)); }
-.lesson-choices label > span { min-width: 0; overflow-wrap: anywhere; }
-.lesson-answer-explanation { display: grid; gap: 4px; padding: var(--panel-padding); border: 1px solid var(--accent); border-radius: var(--lesson-question-inner-radius); background: var(--selected-bg); }
-.lesson-answer-explanation > h4 { margin: 0; color: var(--accent); font: 650 14px/1.4 var(--font-ui); }
 .lesson-editor-scene > .lesson-structure-tools .lesson-part-actions { flex-wrap: wrap; justify-content: flex-start; }
-:is(.lesson-author-document, .lesson-step-tab-panel) > :is(.lesson-details-form, .lesson-question-editor) { flex: 1; min-height: 100px; align-content: start; overflow-y: auto; }
+:is(.lesson-author-document, .lesson-step-tab-panel) > .lesson-details-form { flex: 1; min-height: 100px; align-content: start; overflow-y: auto; }
 .lesson-management-actions .lesson-button, .lesson-step-tabs .lesson-button, .lesson-label-editor .lesson-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.lesson-fields .lesson-choices { margin: 0; }
-.lesson-fields .lesson-choices legend { font-size: 13px; }
-.lesson-question-editor, .lesson-questions { display: grid; gap: 12px; }
-.lesson-questions { container: lesson-questions / inline-size; }
-.lesson-question-actions { display: flex; flex-shrink: 0; justify-content: flex-end; }
-@container lesson-questions (width >= 380px) {
-  .lesson-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-.lesson-question { --lesson-question-border-width: 1px; --lesson-question-inner-radius: max(0px, calc(var(--inner-radius) - var(--panel-padding) - var(--lesson-question-border-width))); display: grid; gap: 10px; min-width: 0; margin: 0; padding: var(--panel-padding); border: var(--lesson-question-border-width) solid var(--line); border-radius: var(--inner-radius); }
-.lesson-player .lesson-question > h3 { margin: 0; color: var(--muted-dark); font: 650 14px/1.4 var(--font-ui); }
-.lesson-question-editor {
-  --lesson-question-editor-bg: var(--highlight);
-  --lesson-question-frame-border-width: 1px;
-  padding: calc(var(--panel-padding) - var(--lesson-question-frame-border-width));
-  border: var(--lesson-question-frame-border-width) solid var(--line-strong);
-  border-radius: var(--inner-radius);
-  background: var(--lesson-question-editor-bg);
-}
-:root[data-theme="dark"] .lesson-question-editor { --lesson-question-editor-bg: var(--page-bg); }
-.lesson-question-editor > .lesson-question { background: var(--panel-bg); border-color: var(--line-strong); border-radius: var(--detail-radius); }
-:root[data-theme="dark"] .lesson-question-editor > .lesson-question { background: var(--surface); }
-.lesson-question-editor.lesson-fields :is(textarea, input:not([type=radio]):not([type=checkbox])) { background: var(--lesson-question-editor-bg); }
-.lesson-question-editor.lesson-fields :is(textarea, input:not([type=radio]):not([type=checkbox])):focus-visible { background: var(--selected-bg); }
-.lesson-question > legend { padding-inline: 4px; font-size: 14px; font-weight: 650; }
-.lesson-question-prompt { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-.lesson-fields .lesson-question-prompt textarea { min-height: 72px; padding: 8px 10px; font-size: 15px; font-weight: 400; line-height: 1.5; }
-.lesson-question-choices { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.lesson-question-choices legend { margin-bottom: 8px; font-size: 12px; }
-.lesson-question-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.lesson-fields .lesson-question-choice input:not([type=radio], [type=checkbox]) { min-height: 28px; height: 28px; padding: 4px 10px; font-size: 13px; }
-.lesson-answer-control { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
-.lesson-answer-control input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; opacity: 0; cursor: pointer; }
-.lesson-answer-control input:disabled { cursor: default; }
-.lesson-answer-control input:not(:checked) + .checkbox-icon path:nth-child(2) { display: none; }
-.lesson-answer-control:has(input:focus-visible) { background: var(--selected-bg); }
-.lesson-question .lesson-button, .lesson-question-editor > .lesson-button { justify-self: start; min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.lesson-question-actions .lesson-button { min-height: 28px; height: 28px; padding: 3px 10px; font-size: 12px; }
-.lesson-question-explanation { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
-.lesson-fields .lesson-question-explanation textarea { min-height: 60px; padding: 6px 10px; font-size: 13px; font-weight: 400; line-height: 1.5; }
