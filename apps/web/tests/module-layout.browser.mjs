@@ -74,7 +74,7 @@ export async function checkModuleNavigation() {
           assert(host.querySelector('.module-nav [aria-current="page"]').pathname === '/' + page, 'Update the active navigation link');
           assert(document.title === 'Soma — ' + host.querySelector('.module-nav [aria-current="page"]').textContent, 'Update the window title');
         };
-        for (const page of ['anatomy']) {
+        for (const page of ['anatomy', 'radiology']) {
           assert(click(host.querySelector(`.home-module-${page} strong`)) === desktop, 'Intercept Home cards only on desktop, including nested targets');
           check(desktop ? page : 'home');
           if (desktop) {
@@ -153,8 +153,8 @@ export async function checkModuleLayout() {
   assert(root.querySelectorAll('.model-space').length === 1, 'The shared layout must own the only workspace');
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
-  assert(name === 'radiology' ? currentNavigation.getAttribute('aria-disabled') === 'true' : currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a, .module-nav-disabled')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show all modules while disabling unavailable ones');
+  assert(currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show every module in navigation');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -195,9 +195,9 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep open panels inside the workspace');
     }
   } else if (name === 'home') {
-    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz']), 'Show only available modules on Home');
+    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz', '/radiology']), 'Show every study module on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
-    assert(images.length === 3, 'Keep every module preview visible');
+    assert(images.length === 3 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
     await Promise.all(images.map(image => image.decode()));
     assert(images.every(image => image.naturalWidth > 0 && image.naturalHeight > 0), 'Load every model preview successfully');
     assert(!space.querySelector('canvas'), 'Use static previews without starting a 3D viewer on Home');
@@ -207,7 +207,61 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep Home links visible inside the workspace');
     }
   } else if (name === 'radiology') {
-    assert(space.querySelector('h1')?.textContent === 'Radiology (X-quang)', 'Render the locked Radiology placeholder');
+    const card = space.querySelector('.radiology-card');
+    assert(space.querySelector('h1')?.textContent === 'Radiology (X-quang)' && card, 'Render the Radiology library');
+    const { getCatalog, getWasm } = await import('/src/core.ts');
+    const catalog = await getCatalog();
+    const brainCount = catalog.members('collection:8ef3d641cd88cc7d').length;
+    catalog.free();
+    const { AnatomyViewer } = await getWasm();
+    const finish = AnatomyViewer.prototype.finish_axial;
+    let visibleBrainCount;
+    AnatomyViewer.prototype.finish_axial = function () {
+      const result = finish.call(this);
+      visibleBrainCount = this.visible_count();
+      return result;
+    };
+    let range, image, observer, timeout;
+    try {
+      flushSync(() => card.click());
+      range = space.querySelector('.radiology-position input[type="range"]');
+      image = space.querySelector('.radiology-scan canvas');
+      assert(range && image && !space.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
+      await new Promise((resolve, reject) => {
+        const ready = () => {
+          if (space.querySelector('.model-error')) reject(Error('Radiology model failed to load'));
+          else if (!range.disabled) resolve();
+        };
+        observer = new MutationObserver(ready);
+        observer.observe(space, { attributes: true, childList: true, subtree: true });
+        timeout = setTimeout(() => reject(Error('Radiology model loading timed out')), 30000);
+        ready();
+      });
+    } finally {
+      AnatomyViewer.prototype.finish_axial = finish;
+      observer?.disconnect();
+      clearTimeout(timeout);
+    }
+    assert(visibleBrainCount === brainCount && brainCount > 0, 'Show the same complete brain group used by Anatomy');
+    const pixels = image.toDataURL();
+    const rightVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]');
+    const leftVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · trái"]');
+    assert(rightVentricle && leftVentricle, 'Open the brain section at the lateral ventricles');
+    assert(parseFloat(rightVentricle.style.left) < 50 && parseFloat(leftVentricle.style.left) > 50, 'Place the paired ventricles on their radiological sides');
+    const pin = rightVentricle;
+    const label = pin.getAttribute('aria-label');
+    flushSync(() => pin.click());
+    assert(space.querySelector('.radiology-structures button[aria-pressed="true"]')?.textContent.includes(label), 'Synchronize a simulated pin with its structure row');
+    flushSync(() => space.querySelector('.radiology-structures button[aria-pressed="true"]').click());
+    assert(!space.querySelector('.radiology-pin[aria-pressed="true"]'), 'Clear the selection from the structure row');
+    assert(pixels === image.toDataURL(), 'Restore the grayscale capture');
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '60');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(space.querySelector('.radiology-position output').textContent === '60%' && pixels !== image.toDataURL(), 'Redraw the simulated section as the slider moves');
+    flushSync(() => space.querySelector('.radiology-back').click());
+    assert(document.activeElement === space.querySelector('.radiology-card'), 'Restore focus to the series card on return');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }

@@ -11,6 +11,7 @@ import { lessonEditId, lessonViewId, lessonViewPath } from "./lessons/routes";
 import { closeStudyFile, readStudyFile } from "./study/native-file";
 import type { NativeStudyFile, StudyFileRequest } from "./study/native-file";
 import { AnatomyPage } from "./anatomy/page";
+import { RadiologyPage } from "./radiology/page";
 import "./viewer/style.css";
 import { ModuleLayout } from "./pages/module-layout";
 import { pageAtPath } from "./pages/routes";
@@ -24,7 +25,7 @@ import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphi
 import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
 import { shortcutAction } from "./shortcuts";
 
-const pages = { home: HomePage, anatomy: AnatomyPage };
+const pages = { home: HomePage, anatomy: AnatomyPage, radiology: RadiologyPage };
 const editorId = (path: string) => lessonEditId(path) ?? quizEditId(path);
 
 function afterLessonExit(guard: LessonExitGuard | undefined, proceed: () => void) {
@@ -174,7 +175,7 @@ function AppRoute() {
     window.addEventListener("keydown", keyDown);
     return () => window.removeEventListener("keydown", keyDown);
   }, []);
-  const Page = page === "home" || page === "anatomy" ? pages[page] : null;
+  const Page = page === "home" || page === "anatomy" || page === "radiology" ? pages[page] : null;
   const navigate = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -212,7 +213,6 @@ function AppRoute() {
         file={activeFile?.variant === "lesson" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "lesson" })} />
       : page === "quiz" ? <QuizPage key={activeFile?.id} editId={editId} viewId={quizViewId(path)} navigate={goTo} exitRef={lessonExit}
         file={activeFile?.variant === "quiz" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "quiz" })} />
-      : page === "radiology" ? <PageMessage title="module.radiology" description="radiology.unavailable" />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
       onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}

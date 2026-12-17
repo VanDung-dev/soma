@@ -11,6 +11,7 @@ export function bindViewerInput(canvas: HTMLCanvasElement, options: {
   onCameraChange?: () => void;
   pick: (id: string) => void;
   selectable?: () => boolean;
+  allowBoxSelection?: boolean;
   moving?: () => string;
   movable?: (id: string) => boolean;
   joined?: (id: string) => boolean;
@@ -63,7 +64,7 @@ export function bindViewerInput(canvas: HTMLCanvasElement, options: {
     else dragged = true;
     pointers.set(event.pointerId, point);
     if (box) cancelBox();
-    if (event.button === 0 && event.shiftKey && pointers.size === 1 && options.selectable?.() !== false) {
+    if (event.button === 0 && event.shiftKey && pointers.size === 1 && options.allowBoxSelection !== false && options.selectable?.() !== false) {
       event.preventDefault(); cancelDrag();
       box = { pointerId: event.pointerId, start: point, end: point };
       options.onBox?.(boxRect());

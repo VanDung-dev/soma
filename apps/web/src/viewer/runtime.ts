@@ -1,7 +1,7 @@
 import type { Catalog, ModelLoadPlan } from "../catalog/types";
 import { getWasm } from "../core";
 import type { AnatomyViewer } from "../wasm/wasm";
-import type { CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
+import type { AxialCommand, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
 import { bindViewerInput, type DragEnd } from "./input";
 import { loadModels } from "./loader";
 import { defaultGraphics, qualityLevels, renderScales } from "./graphics";
@@ -45,13 +45,15 @@ export class ViewerRuntime implements StudyViewer {
     onState: (patch: Partial<ViewerState>, visibleIds?: ReadonlySet<string>) => void;
     onCameraChange?: () => void;
     onPick: (id: string) => void;
-    onHide: (ids: string[]) => boolean;
+    onHide?: (ids: string[]) => boolean;
+    allowBoxSelection?: boolean;
     allowSeparation?: boolean;
     canSeparate?: () => boolean;
     canSelect?: () => boolean;
     preserveCameraOnResize?: boolean;
     animateInitialReconstruction?: boolean;
     background?: boolean;
+    axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; landmarkIds: string[] };
     onFps?: (fps: number) => void;
     onOrientation?: (axes: Float32Array) => void;
     onStructureLabels?: (ids: readonly string[], positions: Float32Array) => void;
@@ -71,6 +73,7 @@ export class ViewerRuntime implements StudyViewer {
       onCameraChange: this.cameraChanged,
       pick: options.onPick,
       selectable: options.canSelect,
+      allowBoxSelection: options.allowBoxSelection,
       moving: () => this.movingId || this.separatedIds.values().next().value || "",
       movable: id => id === this.movingId || this.separatedIds.has(id),
       joined: id => (this.viewer?.structure_group(id).length ?? 0) > 1,
@@ -153,6 +156,8 @@ export class ViewerRuntime implements StudyViewer {
   private initializeBackground(wasm: Awaited<ReturnType<typeof getWasm>>) {
     if (!this.options.background || this.viewer) return;
     this.viewer = wasm.AnatomyViewer.background(this.canvas);
+    const axial = this.options.axial;
+    if (axial) this.viewer.prepare_axial(axial.canvas, axial.sourceIds, axial.landmarkIds);
     this.resizeCanvas();
     this.setGraphics(this.graphics);
     this.viewer.render();
@@ -314,6 +319,22 @@ export class ViewerRuntime implements StudyViewer {
   setStructureLabels(ids: readonly string[]) {
     this.labelIds = [...ids];
     if (this.labelIds.length) this.scheduleRender();
+  }
+
+  runAxial(command: AxialCommand): AxialSnapshot | undefined {
+    let snapshot: AxialSnapshot | undefined;
+    const success = this.operate(viewer => {
+      switch (command.kind) {
+        case "finish":
+          snapshot = viewer.finish_axial();
+          this.autoFitScene = false;
+          break;
+        case "position": snapshot = viewer.set_axial_position(command.position); break;
+        case "select": snapshot = viewer.select_axial_structure(command.id); break;
+        case "pick": snapshot = viewer.pick_axial(command.x, command.y, command.width, command.height); break;
+      }
+    });
+    return success ? snapshot : undefined;
   }
 
   resize = () => {
