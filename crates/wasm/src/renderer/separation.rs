@@ -126,15 +126,6 @@ impl AnatomyViewer {
         self.separation.separated_ids()
     }
 
-    pub fn detach_structure(&mut self, id: &str) -> Result<(), JsValue> {
-        if !self.can_drag_structure(id) {
-            return Err(js_error("Unknown or hidden structure"));
-        }
-        self.separation.detach(id);
-        self.connection_target.clear();
-        Ok(())
-    }
-
     pub fn preview_connection(&mut self, id: &str) -> String {
         self.connection_target = if self.exploding || id.is_empty() {
             String::new()
@@ -144,26 +135,6 @@ impl AnatomyViewer {
                 .unwrap_or_default()
         };
         self.connection_target.clone()
-    }
-
-    pub fn connect_structure(&mut self, id: &str) -> Result<String, JsValue> {
-        let target = std::mem::take(&mut self.connection_target);
-        let tolerance = self.connection_tolerance(id);
-        if self.exploding
-            || target.is_empty()
-            || self
-                .separation
-                .candidate(&self.scene, id, tolerance)
-                .as_deref()
-                != Some(&target)
-        {
-            return Ok(String::new());
-        }
-        self.separation
-            .snap(&self.scene, id, &target, tolerance)
-            .map_err(js_error)?;
-        self.shadow_cached.set(false);
-        Ok(target)
     }
 
     pub fn move_structure(&mut self, id: &str, x: f32, y: f32) -> Result<(), JsValue> {
@@ -194,36 +165,6 @@ impl AnatomyViewer {
         }
         self.shadow_cached.set(false);
         Ok(())
-    }
-
-    pub fn begin_restoration(
-        &mut self,
-        id: &str,
-        now: f64,
-        animate: bool,
-    ) -> Result<Vec<String>, JsValue> {
-        let ids = self
-            .separation
-            .begin_restore(&self.scene, id, now, animate)
-            .map_err(js_error)?;
-        self.connection_target.clear();
-        self.shadow_cached.set(false);
-        Ok(ids)
-    }
-
-    pub fn restoration_active(&self) -> bool {
-        self.separation.restoring()
-    }
-
-    pub fn advance_restoration(&mut self, now: f64) -> Result<bool, JsValue> {
-        let active = self.separation.advance_restore(now).map_err(js_error)?;
-        self.shadow_cached.set(false);
-        Ok(active)
-    }
-
-    pub fn finish_restoration(&mut self) {
-        self.separation.finish_restore();
-        self.shadow_cached.set(false);
     }
 
     pub fn begin_study_restoration(
@@ -280,6 +221,26 @@ impl AnatomyViewer {
             self.separation.detach(id);
         }
         self.connection_target.clear();
+    }
+
+    fn connect_structure(&mut self, id: &str) -> Result<String, JsValue> {
+        let target = std::mem::take(&mut self.connection_target);
+        let tolerance = self.connection_tolerance(id);
+        if self.exploding
+            || target.is_empty()
+            || self
+                .separation
+                .candidate(&self.scene, id, tolerance)
+                .as_deref()
+                != Some(&target)
+        {
+            return Ok(String::new());
+        }
+        self.separation
+            .snap(&self.scene, id, &target, tolerance)
+            .map_err(js_error)?;
+        self.shadow_cached.set(false);
+        Ok(target)
     }
 
     fn connection_tolerance(&self, id: &str) -> f32 {

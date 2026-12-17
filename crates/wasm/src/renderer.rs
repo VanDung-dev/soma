@@ -63,16 +63,6 @@ pub struct AnatomyViewer {
 }
 
 impl AnatomyViewer {
-    pub(crate) fn from_scene(canvas: HtmlCanvasElement, scene: Scene) -> Result<Self, JsValue> {
-        let (packed, vertices, indices) = scene.pack().map_err(js_error)?;
-        Self::from_buffers(
-            canvas,
-            packed,
-            Float32Array::from(vertices.as_slice()),
-            Uint32Array::from(indices.as_slice()),
-        )
-    }
-
     pub(crate) fn from_buffers(
         canvas: HtmlCanvasElement,
         packed: PackedScene,

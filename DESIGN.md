@@ -179,7 +179,7 @@ The current navigation selection uses `primary` text on `selected-bg`. The token
 
 ## Typography
 
-The interface uses `Lato, sans-serif`. The bundled Lato faces are 400 and 700. Selectors also request intermediate weights such as 600 and 650, which resolve against the available faces. `Merriweather, Georgia, serif` is declared as `--font-display` and currently has no consumer under `apps/web/src`.
+The interface uses `Lato, sans-serif`. The bundled Lato faces are 400 and 700. Selectors also request intermediate weights such as 600 and 650, which resolve against the available faces.
 
 Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px` tracking, then `26px` in the compact layout. The lesson library and Settings titles use `600 clamp(28px, 3vw, 40px)/1.15`. The anatomy description uses `14px/1.8`. The FPS readout and catalog count use tabular numerals. Settings applies the font size preference as UI zoom, with `10` as the default setting and compensation for the fixed shell chrome. [Font declarations](apps/web/src/fonts.css) · [UI zoom](apps/web/src/settings/font-size.ts)
 

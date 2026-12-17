@@ -5,7 +5,7 @@ use web_sys::HtmlCanvasElement;
 
 use super::AnatomyViewer;
 use super::background_bounds;
-use super::io::{load_packages, prepared_buffers};
+use super::io::prepared_buffers;
 use super::util::{js_error, read};
 
 #[wasm_bindgen]
@@ -56,26 +56,6 @@ impl AnatomyViewer {
         )?;
         viewer.background_camera = Some(viewer.camera.clone());
         Ok(viewer)
-    }
-
-    #[wasm_bindgen(constructor)]
-    pub fn new(
-        canvas: HtmlCanvasElement,
-        bytes: &[u8],
-        ids_json: &str,
-    ) -> Result<AnatomyViewer, JsValue> {
-        let ids: Vec<String> = serde_json::from_str(ids_json).map_err(js_error)?;
-        let scene = ::renderer::Scene::from_glb(bytes, &ids).map_err(js_error)?;
-        Self::from_scene(canvas, scene)
-    }
-
-    #[wasm_bindgen(js_name = fromPackages)]
-    pub fn from_packages(
-        canvas: HtmlCanvasElement,
-        packages: js_sys::Array,
-        ids_json: &str,
-    ) -> Result<AnatomyViewer, JsValue> {
-        Self::from_scene(canvas, load_packages(packages, ids_json)?)
     }
 
     #[wasm_bindgen(js_name = fromPrepared)]
