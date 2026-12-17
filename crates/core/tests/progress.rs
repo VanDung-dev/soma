@@ -28,11 +28,9 @@ fn locks_ahead_of_reading_or_answers_and_resumes_at_the_boundary() {
     ));
     let state = playback_json(&progress, &steps, &HashSet::new(), false);
     assert_eq!(state["index"], 1);
-    assert_eq!(state["reading"], false);
     assert_eq!(state["awaitingAnswers"], true);
     assert_eq!(state["nextLocked"], true);
     assert_eq!(state["rows"][2]["locked"], true);
-    assert_eq!(state["readingDurationMs"], 15_000);
 
     let progress = progress
         .update(
@@ -58,8 +56,47 @@ fn locks_ahead_of_reading_or_answers_and_resumes_at_the_boundary() {
     let state = playback_json(&progress, &steps, &issues, false);
     assert_eq!(state["index"], 0);
     assert_eq!(state["complete"], false);
-    assert_eq!(state["reading"], false);
     assert_eq!(state["nextLocked"], true);
+}
+
+#[test]
+fn advances_and_marks_each_reading_section_without_waiting() {
+    let steps = serde_json::from_value::<Vec<Step>>(json!([
+        {"id":"intro","mode":"content","questions":[]},
+        {"id":"end","mode":"content","questions":[]}
+    ]))
+    .unwrap();
+    let issues = HashSet::new();
+    let progress = Progress::default();
+    let state = playback_json(&progress, &steps, &issues, false);
+    assert_eq!(state["nextLocked"], false);
+    assert_eq!(state["rows"][0]["read"], false);
+    assert_eq!(state["rows"][1]["locked"], true);
+    let progress = progress
+        .update(
+            None,
+            Action::Advance {
+                step_id: "intro".into(),
+                next_step_id: Some("end".into()),
+            },
+        )
+        .unwrap();
+    let state = playback_json(&progress, &steps, &issues, false);
+    assert_eq!(state["index"], 1);
+    assert_eq!(state["rows"][0]["read"], true);
+    assert_eq!(state["nextLocked"], false);
+    let progress = progress
+        .update(
+            None,
+            Action::Advance {
+                step_id: "end".into(),
+                next_step_id: None,
+            },
+        )
+        .unwrap();
+    let state = playback_json(&progress, &steps, &issues, false);
+    assert_eq!(state["complete"], true);
+    assert_eq!(state["rows"][1]["read"], true);
 }
 
 #[test]
@@ -104,7 +141,6 @@ fn preview_keeps_read_markers_without_persisted_answers_or_navigation_locks() {
     assert_eq!(state["index"], 1);
     assert_eq!(state["rows"][0]["read"], true);
     assert_eq!(state["rows"][2]["locked"], false);
-    assert_eq!(state["reading"], false);
     assert_eq!(state["correctQuestions"], json!([]));
     assert!(
         progress

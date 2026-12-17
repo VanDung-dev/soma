@@ -82,7 +82,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         <a href="/home" aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
         <a href="/anatomy" aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
         <a href="/lessons" aria-current={page === "lessons" ? "page" : undefined}>{t("module.lessons")}</a>
-        <span className="module-nav-disabled" aria-disabled="true" aria-current={page === "games" ? "page" : undefined}>{t("module.games")}</span>
+        <a href="/quiz" aria-current={page === "quiz" ? "page" : undefined}>{t("module.quiz")}</a>
+        <span className="module-nav-disabled" aria-disabled="true" aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</span>
       </nav>
       <div className="module-preferences">
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates">

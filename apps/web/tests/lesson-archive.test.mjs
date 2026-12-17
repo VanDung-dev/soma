@@ -19,7 +19,7 @@ test('optional author survives package export and import and rejects non-text va
     const pack = new LessonPackage(JSON.stringify(lesson));
     try {
       pack.add_image(info.path, image);
-      const imported = LessonPackage.open('author.lesson.br', pack.export());
+      const imported = LessonPackage.open('author.somalesson', pack.export());
       try { assert.deepEqual(JSON.parse(imported.lesson_json()), lesson); }
       finally { imported.free(); }
     } finally { pack.free(); }
@@ -41,7 +41,7 @@ test('question resources survive inactive modes and are required by portable pac
     try {
       assert.throws(() => pack.export(), /Missing lesson image/);
       pack.add_image(info.path, image);
-      const imported = LessonPackage.open('questions.lesson.br', pack.export());
+      const imported = LessonPackage.open('questions.somalesson', pack.export());
       try {
         assert.deepEqual(JSON.parse(imported.lesson_json()), lesson);
         assert.deepEqual(imported.image_bytes(info.path), image);
@@ -82,7 +82,7 @@ test('question table preserves order and isolates damage by section', () => {
       first.questionRef);
     assert.deepEqual(table.map(JSON.parse).filter(row => row.section === 'first').map(row => row.record), step.questions);
     const reordered = new Map(files).set('questions.jsonl', encoder.encode([...table].reverse().join('\n') + '\n'));
-    const ordered = LessonPackage.open('questions.lesson.br', brotliCompressSync(packLessonTar(reordered)));
+    const ordered = LessonPackage.open('questions.somalesson', brotliCompressSync(packLessonTar(reordered)));
     try { assert.deepEqual(JSON.parse(ordered.lesson_json()), lesson); }
     finally { ordered.free(); }
     for (const damage of ['', '{broken\n']) {
@@ -90,7 +90,7 @@ test('question table preserves order and isolates damage by section', () => {
       const line = table.findIndex(line => JSON.parse(line).section === 'first');
       const remaining = table.filter((_, index) => index !== line);
       damaged.set('questions.jsonl', encoder.encode(damage + remaining.join('\n') + '\n'));
-      const recovered = LessonPackage.open('questions.lesson.br', brotliCompressSync(packLessonTar(damaged)));
+      const recovered = LessonPackage.open('questions.somalesson', brotliCompressSync(packLessonTar(damaged)));
       try {
         const restored = JSON.parse(recovered.lesson_json());
         const { questions, ...body } = step;
@@ -100,7 +100,7 @@ test('question table preserves order and isolates damage by section', () => {
     }
     const missing = new Map(files);
     missing.delete('questions.jsonl');
-    const withoutQuestions = LessonPackage.open('questions.lesson.br', brotliCompressSync(packLessonTar(missing)));
+    const withoutQuestions = LessonPackage.open('questions.somalesson', brotliCompressSync(packLessonTar(missing)));
     try {
       const restored = JSON.parse(withoutQuestions.lesson_json());
       assert.equal(restored.steps[2].targetId, 'bones');
@@ -118,18 +118,18 @@ test('a cover is a required package resource even without rich text or steps', (
     pack.add_image(info.path, image);
     const files = unpackLessonTar(brotliDecompressSync(pack.export()));
     assert.deepEqual(files.get(info.path), image);
-    const opened = LessonPackage.open('cover.lesson.br', pack.export());
+    const opened = LessonPackage.open('cover.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(opened.lesson_json()), lesson); }
     finally { opened.free(); }
   } finally { pack.free(); }
 });
 
-test('Rust exports title.lesson.br with internal identity and lossless images, readable by independent Brotli/TAR code', () => {
+test('Rust exports title.somalesson with internal identity and lossless images, readable by independent Brotli/TAR code', () => {
   const pack = new LessonPackage(JSON.stringify(draft));
   try {
     pack.add_image(info.path, image);
-    assert.equal(pack.file_name('vi'), 'Học giải phẫu.lesson.br');
-    assert.equal(pack.file_name('en'), 'Anatomy lesson.lesson.br');
+    assert.equal(pack.file_name('vi'), 'Học giải phẫu.somalesson');
+    assert.equal(pack.file_name('en'), 'Anatomy lesson.somalesson');
     const bytes = pack.export();
     const files = unpackLessonTar(brotliDecompressSync(bytes));
     const hash = createHash('sha256').update(draft.steps[0].instruction.vi).digest('hex');
@@ -141,10 +141,10 @@ test('Rust exports title.lesson.br with internal identity and lossless images, r
     assert.equal([...files.keys()].some(path => path.startsWith('scenes/')), false);
     assert.deepEqual(files.get(`content/${hash}.html`), encoder.encode(draft.steps[0].instruction.vi));
     assert.deepEqual(files.get(info.path), image);
-    const imported = LessonPackage.open('renamed.lesson.br', bytes);
+    const imported = LessonPackage.open('renamed.somalesson', bytes);
     try { assert.deepEqual(JSON.parse(imported.lesson_json()), draft); assert.deepEqual(imported.image_bytes(info.path), image); }
     finally { imported.free(); }
-    assert.throws(() => LessonPackage.open('content.game.br', bytes));
+    assert.throws(() => LessonPackage.open('content.br', bytes));
   } finally { pack.free(); }
 });
 
@@ -158,21 +158,21 @@ test('Rust rejects missing resources, mismatched image hashes and malformed arch
       files => files.delete(info.path),
       files => files.set(info.path, encoder.encode('<svg/>')),
       files => files.set('../lesson.json', encoder.encode('{}')),
-      files => files.set('manifest.json', encoder.encode('{"format":"soma-game","version":1}')),
+      files => files.set('manifest.json', encoder.encode('{"format":"unsupported","version":1}')),
     ]) {
       const invalid = new Map(files); mutate(invalid);
-      assert.throws(() => LessonPackage.open('invalid.lesson.br', brotliCompressSync(packLessonTar(invalid))));
+      assert.throws(() => LessonPackage.open('invalid.somalesson', brotliCompressSync(packLessonTar(invalid))));
     }
-    assert.throws(() => LessonPackage.open('invalid.lesson.br', new Uint8Array([1, 2, 3])));
+    assert.throws(() => LessonPackage.open('invalid.somalesson', new Uint8Array([1, 2, 3])));
   } finally { pack.free(); }
 });
 
 test('Rust produces safe localized filenames while keeping the lesson ID unchanged', () => {
   for (const [title, language, expected] of [
-    [{ vi: '', en: 'English fallback' }, 'vi', 'English fallback.lesson.br'],
-    [{ vi: '', en: '' }, 'en', 'Untitled lesson.lesson.br'],
-    [{ vi: 'CON', en: '' }, 'vi', '_CON.lesson.br'],
-    [{ vi: ' ..Bài: học/1?*.. ', en: '' }, 'vi', 'Bài- học-1--.lesson.br'],
+    [{ vi: '', en: 'English fallback' }, 'vi', 'English fallback.somalesson'],
+    [{ vi: '', en: '' }, 'en', 'Untitled lesson.somalesson'],
+    [{ vi: 'CON', en: '' }, 'vi', '_CON.somalesson'],
+    [{ vi: ' ..Bài: học/1?*.. ', en: '' }, 'vi', 'Bài- học-1--.somalesson'],
   ]) {
     const pack = new LessonPackage(JSON.stringify({ ...draft, title }));
     try { assert.equal(pack.file_name(language), expected); assert.equal(JSON.parse(pack.lesson_json()).id, draft.id); }

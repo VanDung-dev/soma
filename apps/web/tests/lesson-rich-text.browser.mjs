@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
 import { packLessonTar, readLessonMetadata, unpackLessonTar } from './lesson-package.fixture.mjs';
-import { addLessonSection, lessonBody, savedLesson, saveLessonDraft } from './lesson-editor-tools.mjs';
+import { addLessonSection, lessonBody, savedLesson, saveLessonDraft, selectLessonOutlineSection, createLesson, openStudyReader, openStudyEditor } from './lesson-editor-tools.mjs';
 
 export async function checkLessonRichText(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học').fill('Nội dung định dạng');
   await addLessonSection(page.locator('#lesson-author-writing'));
   await page.getByLabel('Tên mục').fill('Định dạng');
@@ -28,16 +28,17 @@ export async function checkLessonRichText(page) {
   assert(authored.steps[0].instruction.vi.includes('<strong>Quan sát mô hình</strong>'));
   await page.getByRole('button', { name: 'Tiếng Việt', exact: true }).click();
   assert.equal(await lessonBody(page).locator('strong').textContent(), 'Quan sát mô hình');
-  await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+  await openStudyReader(page);
+  await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
   assert.equal(await page.locator('.lesson-rich-content strong').textContent(), 'Quan sát mô hình');
-  await page.getByRole('button', { name: 'Quay lại soạn bài', exact: true }).click();
+  await openStudyEditor(page);
   await page.reload();
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Định dạng' }).click();
+  await selectLessonOutlineSection(page, 'Định dạng');
   assert.equal(await lessonBody(page).locator('strong').textContent(), 'Quan sát mô hình');
   const downloaded = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .lesson.br', exact: true }).click();
+  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
   const download = await downloaded;
-  assert.equal(download.suggestedFilename(), 'Nội dung định dạng.lesson.br');
+  assert.equal(download.suggestedFilename(), 'Nội dung định dạng.somalesson');
   const files = unpackLessonTar(brotliDecompressSync(await readFile(await download.path())));
   const json = new TextDecoder().decode(files.get('lesson.json'));
   assert(json.includes('\n  "id":'), 'Export should be readable, indented JSON');
@@ -46,7 +47,7 @@ export async function checkLessonRichText(page) {
   const edited = { ...exported, title: { vi: 'Bài chỉnh trực tiếp gói', en: '' } };
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
   files.set('lesson.json', new TextEncoder().encode(JSON.stringify({ ...JSON.parse(json), title: edited.title }, null, 2)));
-  const upload = { name: 'edited-lesson.lesson.br', mimeType: 'application/octet-stream', buffer: brotliCompressSync(packLessonTar(files)) };
+  const upload = { name: 'edited-lesson.somalesson', mimeType: 'application/octet-stream', buffer: brotliCompressSync(packLessonTar(files)) };
   const confirm = page.getByRole('dialog', { name: 'Xác nhận' });
   await page.locator('input[type="file"]').setInputFiles(upload);
   await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
@@ -68,9 +69,10 @@ export async function checkLessonRichText(page) {
   try {
     await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), malformed);
     await page.goto('/lessons/rich-safety-check/edit');
-    await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Định dạng' }).click();
+    await selectLessonOutlineSection(page, 'Định dạng');
     assert.equal(await lessonBody(page).locator('script,img,svg,iframe,style').count(), 0);
-    await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await openStudyReader(page);
+    await page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true }).click();
     const rendered = page.locator('.lesson-rich-content');
     await rendered.locator('strong').waitFor();
     assert.equal(await rendered.locator('script,img,svg,iframe,style').count(), 0);

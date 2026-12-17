@@ -5,7 +5,8 @@ import "./style.css";
 const modules = [
   { id: "anatomy", title: "module.anatomy", description: "home.anatomy.description" },
   { id: "lessons", title: "module.lessons", description: "home.lessons.description" },
-  { id: "games", title: "module.games", description: "home.pending" },
+  { id: "quiz", title: "module.quiz", description: "home.quiz.description" },
+  { id: "radiology", title: "module.radiology", description: "home.pending" },
 ] as const;
 
 export function HomePage() {
@@ -19,11 +20,12 @@ export function HomePage() {
       </header>
       <nav className="home-modules" aria-label={t("home.modules.label")}>
         {modules.map(module => {
-          const available = module.id !== "games";
+          const available = module.id !== "radiology";
           const Card = available ? "a" : "div";
           return <Card key={module.id} className={`home-module home-module-${module.id}`} href={available ? `/${module.id}` : undefined} aria-disabled={available ? undefined : true} draggable={false}>
             <div className="home-module-art" aria-hidden="true">
-              <img src={`/home/${module.id}.png`} alt="" width={640} height={640} decoding="async" draggable={false} />
+              {available ? <img src={`/home/${module.id}.png`} alt="" width={640} height={640} decoding="async" draggable={false} />
+                : <LineIcon name="camera" size={24} />}
             </div>
             <div className="home-module-copy">
               <strong>{t(module.title)}</strong>

@@ -1,15 +1,3 @@
-export function lessonEditId(path: string) {
-  return /^\/lessons\/([a-z0-9]+(?:-[a-z0-9]+)*)\/edit\/?$/.exec(path)?.[1];
-}
+import { studyRoutes } from "../study/routes.ts";
 
-export function lessonEditPath(id: string) {
-  return `/lessons/${id}/edit`;
-}
-
-export function lessonViewId(path: string) {
-  return /^\/lessons\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(path)?.[1];
-}
-
-export function lessonViewPath(id: string) {
-  return `/lessons/${id}`;
-}
+export const { editId: lessonEditId, editPath: lessonEditPath, viewId: lessonViewId, viewPath: lessonViewPath } = studyRoutes("lessons");

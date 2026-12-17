@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createLesson, lessonModelRoot } from './lesson-editor-tools.mjs';
+import { createLesson, lessonModelRoot, selectLessonOutlineSection } from './lesson-editor-tools.mjs';
 
 export async function checkLessonModelRemoval(page) {
   await page.goto('/lessons');
@@ -18,7 +18,7 @@ export async function checkLessonModelRemoval(page) {
   const readyCanvas = page.locator('.lesson-editor > .model-canvas[aria-busy="false"]');
   await readyCanvas.waitFor();
   assert.equal(await page.locator('.lesson-editor .model-error').count(), 0, 'Both model roots should load before removal');
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Bones' }).click();
+  await selectLessonOutlineSection(page, 'Bones');
   await page.evaluate(async () => {
     const { getWasm } = await import('/src/core.ts');
     const { AnatomyViewer } = await getWasm();
@@ -58,7 +58,7 @@ export async function checkLessonModelRemoval(page) {
   } finally {
     await page.evaluate(() => window.lessonModelCheck.restore());
   }
-  await page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: 'Joints' }).click();
+  await selectLessonOutlineSection(page, 'Joints');
   await page.getByRole('button', { name: 'Thiết lập 3D', exact: true }).click();
   const settings = page.locator('.lesson-model-settings[data-open="true"]');
   await lessonModelRoot(settings, 'collection:df6cf17f3715fcc8').uncheck();

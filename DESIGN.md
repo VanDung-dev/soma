@@ -179,7 +179,7 @@ The current navigation selection uses `primary` text on `selected-bg`. The token
 
 ## Typography
 
-The interface uses `Lato, sans-serif`. The bundled Lato faces are 400 and 700. Selectors also request intermediate weights such as 600 and 650, which resolve against the available faces. `Merriweather, Georgia, serif` is declared as `--font-display` and currently has no consumer under `apps/web/src`.
+The interface uses `Lato, sans-serif`. The bundled Lato faces are 400 and 700. Selectors also request intermediate weights such as 600 and 650, which resolve against the available faces.
 
 Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px` tracking, then `26px` in the compact layout. The lesson library and Settings titles use `600 clamp(28px, 3vw, 40px)/1.15`. The anatomy description uses `14px/1.8`. The FPS readout and catalog count use tabular numerals. Settings applies the font size preference as UI zoom, with `10` as the default setting and compensation for the fixed shell chrome. [Font declarations](apps/web/src/fonts.css) · [UI zoom](apps/web/src/settings/font-size.ts)
 
@@ -194,11 +194,11 @@ Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px
 | Lesson library | The content is capped at `1200px`. The header pairs creation actions with the import zone. The card grid uses a `320px` minimum track when space allows and cards cap at `390px`. The header stacks and search fills its row at a container width of `700px` and below. |
 | Settings | The section list and content use a one to three column ratio. At a container width of `610px` and below, navigation moves above the content and uses two columns. At `172px` and below, navigation uses one column. |
 
-[Shell styles](apps/web/src/pages.css) · [Fixed scale](apps/web/src/fixed-ui-scale.css) · [Home](apps/web/src/home/style.css) · [Workspace](apps/web/src/pages/workspace.css) · [Anatomy](apps/web/src/anatomy/style.css) · [Library](apps/web/src/lessons/library/library.css) · [Settings](apps/web/src/settings/style.css)
+[Shell styles](apps/web/src/pages.css) · [Fixed scale](apps/web/src/fixed-ui-scale.css) · [Home](apps/web/src/home/style.css) · [Workspace](apps/web/src/pages/workspace.css) · [Anatomy](apps/web/src/anatomy/style.css) · [Library](apps/web/src/study/library.css) · [Settings](apps/web/src/settings/style.css)
 
 ## Elevation & Depth
 
-Depth comes mostly from surface steps and `1px` borders or inset shadows. The Home cards, workspace panels, and lesson cards use this treatment. The catalog tree adds a light `0 4px 12px` shadow at `.06` opacity. The central popover uses `0 16px 50px` at `.22`, and the expanded reference reader uses `0 28px 80px` at `.24` plus `0 4px 16px` at `.08`. Their tinted shadow color follows the effective theme. The lesson import drop overlay uses a translucent panel, a dashed accent border, and a `10px` backdrop blur while accepting a drag. [Shared surfaces](apps/web/src/style.css) · [Workspace surfaces](apps/web/src/pages/workspace.css) · [Expanded reader](apps/web/src/anatomy/style.css) · [Import overlay](apps/web/src/lessons/library/library.css)
+Depth comes mostly from surface steps and `1px` borders or inset shadows. The Home cards, workspace panels, and lesson cards use this treatment. The catalog tree adds a light `0 4px 12px` shadow at `.06` opacity. The central popover uses `0 16px 50px` at `.22`, and the expanded reference reader uses `0 28px 80px` at `.24` plus `0 4px 16px` at `.08`. Their tinted shadow color follows the effective theme. The lesson import drop overlay uses a translucent panel, a dashed accent border, and a `10px` backdrop blur while accepting a drag. [Shared surfaces](apps/web/src/style.css) · [Workspace surfaces](apps/web/src/pages/workspace.css) · [Expanded reader](apps/web/src/anatomy/style.css) · [Import overlay](apps/web/src/study/library.css)
 
 ## Shapes
 
@@ -224,7 +224,7 @@ Vietnamese is the default language. English is selectable in Settings. Shared in
 
 - **Shell and workspace.** `ModuleLayout` owns module navigation and host window controls. `WorkspaceLayout` and `WorkspaceMenu` are shared by study and lesson screens. [Module shell](apps/web/src/pages/module-layout.tsx) · [Workspace components](apps/web/src/pages/workspace-layout.tsx)
 - **Catalog and viewer.** Reuse the structure search and tree, viewer status and orientation controls, and the sidebar toggles. `LineIcon` uses an existing SVG set with a `14px` default and explicit `16px`, `18px`, and `24px` variants. [Catalog search](apps/web/src/catalog/structure-search.tsx) · [Structure tree](apps/web/src/catalog/structure-tree.tsx) · [Viewer styles](apps/web/src/viewer/style.css) · [Icons](apps/web/src/icons.tsx)
-- **Lessons.** The library card uses the shared cropped cover. Lesson cover and school logo use `21:9` and square frames respectively. Edit, Preview, and View share the media, title, school, author, and summary order through `LessonDetailsContent`. [Library](apps/web/src/lessons/library/library.tsx) · [Cover media](apps/web/src/lessons/shared/cover.tsx) · [Crop frames](apps/web/src/lessons/shared/image-crop.tsx) · [Shared details](apps/web/src/lessons/shared/details.tsx)
+- **Lessons.** The library card uses the shared cropped cover. Lesson cover and school logo use `21:9` and square frames respectively. Edit, Preview, and View share the media, title, school, author, and summary order through `LessonDetailsContent`. [Library](apps/web/src/study/library.tsx) · [Cover media](apps/web/src/study/cover.tsx) · [Crop frames](apps/web/src/study/image-crop.tsx) · [Shared details](apps/web/src/study/details-content.tsx)
 - **Settings and dialogs.** Reuse settings rows and options, the shared popover, and `AlertCard` for established message and dialog patterns. [Settings controls](apps/web/src/settings/controls.tsx) · [Popover](apps/web/src/popover-panel.tsx) · [Alert card](apps/web/src/pages/alert-card.tsx)
 
 ## Do's and Don'ts

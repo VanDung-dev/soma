@@ -2,6 +2,22 @@ use glam::Vec3;
 use renderer::{Bounds, Camera};
 
 #[test]
+fn structure_label_projects_with_the_camera_and_hides_behind_it() {
+    let mut camera = Camera::new(Bounds {
+        min: Vec3::splat(-1.0),
+        max: Vec3::splat(1.0),
+    });
+    let point = camera.target + Vec3::new(0.4, 0.2, 0.0);
+    let before = camera.screen_projection()(point).unwrap();
+    assert!(before[0] > 0.5 && before[1] < 0.5);
+    camera.rotate(1.0, -0.3).unwrap();
+    let project = camera.screen_projection();
+    let after = project(point).unwrap();
+    assert_ne!(before, after);
+    assert!(project(camera.eye() * 2.0 - camera.target).is_none());
+}
+
+#[test]
 fn viewport_alignment_moves_composition_without_changing_the_authored_pose() {
     let mut camera = Camera::new(Bounds {
         min: Vec3::splat(-1.0),

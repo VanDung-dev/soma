@@ -29,6 +29,7 @@ export class ViewerRuntime implements StudyViewer {
   private fpsStarted = 0;
   private fpsTimer = 0;
   private orientation: Float32Array | undefined;
+  private labelIds: string[] = [];
   private structureIds: string[] = [];
   private loadedModelIds = new Set<string>();
   private modelLoadError = false;
@@ -53,6 +54,7 @@ export class ViewerRuntime implements StudyViewer {
     background?: boolean;
     onFps?: (fps: number) => void;
     onOrientation?: (axes: Float32Array) => void;
+    onStructureLabels?: (ids: readonly string[], positions: Float32Array) => void;
     onHold?: (point: ViewerHold | null) => void;
     onSnap?: (id: string) => void;
   }) {
@@ -293,6 +295,9 @@ export class ViewerRuntime implements StudyViewer {
         } else if (this.viewer!.explosion_active()) {
           if (this.viewer!.render_study_explosion(now)) this.scheduleRender();
         } else this.viewer!.render();
+        if (this.labelIds.length) {
+          this.options.onStructureLabels?.(this.labelIds, this.viewer!.structure_label_positions(this.labelIds));
+        }
         if (this.options.onOrientation) {
           const axes = this.viewer!.camera_axes();
           if (!this.orientation || axes.some((value, index) => value !== this.orientation![index])) {
@@ -305,6 +310,11 @@ export class ViewerRuntime implements StudyViewer {
       } catch (cause) { this.fail(cause, "renderError"); }
     });
   };
+
+  setStructureLabels(ids: readonly string[]) {
+    this.labelIds = [...ids];
+    if (this.labelIds.length) this.scheduleRender();
+  }
 
   resize = () => {
     this.resizePending = true;

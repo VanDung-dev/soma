@@ -17,12 +17,50 @@ export async function chooseLessonImage(page, upload) {
 
 export async function createLesson(page) {
   await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await page.waitForURL(/\/lessons\/[a-z0-9]+$/);
+  await openStudyEditor(page);
   await page.waitForURL(/\/lessons\/[a-z0-9]+\/edit$/);
   return new URL(page.url()).pathname.split('/')[2];
 }
 
+export const studyEditSwitch = page => page.getByRole('switch', { name: 'Chỉnh sửa', exact: true });
+
+export async function openStudyEditor(page) {
+  await studyEditSwitch(page).and(page.locator('input:not(:checked)')).click();
+  await studyEditSwitch(page).and(page.locator('input:checked')).waitFor();
+}
+
+export async function openStudyReader(page, { save = false } = {}) {
+  await studyEditSwitch(page).and(page.locator('input:checked')).click();
+  if (save) await page.getByRole('button', { name: 'Lưu và thoát', exact: true }).click();
+  await studyEditSwitch(page).and(page.locator('input:not(:checked)')).waitFor();
+}
+
+export function setReadingProgress(page, lesson, position, read = lesson.steps.map(step => step.id)) {
+  return page.evaluate(({ id, position, read }) => {
+    localStorage.setItem(`soma.lesson-progress-v1:${id}`, JSON.stringify({ position, read, answers: {} }));
+  }, { id: lesson.id, position, read });
+}
+
 export async function addLessonSection(scope) {
   await scope.getByRole('button', { name: 'Thêm mục', exact: true }).click();
+}
+
+export const lessonOutlineToggle = page => page.locator('.study-outline-toggle');
+
+export async function openLessonOutline(page) {
+  const toggle = lessonOutlineToggle(page);
+  if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  const outline = page.locator('.lesson-outline-panel');
+  await outline.locator('.catalog-tree').waitFor();
+  await outline.evaluate(node => Promise.allSettled(node.getAnimations().map(animation => animation.finished)));
+  return outline;
+}
+
+export async function selectLessonOutlineSection(page, title) {
+  const outline = await openLessonOutline(page);
+  await outline.locator('.lesson-outline-row').filter({ hasText: title }).click();
+  await lessonOutlineToggle(page).and(page.locator('[aria-expanded="false"]')).waitFor();
 }
 
 export async function saveLessonDraft(page) {

@@ -2,8 +2,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 
-const READING_DURATION_MS: u32 = 15_000;
-
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Position {
@@ -63,6 +61,10 @@ pub enum Action {
     Jump {
         step_id: Option<String>,
     },
+    Advance {
+        step_id: String,
+        next_step_id: Option<String>,
+    },
     Finish,
     Read {
         step_id: String,
@@ -120,8 +122,6 @@ pub struct StepState {
 pub struct Playback<'a> {
     index: usize,
     complete: bool,
-    reading: bool,
-    reading_duration_ms: u32,
     read: bool,
     awaiting_answers: bool,
     next_locked: bool,
@@ -197,6 +197,15 @@ impl Progress {
         }
         self.position = match action {
             Action::Jump { step_id } => step_id.map(Position::Step),
+            Action::Advance {
+                step_id,
+                next_step_id,
+            } => {
+                if !self.read.contains(&step_id) {
+                    self.read.push(step_id);
+                }
+                Some(next_step_id.map_or(Position::Complete, Position::Step))
+            }
             Action::Finish => Some(Position::Complete),
             Action::Read { step_id } => {
                 if !self.read.contains(&step_id) {
@@ -288,11 +297,11 @@ impl Progress {
         Playback {
             index,
             complete,
-            reading: can_study && !complete && !current_read,
-            reading_duration_ms: READING_DURATION_MS,
             read: current_read,
             awaiting_answers: can_study && current.is_some_and(awaiting),
-            next_locked: locked(index + 1),
+            next_locked: !complete
+                && !preview
+                && current.is_some_and(|step| issues.contains(&step.id) || awaiting(step)),
             questions_only: current.is_some_and(|step| {
                 !step.has_question_ref() && step.mode.as_deref() == Some("questions")
             }),

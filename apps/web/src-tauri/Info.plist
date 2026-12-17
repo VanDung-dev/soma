@@ -4,5 +4,41 @@
 <dict>
     <key>NSCameraUsageDescription</key>
     <string>Soma uses the camera for optional hand controls. Video is processed on this device.</string>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key><string>Soma Lesson</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>CFBundleTypeIconFile</key><string>lesson-document.icns</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key><array><string>io.github.vandung-dev.soma.lesson</string></array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key><string>Soma Quiz</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>CFBundleTypeIconFile</key><string>quiz-document.icns</string>
+            <key>LSHandlerRank</key><string>Owner</string>
+            <key>LSItemContentTypes</key><array><string>io.github.vandung-dev.soma.quiz</string></array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key><string>io.github.vandung-dev.soma.lesson</string>
+            <key>UTTypeDescription</key><string>Soma Lesson</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+            <key>UTTypeIconFile</key><string>lesson-document.icns</string>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>somalesson</string></array></dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key><string>io.github.vandung-dev.soma.quiz</string>
+            <key>UTTypeDescription</key><string>Soma Quiz</string>
+            <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+            <key>UTTypeIconFile</key><string>quiz-document.icns</string>
+            <key>UTTypeTagSpecification</key>
+            <dict><key>public.filename-extension</key><array><string>somaquiz</string></array></dict>
+        </dict>
+    </array>
 </dict>
 </plist>

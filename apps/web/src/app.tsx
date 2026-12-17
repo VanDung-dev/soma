@@ -1,17 +1,21 @@
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { LanguageProvider } from "./i18n";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import { LanguageProvider, useLanguage } from "./i18n";
 import { HomePage } from "./home/page";
-import { GamesPage } from "./games/page";
+import { QuizPage } from "./quiz/page";
+import { quizEditId, quizViewId, quizViewPath } from "./quiz/routes";
 import { LessonsPage } from "./lessons/page";
-import { useLessonHostExit } from "./lessons/exit";
-import type { LessonExitGuard } from "./lessons/exit";
-import { lessonEditId, lessonViewId } from "./lessons/routes";
+import { useLessonHostExit } from "./study/exit";
+import type { LessonExitGuard } from "./study/exit";
+import { lessonEditId, lessonViewId, lessonViewPath } from "./lessons/routes";
+import { closeStudyFile, readStudyFile } from "./study/native-file";
+import type { NativeStudyFile, StudyFileRequest } from "./study/native-file";
 import { AnatomyPage } from "./anatomy/page";
 import "./viewer/style.css";
 import { ModuleLayout } from "./pages/module-layout";
 import { pageAtPath } from "./pages/routes";
 import { PageMessage } from "./pages/workspace-layout";
+import { AlertCard } from "./pages/alert-card";
 import { ThemeProvider } from "./theme";
 import { SettingsPage, settingsHref, settingsSectionAt, type SettingsSection } from "./settings/page";
 import { useFontSize } from "./settings/font-size";
@@ -20,7 +24,8 @@ import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphi
 import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
 import { shortcutAction } from "./shortcuts";
 
-const pages = { home: HomePage, anatomy: AnatomyPage, games: GamesPage };
+const pages = { home: HomePage, anatomy: AnatomyPage };
+const editorId = (path: string) => lessonEditId(path) ?? quizEditId(path);
 
 function afterLessonExit(guard: LessonExitGuard | undefined, proceed: () => void) {
   if (guard) void guard.confirmExit().then(allowed => { if (allowed) proceed(); });
@@ -34,7 +39,11 @@ function AppRoute() {
   const page = pageAtPath(path);
   const settings = page === "settings";
   const desktop = isTauri();
-  const editId = lessonEditId(path);
+  const { t } = useLanguage();
+  const editId = editorId(path);
+  const [openFile, setOpenFile] = useState<NativeStudyFile>();
+  const [cannotOpenFile, setCannotOpenFile] = useState<string>();
+  const activeFile = openFile?.id === (editId ?? lessonViewId(path) ?? quizViewId(path)) ? openFile : undefined;
   const lessonExit = useRef<LessonExitGuard>(null);
   const desktopSettingsFrom = useRef("/home");
   const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
@@ -47,7 +56,7 @@ function AppRoute() {
   useLessonHostExit(lessonExit, !!editId, desktop);
 
   function exitGuardFor(next: string) {
-    if (!editId || lessonEditId(next) === editId) return;
+    if (!editId || (pageAtPath(next) === page && editorId(next) === editId)) return;
     const guard = lessonExit.current;
     if (guard?.needsAttention()) return guard;
   }
@@ -106,6 +115,53 @@ function AppRoute() {
     if (!desktop && window.history.state?.settingsFrom) window.history.back();
     else goTo(desktop ? desktopSettingsFrom.current : "/home");
   };
+  const openNativeStudyFile = useEffectEvent(async (request: StudyFileRequest) => {
+    let opened = false;
+    try {
+      if (activeFile?.progress_id === request.progress_id) return;
+      const next = await readStudyFile(request);
+      if (lessonExit.current?.needsAttention() && !await lessonExit.current.confirmExit()) return;
+      const previous = openFile;
+      setOpenFile(next);
+      setCannotOpenFile(undefined);
+      goTo(next.variant === "quiz" ? quizViewPath(next.id) : lessonViewPath(next.id));
+      opened = true;
+      if (previous) void closeStudyFile(previous.id).catch(console.error);
+    } catch (error) {
+      console.error("Could not open the study file", error);
+      setCannotOpenFile(request.name);
+    } finally {
+      if (!opened) void closeStudyFile(request.id).catch(console.error);
+    }
+  });
+  useEffect(() => {
+    if (!desktop) return;
+    let active = true;
+    let draining = false;
+    let signalled = false;
+    async function drain() {
+      signalled = true;
+      if (draining) return;
+      draining = true;
+      try {
+        while (active && signalled) {
+          signalled = false;
+          const request = await invoke<StudyFileRequest | null>("next_study_file");
+          if (!request || !active) continue;
+          await openNativeStudyFile(request);
+          signalled = true;
+        }
+      } catch (error) {
+        console.error("Could not receive an open-file request", error);
+      } finally {
+        draining = false;
+      }
+    }
+    const onOpen = new Channel<void>();
+    onOpen.onmessage = () => { void drain(); };
+    void invoke("listen_for_study_files", { onOpen }).then(drain).catch(console.error);
+    return () => { active = false; };
+  }, [desktop]);
   const handleSettingsShortcut = useEffectEvent((event: KeyboardEvent) => {
     const action = shortcutAction(event);
     if (action !== "settings" || document.querySelector("dialog[open]")) return;
@@ -118,7 +174,7 @@ function AppRoute() {
     window.addEventListener("keydown", keyDown);
     return () => window.removeEventListener("keydown", keyDown);
   }, []);
-  const Page = page && page !== "lessons" && page !== "settings" ? pages[page] : null;
+  const Page = page === "home" || page === "anatomy" ? pages[page] : null;
   const navigate = (event: MouseEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -152,8 +208,14 @@ function AppRoute() {
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
-      : page === "lessons" ? <LessonsPage editId={editId} viewId={lessonViewId(path)} navigate={goTo} exitRef={lessonExit} />
+      : page === "lessons" ? <LessonsPage key={activeFile?.id} editId={editId} viewId={lessonViewId(path)} navigate={goTo} exitRef={lessonExit}
+        file={activeFile?.variant === "lesson" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "lesson" })} />
+      : page === "quiz" ? <QuizPage key={activeFile?.id} editId={editId} viewId={quizViewId(path)} navigate={goTo} exitRef={lessonExit}
+        file={activeFile?.variant === "quiz" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "quiz" })} />
+      : page === "radiology" ? <PageMessage title="module.radiology" description="radiology.unavailable" />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
+    {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
+      onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}
     </ModuleLayout>
   </CameraDevicesContext></GraphicsSettingsContext>;
 }

@@ -2,19 +2,23 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from './lesson-wasm.fixture.mjs';
 import { Catalog } from '../src/catalog/index.ts';
-import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/lessons/shared/contract.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../src/study/contract.ts';
 
 const text = en => ({ vi: '', en });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };
 
 test('progress WASM restores legacy progress, merges saved answers and isolates preview', () => {
   const steps = [{ id: 'intro', questions: [] }, { id: 'quiz', mode: 'questions', questions: [{ id: 'q', answerId: 'correct' }] }];
+  const fresh = initialize_lesson_progress('null', false);
+  assert.equal(lesson_playback(fresh, steps, [], false).nextLocked, false);
+  const advanced = update_lesson_progress(fresh, undefined, { kind: 'advance', stepId: 'intro', nextStepId: 'quiz' });
+  assert.deepEqual(JSON.parse(advanced), { position: 'quiz', read: ['intro'], answers: {} });
+  assert.equal(lesson_playback(advanced, steps, [], false).nextLocked, true);
   const saved = JSON.stringify({ position: 'removed', read: ['intro', 'quiz'], answers: {} });
   const current = initialize_lesson_progress(saved, false, undefined);
   const awaiting = lesson_playback(current, steps, [], false);
   assert.equal(awaiting.index, 1);
   assert.equal(awaiting.questionsOnly, true);
-  assert.equal(awaiting.readingDurationMs, 15000);
   assert.equal(awaiting.awaitingAnswers, true);
   assert.equal(awaiting.nextLocked, true);
   const answer = { kind: 'answer', stepId: 'quiz', questionId: 'q', answerId: 'correct', choiceId: 'wrong' };
@@ -33,7 +37,6 @@ test('progress WASM restores legacy progress, merges saved answers and isolates 
   const draftState = lesson_playback(preview, steps, ['quiz'], true);
   assert.equal(draftState.index, 1);
   assert.equal(draftState.nextLocked, false);
-  assert.equal(draftState.reading, false);
   assert.deepEqual(draftState.correctQuestions, []);
   const answered = update_lesson_progress(preview, undefined, { ...answer, choiceId: 'correct' });
   assert.deepEqual(lesson_playback(answered, steps, [], true).correctQuestions, ['q']);
@@ -48,7 +51,7 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   assert.deepEqual(readLesson(lesson), lesson, 'Question-only steps need no instructions or model');
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('questions.lesson.br', pack.export());
+    const reopened = LessonPackage.open('questions.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const questions of [[], [question, question], [{ ...question, prompt: text('') }], [{ ...question, choices: question.choices.slice(0, 1) }],
@@ -78,7 +81,7 @@ test('multiple correct answers survive archive round trips and must reference di
   assert.deepEqual(readLesson(lesson), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('multi.lesson.br', pack.export());
+    const reopened = LessonPackage.open('multi.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const invalid of [{ ...question, answerIds: ['a', 'a'] }, { ...question, answerIds: ['a', 'missing'] },
@@ -102,7 +105,7 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
   assert.deepEqual(readLesson(lesson).steps[0], step);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('whitespace.lesson.br', pack.export());
+    const reopened = LessonPackage.open('whitespace.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
   } finally { pack.free(); }
   const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
@@ -186,7 +189,7 @@ test('lesson setup preserves its scene before any steps exist and validates scen
   assert.deepEqual(readLesson(JSON.parse(JSON.stringify(lesson)), true), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const imported = LessonPackage.open('setup.lesson.br', pack.export());
+    const imported = LessonPackage.open('setup.somalesson', pack.export());
     try { assert.deepEqual(JSON.parse(imported.lesson_json()), lesson); }
     finally { imported.free(); }
   } finally { pack.free(); }

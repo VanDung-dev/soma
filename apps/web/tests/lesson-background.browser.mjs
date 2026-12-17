@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
-import { addLessonSection, savedLesson, selectLessonModel } from './lesson-editor-tools.mjs';
+import { addLessonSection, savedLesson, selectLessonModel, selectLessonOutlineSection, createLesson } from './lesson-editor-tools.mjs';
 
 export async function checkLessonBackground(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/lessons');
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await createLesson(page);
   await page.getByLabel('Tên bài học', { exact: true }).fill('Nền liên tục');
   const canvas = page.locator('.lesson-editor > .model-canvas canvas');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
@@ -55,9 +55,8 @@ export async function checkLessonBackground(page) {
     };
     window.restoreBackgroundViewer = () => { proto.apply_study_scene = original; proto.reframe = reframe; proto.finish_reconstruction = finish; proto.render = render; };
   });
-  const outline = page.locator('#lesson-author-outline');
-  const details = () => outline.getByRole('button', { name: 'Thông tin bài học', exact: true }).click();
-  const step = () => outline.locator('.lesson-outline-row').filter({ hasText: 'Bước đầu tiên' }).click();
+  const details = () => selectLessonOutlineSection(page, 'Thông tin bài học');
+  const step = () => selectLessonOutlineSection(page, 'Bước đầu tiên');
   try {
     await details();
     await page.getByLabel('Tên bài học', { exact: true }).waitFor();

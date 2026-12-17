@@ -1,6 +1,6 @@
 use crate::storage::{read_file, write_file, write_file_with_overwrite};
 use catalog::lesson::{self, IMAGE_LIMIT, JSON_LIMIT};
-use content::lessons::{check_file, check_image_collection, image_info};
+use content::lessons::{check_file, check_image_collection, image_info, study_file_extension};
 use percent_encoding::percent_decode_str;
 use sha2::{Digest, Sha256};
 use std::{
@@ -412,31 +412,25 @@ pub async fn export_lesson_file(window: Window, request: Request<'_>) -> Result<
         }
     };
     check_file(&filename, bytes.len())?;
+    let extension = study_file_extension(&filename)?;
     let Some(path) = window
         .dialog()
         .file()
         .set_parent(&window)
         .set_file_name(filename.into_owned())
-        .add_filter("Soma (.lesson.br)", &["br"])
+        .add_filter(format!("Soma (.{extension})"), &[extension])
         .blocking_save_file()
     else {
         return Ok(());
     };
     let mut path = path.into_path().map_err(message)?;
     let chosen = path.file_name().ok_or("Missing lesson filename")?;
-    let lower = chosen.to_string_lossy().to_ascii_lowercase();
-    let has_suffix = lower.ends_with(".lesson.br");
+    let has_suffix = path
+        .extension()
+        .is_some_and(|value| value.eq_ignore_ascii_case(extension));
     if !has_suffix {
-        let mut name = if lower.ends_with(".br") {
-            path.file_stem().unwrap_or(chosen).to_os_string()
-        } else {
-            chosen.to_os_string()
-        };
-        name.push(if lower.ends_with(".lesson") {
-            ".br"
-        } else {
-            ".lesson.br"
-        });
+        let mut name = chosen.to_os_string();
+        name.push(format!(".{extension}"));
         path.set_file_name(name);
     }
     write_file_with_overwrite(&path, &bytes, has_suffix).map_err(message)

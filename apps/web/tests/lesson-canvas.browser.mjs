@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { savedLesson } from './lesson-editor-tools.mjs';
+import { lessonOutlineToggle, openLessonOutline, savedLesson, selectLessonOutlineSection, openStudyReader } from './lesson-editor-tools.mjs';
 
 export async function checkLessonCanvas(page) {
   const text = vi => ({ vi, en: vi });
@@ -35,7 +35,7 @@ export async function checkLessonCanvas(page) {
   const modelSettings = page.locator('#lesson-model-settings');
   const openModelSettings = page.locator('#lesson-author-writing').getByRole('button', { name: 'Thiết lập 3D', exact: true });
   const slider = modelSettings.getByRole('slider', { name: 'Mức độ tách', exact: true });
-  const choose = title => page.locator('#lesson-author-outline .lesson-outline-row').filter({ hasText: title }).click();
+  const choose = title => selectLessonOutlineSection(page, title);
   const settled = () => page.waitForFunction(() => window.lessonCanvasViewer && !window.lessonCanvasViewer.advance_camera(performance.now()));
   const pose = () => page.evaluate(() => window.lessonCanvasViewer.camera_pose());
   const saved = () => savedLesson(page, 'canvas-consistency');
@@ -207,13 +207,17 @@ export async function checkLessonCanvas(page) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
       await geometry();
-      const outline = await page.locator('#lesson-author-outline').boundingBox();
       const model = await region.boundingBox();
-      assert(width === 1440 ? outline.x + outline.width <= model.x : outline.y + outline.height <= model.y,
-        'The outline stays outside the model pane at every width');
+      const outline = await openLessonOutline(page);
+      const panel = await outline.boundingBox();
+      assert(panel.x < model.x + model.width && panel.x + panel.width > model.x, 'The outline overlays the model area');
+      assert.deepEqual(await region.boundingBox(), model, 'Opening the outline leaves the model bounds fixed');
+      await lessonOutlineToggle(page).click();
+      await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+      assert.deepEqual(await region.boundingBox(), model, 'Closing the outline leaves the model bounds fixed');
       assert(await page.evaluate(() => window.lessonCanvasElement === document.querySelector('.lesson-editor > .model-canvas canvas')));
     }
-    await page.getByRole('button', { name: 'Xem trước', exact: true }).click();
+    await openStudyReader(page);
     await page.locator('.lesson-player .model-canvas[aria-busy="false"]').waitFor();
     assert.equal(await page.locator('.lesson-player .explode-control, .lesson-player .structure-search').count(), 0);
     assert.deepEqual((await saved()).steps[0], authored);

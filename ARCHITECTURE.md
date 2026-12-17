@@ -5,14 +5,16 @@
 | Location | Responsibility |
 | --- | --- |
 | `crates/core` | Shared catalog types and validation, lesson validation, edit rules and progress. The Rust library is named `catalog`. |
-| `crates/content` | Catalog queries and indexes, model metadata, lesson drafts and `.lesson.br` packages. Exposes the content WASM module. |
+| `crates/content` | Catalog queries and indexes, model metadata, study drafts and `.somalesson` and `.somaquiz` packages. Exposes the content WASM module. |
 | `crates/renderer` | Geometry, camera, gesture interpretation, animation and transforms. |
 | `crates/wasm` | Browser viewer bindings, WebGL rendering and GPU resources. Uses `renderer`. |
 | `apps/web/src/app.tsx`, `apps/web/src/pages/`, `apps/web/src/settings/` | Routing, workspace layout, desktop window controls and shared preferences. |
 | `apps/web/src/catalog/` | TypeScript catalog adapter, structure search and tree shared by Anatomy and the lesson editor. |
 | `apps/web/src/viewer/` | Shared `StudySession`, `ViewerRuntime`, model loading and viewer controls. |
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
-| `apps/web/src/lessons/` | Lesson library, editor, player and host integration for drafts and archives. |
+| `apps/web/src/lessons/` | Lesson library, editor, player and reading progress. |
+| `apps/web/src/quiz/` | Quiz library, editor, player and question progress. |
+| `apps/web/src/study/` | Shared project shell, library, editor and reader layout, image processing and draft storage, archive worker, and 3D view for Lessons and Quiz. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
@@ -23,7 +25,7 @@ The content and viewer WASM modules initialize independently in `apps/web/src/co
 
 ```text
 Anatomy and lesson editor → Catalog adapter → content WASM → core
-Anatomy and Lessons → StudySession → ViewerRuntime → viewer WASM → renderer
+Anatomy, Lessons and Quiz → StudySession → ViewerRuntime → viewer WASM → renderer
 Camera → MediaPipe worker → HandGestureController → StudySession
 ```
 
@@ -41,11 +43,11 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 - Hand controls are opt-in and pause when the workspace loses focus, is hidden or enters separation.
 - Manual separation and automatic explosion are mutually exclusive. Rust restores moved parts.
 
-## Lesson editor
+## Study editor and reader
 
-- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/lessons/shared/details.tsx) · [Details editor](apps/web/src/lessons/editor/details.tsx)
-- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/lessons/editor/cover-editor.tsx) · [Editor styles](apps/web/src/lessons/editor/cover-editor.css)
-- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/lessons/shared/cover.tsx) · [Shared styles](apps/web/src/lessons/style.css)
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/details-content.tsx) · [Details editor](apps/web/src/study/details-editor.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/cover-editor.tsx) · [Editor styles](apps/web/src/study/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/cover.tsx) · [Shared styles](apps/web/src/study/cover.css)
 
 ## Lesson storage and sharing
 
@@ -54,9 +56,11 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 | Web | Metadata in `localStorage`. Referenced HTML, scene and question tables, and images in IndexedDB. | Browser download |
 | Tauri | Drafts and resources under `lessons/` in app data. | Native save dialog |
 
-Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM for `.lesson.br` import and export. On import, Rust deduplicates images, rewrites references and chooses which files to write.
+Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM to read and write `.somalesson` and `.somaquiz` packages. On library import, Rust deduplicates images, rewrites references and chooses which files to write. On macOS and Windows, opening an associated file starts a separate document session. Saving replaces the original package if its contents still match the last version read by Soma.
 
 Rust owns lesson validation, scene and question edit rules, progress and draft preparation. TypeScript owns editor interaction, browser timers, sanitization and web storage. The reader stores progress in `localStorage` on both hosts. Learner controls affect the live viewer while authored scenes remain part of the saved lesson.
+
+Quiz uses the same draft and archive format with `kind: "quiz"` and the `.somaquiz` extension. Quiz attempts have their own progress keys. When an older lesson contains questions, Soma copies its question sections and referenced images into a separate quiz draft. The original draft is kept, and Lessons projects its reading sections for playback and export.
 
 ## Validation
 

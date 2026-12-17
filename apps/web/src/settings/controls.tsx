@@ -29,12 +29,12 @@ export function SettingsOptions<T extends string | number>({ id, label, labelId 
   </SettingsRow>;
 }
 
-export function SettingsSwitch({ id, label, checked, disabled, onChange }: {
-  id: string; label: string; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void;
+export function SettingsSwitch({ id, label, checked, disabled, className, role, onChange }: {
+  id: string; label: string; checked: boolean; disabled?: boolean; className?: string; role?: "switch"; onChange: (checked: boolean) => void;
 }) {
-  return <SettingsRow label={label} htmlFor={id}>
+  return <SettingsRow label={label} htmlFor={id} className={className}>
     <span className="settings-switch-control">
-      <input id={id} className="settings-switch" type="checkbox" checked={checked} disabled={disabled}
+      <input id={id} className="settings-switch" type="checkbox" role={role} checked={checked} disabled={disabled}
         onChange={event => onChange(event.currentTarget.checked)} />
       <span className="camera-mode-switch" aria-hidden="true" />
     </span>

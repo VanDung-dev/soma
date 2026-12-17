@@ -5,6 +5,7 @@ mod lessons;
 mod models;
 mod settings;
 mod storage;
+mod study_files;
 mod update_releases;
 mod updater;
 mod wikipedia;
@@ -227,6 +228,7 @@ fn main() -> Result<(), tauri::Error> {
 
     builder
         .manage(ExitRequests::default())
+        .manage(study_files::StudyFiles::default())
         .manage(updater::UpdateState::default())
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event
@@ -262,9 +264,19 @@ fn main() -> Result<(), tauri::Error> {
             lessons::list_lesson_images,
             lessons::get_lesson_image,
             lessons::put_lesson_image,
+            study_files::listen_for_study_files,
+            study_files::next_study_file,
+            study_files::read_study_file,
+            study_files::save_study_file,
+            study_files::close_study_file,
         ])
         .setup(|app| {
             app.manage(wikipedia::Proxy::start());
+            #[cfg(not(target_os = "macos"))]
+            study_files::enqueue(
+                app.handle(),
+                std::env::args_os().skip(1).map(std::path::PathBuf::from),
+            );
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             if let Some(window) = app.get_webview_window("main") {
                 window_minimum::configure(&window);
@@ -280,5 +292,14 @@ fn main() -> Result<(), tauri::Error> {
             }
             Ok(())
         })
-        .run(context)
+        .build(context)?
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                study_files::enqueue(app, urls.iter().filter_map(|url| url.to_file_path().ok()));
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
+    Ok(())
 }

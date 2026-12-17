@@ -108,19 +108,6 @@ impl AnatomyViewer {
         self.focus_ids(&ids, [left, top, width, height])
     }
 
-    pub fn focus_animated(
-        &mut self,
-        ids_json: JsValue,
-        left: f32,
-        top: f32,
-        width: f32,
-        height: f32,
-        now: f64,
-    ) -> Result<(), JsValue> {
-        let ids: Vec<String> = super::util::read(ids_json)?;
-        self.focus_with_transition(&ids, [left, top, width, height], Some(now))
-    }
-
     pub fn reframe(&mut self, left: f32, top: f32, width: f32, height: f32) -> Result<(), JsValue> {
         self.cancel_camera_transition();
         if self.exploding {
