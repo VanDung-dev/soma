@@ -77,6 +77,9 @@ impl AnatomyViewer {
             gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
         }
         self.draw_pass(picking, false);
+        if !picking {
+            self.draw_axial_plane();
+        }
         if !picking && (!self.scene.selected.is_empty() || !self.selection.is_empty()) {
             self.draw_outline();
         }

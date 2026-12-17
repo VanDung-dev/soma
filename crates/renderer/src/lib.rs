@@ -1,3 +1,4 @@
+mod axial;
 mod camera;
 mod explosion;
 mod geometry;
@@ -8,6 +9,7 @@ mod reconstruction;
 mod scene;
 mod separation;
 
+pub use axial::{AxialFrame, AxialImage, AxialSurface};
 pub use camera::{Camera, CameraPose};
 pub use explosion::Explosion;
 pub use geometry::{Bounds, Primitive};
