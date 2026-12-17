@@ -19,7 +19,10 @@ fn document_extensions_match_the_archived_kind() {
         (quiz, "somaquiz", "somalesson"),
     ] {
         assert!(lesson::filename(&document, "vi").ends_with(&format!(".{extension}")));
-        let bytes = Package::new(&document.to_string()).unwrap().export().unwrap();
+        let bytes = Package::new(&document.to_string())
+            .unwrap()
+            .export()
+            .unwrap();
         let name = format!("document.{}", extension.to_ascii_uppercase());
         assert_eq!(Package::open(&name, &bytes).unwrap().lesson, document);
         assert!(Package::open(&format!("document.{other}"), &bytes).is_err());

@@ -425,7 +425,9 @@ pub async fn export_lesson_file(window: Window, request: Request<'_>) -> Result<
     };
     let mut path = path.into_path().map_err(message)?;
     let chosen = path.file_name().ok_or("Missing lesson filename")?;
-    let has_suffix = path.extension().is_some_and(|value| value.eq_ignore_ascii_case(extension));
+    let has_suffix = path
+        .extension()
+        .is_some_and(|value| value.eq_ignore_ascii_case(extension));
     if !has_suffix {
         let mut name = chosen.to_os_string();
         name.push(format!(".{extension}"));

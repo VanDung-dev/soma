@@ -273,7 +273,10 @@ fn main() -> Result<(), tauri::Error> {
         .setup(|app| {
             app.manage(wikipedia::Proxy::start());
             #[cfg(not(target_os = "macos"))]
-            study_files::enqueue(app.handle(), std::env::args_os().skip(1).map(std::path::PathBuf::from));
+            study_files::enqueue(
+                app.handle(),
+                std::env::args_os().skip(1).map(std::path::PathBuf::from),
+            );
             #[cfg(any(target_os = "macos", target_os = "windows"))]
             if let Some(window) = app.get_webview_window("main") {
                 window_minimum::configure(&window);
