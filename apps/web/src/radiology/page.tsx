@@ -1,69 +1,124 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { desktopPanelQuery } from "../anatomy/layout";
 import { useCatalog } from "../catalog/use-catalog";
 import { useLanguage } from "../i18n";
-import { LineIcon } from "../icons";
-import { WorkspaceMenu } from "../pages/workspace-layout";
+import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
+import { SettingsSwitch } from "../settings/controls";
 import type { AxialSnapshot } from "../viewer/contracts";
-import { RadiologyModel, type RadiologyControls } from "./model";
 import { brainSeries } from "./brain-series";
+import { RadiologyModel, type RadiologyControls } from "./model";
 import "./style.css";
 
+type Panel = "scan" | "tools";
+
 export function RadiologyPage() {
-  const { t } = useLanguage();
-  const [opened, setOpened] = useState(false);
-  const hasOpened = useRef(false);
-  const card = useRef<HTMLButtonElement>(null);
-
-  useLayoutEffect(() => {
-    if (!opened && hasOpened.current) card.current?.focus();
-  }, [opened]);
-
-  if (opened) return <BrainViewer onClose={() => setOpened(false)} />;
-
-  return <main className="radiology-page" aria-labelledby="radiology-title">
-    <div className="radiology-content radiology-library">
-      <h1 id="radiology-title">{t("module.radiology")}</h1>
-      <button type="button" className="radiology-card workspace-panel-surface" ref={card} onClick={() => {
-        hasOpened.current = true;
-        setOpened(true);
-      }}>
-        <span className="radiology-card-art"><LineIcon name="camera" size={24} /></span>
-        <span className="radiology-card-copy">
-          <strong>{t(brainSeries.title)}</strong>
-          <LineIcon name="arrow-small-right" size={18} />
-        </span>
-      </button>
-    </div>
-  </main>;
-}
-
-function BrainViewer({ onClose }: { onClose: () => void }) {
   const { language, t } = useLanguage();
   const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
   const [slice, setSlice] = useState<AxialSnapshot>();
-  const heading = useRef<HTMLHeadingElement>(null);
+  const [desktop, setDesktop] = useState(() => globalThis.window?.matchMedia?.(desktopPanelQuery).matches ?? true);
+  const [panels, setPanels] = useState({ scan: true, tools: true });
+  const [compactPanel, setCompactPanel] = useState<Panel | null>("scan");
   const capture = useRef<HTMLCanvasElement>(null);
   const controls = useRef<RadiologyControls>(null);
+  const scanToggle = useRef<HTMLButtonElement>(null);
+  const toolsToggle = useRef<HTMLButtonElement>(null);
+  const scanOpen = desktop ? panels.scan : compactPanel === "scan";
+  const toolsOpen = desktop ? panels.tools : compactPanel === "tools";
+  const markers = slice?.markers.map(([id, point]) => ({ id, point, detail: catalog?.detail(id) })) ?? [];
   const position = slice?.position;
-  const markers = slice?.markers ?? [];
+  const otherLanguage = language === "vi" ? "en" : "vi";
 
-  useLayoutEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const media = window.matchMedia(desktopPanelQuery);
+    const update = () => setDesktop(media.matches);
+    media.addEventListener("change", update);
+    update();
+    return () => media.removeEventListener("change", update);
+  }, []);
 
-  function label(id: string) {
-    return catalog?.detail(id)?.names[language] ?? id;
+  function togglePanel(panel: Panel) {
+    if (desktop) setPanels(current => ({ ...current, [panel]: !current[panel] }));
+    else setCompactPanel(current => current === panel ? null : panel);
+  }
+
+  function dismissPanel(event: KeyboardEvent<HTMLElement>, panel: Panel) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    togglePanel(panel);
+    (panel === "scan" ? scanToggle : toolsToggle).current?.focus();
   }
 
   function select(id: string) {
     controls.current?.({ kind: "select", id });
   }
 
-  return <main className="radiology-page" aria-labelledby="radiology-study-title">
-    <div className="radiology-content radiology-study">
-      <WorkspaceMenu layout="inline" navigation={<button type="button" className="controls-info radiology-back" onClick={onClose}
-        aria-label={t("radiology.backToLibrary")} title={t("radiology.backToLibrary")}><LineIcon name="arrow-small-left" size={18} /></button>}
-        title={<h1 className="app-menu-title" id="radiology-study-title" ref={heading} tabIndex={-1}>{t(brainSeries.title)}</h1>}
-        actions={null} />
-      <section className="radiology-panel radiology-position workspace-panel-surface">
+  return <WorkspaceLayout className="radiology-workspace" data-scan={scanOpen} data-tools={toolsOpen}>
+    <WorkspaceMenu
+      navigation={<SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
+        name={t("radiology.ctImage")} onToggle={() => togglePanel("scan")} />}
+      title={<h1 className="app-menu-title" id="radiology-study-title">{t(brainSeries.title)}</h1>}
+      actions={<SidebarToggle ref={toolsToggle} controls="radiology-tools-panel" expanded={toolsOpen}
+        name={t("radiology.tools")} onToggle={() => togglePanel("tools")} />} />
+
+    <main className="radiology-stage" aria-labelledby="radiology-study-title">
+      {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} />
+        : <div className="model-focus-frame radiology-focus-frame">
+          <div className="model-hud">
+            {failed ? <><p className="model-status model-error" role="alert">{t("app.startup.error.title")}</p>
+              <button type="button" className="alert-card-button radiology-retry" onClick={retry}>{t("app.reload")}</button></>
+              : <p className="model-status" role="status">{t("app.startup.loading")}</p>}
+          </div>
+        </div>}
+    </main>
+
+    <aside id="radiology-scan-panel" className="radiology-panel radiology-scan-panel workspace-panel-surface" hidden={!scanOpen}
+      aria-labelledby="radiology-image-title" onKeyDown={event => dismissPanel(event, "scan")}>
+      <header className="catalog-heading"><h2 id="radiology-image-title">{t("radiology.ctImage")}</h2></header>
+      <div className="radiology-scan">
+        <canvas ref={capture} role="img" aria-label={t("radiology.ctImage")} aria-busy={!slice && !failed} onClick={event => {
+          if (!slice) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          controls.current?.({ kind: "pick", x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height });
+        }} />
+        <span className="radiology-side radiology-side-right">{t("radiology.right")}</span>
+        <span className="radiology-side radiology-side-left">{t("radiology.left")}</span>
+        {markers.map(({ id, point: [x, y], detail }, index) => <button key={id} type="button" className="radiology-pin"
+          style={{ left: x + "%", top: y + "%" }} aria-pressed={slice?.selected === id}
+          aria-label={detail?.names[language] ?? id} title={detail?.names[language] ?? id} onClick={() => select(id)}>{index + 1}</button>)}
+      </div>
+      <header className="catalog-heading radiology-structures-heading">
+        <h3 id="radiology-structures-title">{t("radiology.structures")}</h3>
+        {slice && <span>{t("radiology.markerCount", { count: markers.length })}</span>}
+      </header>
+      <div className="catalog-tree radiology-structure-list" aria-labelledby="radiology-structures-title">
+        {markers.length > 0 ? <ul className="radiology-structures">
+          {markers.map(({ id, detail }, index) => {
+            const name = detail?.names[language] ?? id;
+            const secondary = detail?.names[otherLanguage];
+            const latin = detail?.latin;
+            return <li key={id}>
+              <button type="button" aria-pressed={slice?.selected === id} onClick={() => select(id)}>
+                <span className="radiology-structure-number" aria-hidden="true">{index + 1}</span>
+                <span className="radiology-structure-names">
+                  <strong>{name}</strong>
+                  {secondary && secondary !== name && <span lang={otherLanguage}>{secondary}</span>}
+                  {latin && latin !== name && latin !== secondary && <span className="latin-name" lang="la">{latin}</span>}
+                </span>
+              </button>
+            </li>;
+          })}
+        </ul> : slice && <p className="radiology-note">{t("radiology.noMarkers")}</p>}
+      </div>
+      <div className="model-credit radiology-credit">
+        <span>{t("radiology.educational")}</span>
+        <a href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer">{t("credit.summary")}</a>
+      </div>
+    </aside>
+
+    <aside id="radiology-tools-panel" className="radiology-panel radiology-tools-panel workspace-panel-surface" hidden={!toolsOpen}
+      aria-labelledby="radiology-tools-title" onKeyDown={event => dismissPanel(event, "tools")}>
+      <header className="catalog-heading"><h2 id="radiology-tools-title">{t("radiology.tools")}</h2></header>
+      <div className="radiology-position">
         <div className="radiology-position-label">
           <label htmlFor="radiology-position">{t("radiology.slicePosition")}</label>
           <output htmlFor="radiology-position">{position === undefined ? "—" : position + "%"}</output>
@@ -71,42 +126,17 @@ function BrainViewer({ onClose }: { onClose: () => void }) {
         <input id="radiology-position" type="range" min="0" max="100" step="1" value={position ?? 0} disabled={!slice}
           onChange={event => controls.current?.({ kind: "position", position: event.currentTarget.valueAsNumber })} />
         <div className="radiology-position-ends"><span>{t("radiology.superior")}</span><span>{t("radiology.inferior")}</span></div>
-      </section>
-      <div className="radiology-comparison">
-        <section className="radiology-panel workspace-panel-surface" aria-labelledby="radiology-image-title">
-          <h2 id="radiology-image-title">{t("radiology.ctImage")}</h2>
-          <div className="radiology-scan">
-            <canvas ref={capture} role="img" aria-label={t("radiology.ctImage")} aria-busy={!slice && !failed} onClick={event => {
-              if (!slice) return;
-              const box = event.currentTarget.getBoundingClientRect();
-              controls.current?.({ kind: "pick", x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height });
-            }} />
-            <span className="radiology-side radiology-side-right">{t("radiology.right")}</span>
-            <span className="radiology-side radiology-side-left">{t("radiology.left")}</span>
-            {markers.map(([id, [x, y]], index) => <button key={id} type="button" className="radiology-pin"
-              style={{ left: x + "%", top: y + "%" }} aria-pressed={slice?.selected === id}
-              aria-label={label(id)} title={label(id)} onClick={() => select(id)}>{index + 1}</button>)}
-          </div>
-        </section>
-        <section className="radiology-panel workspace-panel-surface" aria-labelledby="radiology-model-title">
-          <h2 id="radiology-model-title">{t("radiology.model")}</h2>
-          {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} />
-            : <div className="radiology-model-stage radiology-stage-message" aria-busy={!failed}>
-              {failed ? <><p role="alert">{t("app.startup.error.title")}</p><button type="button" className="alert-card-button" onClick={retry}>{t("app.reload")}</button></>
-                : <p role="status">{t("app.startup.loading")}</p>}
-            </div>}
-          {markers.length > 0 && <ul className="radiology-structures" aria-label={t("radiology.structures")}>
-            {markers.map(([id], index) => <li key={id}>
-              <button type="button" aria-pressed={slice?.selected === id} onClick={() => select(id)}>
-                <span aria-hidden="true">{index + 1}</span>{label(id)}
-              </button>
-            </li>)}
-          </ul>}
-        </section>
       </div>
-      <p className="radiology-credit"><span>{t("radiology.educational")}</span>
-        <a href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer">{t("credit.summary")}</a>
-      </p>
-    </div>
-  </main>;
+      <div className="radiology-tool">
+        <SettingsSwitch id="radiology-clip" role="switch" label={t("radiology.clip")} checked={slice?.clipped ?? false}
+          disabled={!slice} onChange={clipped => controls.current?.({ kind: "tools", clipped, focused: slice?.focused ?? false })} />
+        <p>{t("radiology.clipHint")}</p>
+      </div>
+      <div className="radiology-tool">
+        <SettingsSwitch id="radiology-focus" role="switch" label={t("radiology.focus")} checked={slice?.focused ?? false}
+          disabled={!slice?.selected} onChange={focused => controls.current?.({ kind: "tools", clipped: slice?.clipped ?? false, focused })} />
+        <p>{t(slice?.selected ? "radiology.focusHint" : "radiology.focusUnavailable")}</p>
+      </div>
+    </aside>
+  </WorkspaceLayout>;
 }

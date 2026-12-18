@@ -12,8 +12,9 @@ export type CameraPose = {
 
 export type SceneView = { camera: CameraPose; explosion: number };
 
-export type AxialSnapshot = { position: number; selected: string; markers: [id: string, point: [x: number, y: number]][] };
+export type AxialSnapshot = { position: number; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][] };
 export type AxialCommand = { kind: "finish" } | { kind: "position"; position: number } | { kind: "select"; id: string }
+  | { kind: "tools"; clipped: boolean; focused: boolean }
   | { kind: "pick"; x: number; y: number; width: number; height: number };
 export type VisibilityUpdate = { change: "replace" | "show" | "hide"; ids: string[] };
 

@@ -331,6 +331,7 @@ export class ViewerRuntime implements StudyViewer {
           break;
         case "position": snapshot = viewer.set_axial_position(command.position); break;
         case "select": snapshot = viewer.select_axial_structure(command.id); break;
+        case "tools": snapshot = viewer.set_axial_tools(command.clipped, command.focused); break;
         case "pick": snapshot = viewer.pick_axial(command.x, command.y, command.width, command.height); break;
       }
     });

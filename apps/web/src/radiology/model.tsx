@@ -3,6 +3,7 @@ import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
 import type { AxialCommand, AxialSnapshot } from "../viewer/contracts";
+import { viewportInFrame } from "../viewer/layout";
 import { ViewerOrientation, type OrientationAxesHandle } from "../viewer/orientation-axes";
 import { ViewerRuntime } from "../viewer/runtime";
 import { StudySession } from "../viewer/session";
@@ -23,6 +24,7 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
   const [scene, setScene] = useState<"loading" | "ready" | "failed">("loading");
   const [fps, setFps] = useState(0);
   const host = useRef<HTMLDivElement>(null);
+  const focusFrame = useRef<HTMLDivElement>(null);
   const orientation = useRef<OrientationAxesHandle>(null);
   const runtime = useRef<ViewerRuntime>(null);
   const session = useMemo(() => new StudySession(catalog), [catalog]);
@@ -42,12 +44,13 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
 
   useEffect(() => {
     const element = host.current;
+    const frame = focusFrame.current;
     const image = capture.current;
-    if (!element || !image) return;
+    if (!element || !frame || !image) return;
     let active = true;
     const viewer = new ViewerRuntime(element, {
-      viewport: () => [0.08, 0.08, 0.84, 0.84],
-      viewportElement: element,
+      viewport: () => viewportInFrame(element, frame),
+      viewportElement: frame,
       onState: session.updateViewer,
       onPick: id => { send({ kind: "select", id }); },
       onOrientation: axes => orientation.current?.update(axes),
@@ -75,11 +78,15 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
 
   useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
 
-  return <div className="radiology-model-stage">
-    <div className="model-canvas" ref={host} aria-busy={busy} />
-    <ViewerOrientation orientation={orientation} showAxes={graphics.showAxes} disabled={!ready}
-      fps={graphics.showFps ? fps : undefined} onControl={session.control} />
-    {(state.error || busy) && <ViewerStatusNotice state={state} totalSystems={brainSeries.modelIds.length} />}
-    {scene === "failed" && !state.error && <p className="model-status model-error" role="alert">{t("viewer.error.process")}</p>}
-  </div>;
+  return <>
+    <div className="model-canvas" ref={host} aria-label={t("radiology.model")} aria-busy={busy} />
+    <div className="model-focus-frame radiology-focus-frame" ref={focusFrame}>
+      <ViewerOrientation orientation={orientation} showAxes={graphics.showAxes} disabled={!ready}
+        fps={graphics.showFps ? fps : undefined} onControl={session.control} />
+      {(state.error || busy || scene === "failed") && <div className="model-hud">
+        {(state.error || busy) && <ViewerStatusNotice state={state} totalSystems={brainSeries.modelIds.length} />}
+        {scene === "failed" && !state.error && <p className="model-status model-error" role="alert">{t("viewer.error.process")}</p>}
+      </div>}
+    </div>
+  </>;
 }

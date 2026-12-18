@@ -127,7 +127,7 @@ export async function checkModuleNavigation() {
       }
     }
     await Promise.resolve();
-    assert(catalogCalls === 2, 'Load the native catalog on each of the two Anatomy visits');
+    assert(catalogCalls === 3, 'Load the native catalog when entering Anatomy or Radiology');
     return { desktopInPlace: true, stableFrame: true, webLinksPreserved: true, keyboardFocus: true, linkExceptions: true,
       sourceDocuments: true, nativeEditorOpens: true };
   } finally {
@@ -207,26 +207,15 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep Home links visible inside the workspace');
     }
   } else if (name === 'radiology') {
-    const card = space.querySelector('.radiology-card');
-    assert(space.querySelector('h1')?.textContent === 'Radiology (X-quang)' && card, 'Render the Radiology library');
-    const { getCatalog, getWasm } = await import('/src/core.ts');
-    const catalog = await getCatalog();
-    const brainCount = catalog.members('collection:8ef3d641cd88cc7d').length;
-    catalog.free();
-    const { AnatomyViewer } = await getWasm();
-    const finish = AnatomyViewer.prototype.finish_axial;
-    let visibleBrainCount;
-    AnatomyViewer.prototype.finish_axial = function () {
-      const result = finish.call(this);
-      visibleBrainCount = this.visible_count();
-      return result;
-    };
-    let range, image, observer, timeout;
+    const workspace = space.querySelector('.radiology-workspace');
+    assert(workspace?.querySelector('h1')?.textContent === 'Lát cắt ngang não' && !space.querySelector('.radiology-library'), 'Open the Radiology workspace directly');
+    const scanPanel = workspace.querySelector('#radiology-scan-panel');
+    const toolsPanel = workspace.querySelector('#radiology-tools-panel');
+    const range = toolsPanel.querySelector('.radiology-position input[type="range"]');
+    const image = workspace.querySelector('.radiology-scan canvas');
+    assert(range && image && !workspace.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
+    let observer, timeout;
     try {
-      flushSync(() => card.click());
-      range = space.querySelector('.radiology-position input[type="range"]');
-      image = space.querySelector('.radiology-scan canvas');
-      assert(range && image && !space.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
       await new Promise((resolve, reject) => {
         const ready = () => {
           if (space.querySelector('.model-error')) reject(Error('Radiology model failed to load'));
@@ -238,11 +227,12 @@ export async function checkModuleLayout() {
         ready();
       });
     } finally {
-      AnatomyViewer.prototype.finish_axial = finish;
       observer?.disconnect();
       clearTimeout(timeout);
     }
-    assert(visibleBrainCount === brainCount && brainCount > 0, 'Show the same complete brain group used by Anatomy');
+    const model = workspace.querySelector('.model-canvas');
+    const modelBounds = model.getBoundingClientRect();
+    assert(Math.abs(modelBounds.width - inner.width) < 1 && Math.abs(modelBounds.height - inner.height) < 1, 'Fill the workspace with the model canvas');
     const pixels = image.toDataURL();
     const rightVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]');
     const leftVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · trái"]');
@@ -250,18 +240,35 @@ export async function checkModuleLayout() {
     assert(parseFloat(rightVentricle.style.left) < 50 && parseFloat(leftVentricle.style.left) > 50, 'Place the paired ventricles on their radiological sides');
     const pin = rightVentricle;
     const label = pin.getAttribute('aria-label');
+    const list = workspace.querySelector('.radiology-structure-list');
+    const listTop = list.getBoundingClientRect().top;
+    const scanHeight = scanPanel.getBoundingClientRect().height;
+    const clip = workspace.querySelector('#radiology-clip');
+    const focus = workspace.querySelector('#radiology-focus');
+    assert(!clip.checked && focus.disabled, 'Start with an unclipped model and wait for a selection before highlighting');
     flushSync(() => pin.click());
     assert(space.querySelector('.radiology-structures button[aria-pressed="true"]')?.textContent.includes(label), 'Synchronize a simulated pin with its structure row');
+    assert(list.getBoundingClientRect().top === listTop, 'Keep structure information in place when selecting a pin');
+    flushSync(() => clip.click());
+    flushSync(() => focus.click());
+    assert(clip.checked && focus.checked, 'Enable cutting and highlighting together');
     flushSync(() => space.querySelector('.radiology-structures button[aria-pressed="true"]').click());
     assert(!space.querySelector('.radiology-pin[aria-pressed="true"]'), 'Clear the selection from the structure row');
+    assert(clip.checked && focus.disabled && !focus.checked, 'Clear highlight with the selection while retaining the cut');
     assert(pixels === image.toDataURL(), 'Restore the grayscale capture');
     flushSync(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '60');
       range.dispatchEvent(new Event('input', { bubbles: true }));
     });
     assert(space.querySelector('.radiology-position output').textContent === '60%' && pixels !== image.toDataURL(), 'Redraw the simulated section as the slider moves');
-    flushSync(() => space.querySelector('.radiology-back').click());
-    assert(document.activeElement === space.querySelector('.radiology-card'), 'Restore focus to the series card on return');
+    assert(scanPanel.getBoundingClientRect().height === scanHeight, 'Keep the scan panel height as slice contents change');
+    flushSync(() => clip.click());
+    const toggle = workspace.querySelector('[aria-controls="radiology-tools-panel"]');
+    range.focus();
+    flushSync(() => range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert(toolsPanel.hidden && document.activeElement === toggle, 'Close the tools panel and return focus to its toggle');
+    flushSync(() => toggle.click());
+    assert(!toolsPanel.hidden && range.value === '60', 'Reopen the tools panel with the current position');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }
