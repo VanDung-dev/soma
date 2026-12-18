@@ -214,22 +214,25 @@ export async function checkModuleLayout() {
     const range = toolsPanel.querySelector('.radiology-position input[type="range"]');
     const image = workspace.querySelector('.radiology-scan canvas');
     assert(range && image && !workspace.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
-    let observer, timeout;
-    try {
-      await new Promise((resolve, reject) => {
-        const ready = () => {
-          if (space.querySelector('.model-error')) reject(Error('Radiology model failed to load'));
-          else if (!range.disabled) resolve();
-        };
-        observer = new MutationObserver(ready);
-        observer.observe(space, { attributes: true, childList: true, subtree: true });
-        timeout = setTimeout(() => reject(Error('Radiology model loading timed out')), 30000);
-        ready();
-      });
-    } finally {
-      observer?.disconnect();
-      clearTimeout(timeout);
+    async function waitForSlice() {
+      let observer, timeout;
+      try {
+        await new Promise((resolve, reject) => {
+          const ready = () => {
+            if (space.querySelector('.model-error')) reject(Error('Radiology model failed to load'));
+            else if (!range.disabled) resolve();
+          };
+          observer = new MutationObserver(ready);
+          observer.observe(space, { attributes: true, childList: true, subtree: true });
+          timeout = setTimeout(() => reject(Error('Radiology model loading timed out')), 30000);
+          ready();
+        });
+      } finally {
+        observer?.disconnect();
+        clearTimeout(timeout);
+      }
     }
+    await waitForSlice();
     const model = workspace.querySelector('.model-canvas');
     const modelBounds = model.getBoundingClientRect();
     assert(Math.abs(modelBounds.width - inner.width) < 1 && Math.abs(modelBounds.height - inner.height) < 1, 'Fill the workspace with the model canvas');
@@ -269,6 +272,28 @@ export async function checkModuleLayout() {
     assert(toolsPanel.hidden && document.activeElement === toggle, 'Close the tools panel and return focus to its toggle');
     flushSync(() => toggle.click());
     assert(!toolsPanel.hidden && range.value === '60', 'Reopen the tools panel with the current position');
+    const search = toolsPanel.querySelector('input[type="search"]');
+    const options = () => [...toolsPanel.querySelectorAll('.radiology-series-option')];
+    assert(search && options().length > 1, 'Provide a searchable list of scan targets in Tools');
+    function searchTarget(value) {
+      flushSync(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, value);
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    searchTarget('heart');
+    assert(options().length === 1 && options()[0].textContent.includes('Tim'), 'Search scan targets by their alternate language');
+    flushSync(() => options()[0].click());
+    assert(range.disabled && scanPanel.querySelector('canvas') !== image && !space.querySelector('.radiology-pin'), 'Clear the previous capture while loading a new model');
+    await waitForSlice();
+    assert(workspace.querySelector('h1').textContent.includes('Tim') && range.value === '45' && !clip.checked && focus.disabled, 'Load the heart with fresh scan controls');
+    assert(space.querySelector('.radiology-pin[aria-label="Tâm thất trái"]') && !space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]'), 'Use only the structures of the selected scan target');
+    searchTarget('nao');
+    assert(options().length === 1, 'Search the original scan target without Vietnamese diacritics');
+    flushSync(() => options()[0].click());
+    await waitForSlice();
+    assert(workspace.querySelector('h1').textContent === 'Lát cắt ngang não' && space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]'), 'Restore the original brain scan');
+    searchTarget('');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }

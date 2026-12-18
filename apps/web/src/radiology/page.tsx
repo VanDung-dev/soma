@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { desktopPanelQuery } from "../anatomy/layout";
+import { StructureSearch } from "../catalog/structure-search";
 import { useCatalog } from "../catalog/use-catalog";
 import { useLanguage } from "../i18n";
 import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
@@ -7,6 +8,7 @@ import { SettingsSwitch } from "../settings/controls";
 import type { AxialSnapshot } from "../viewer/contracts";
 import { brainSeries } from "./brain-series";
 import { RadiologyModel, type RadiologyControls } from "./model";
+import { radiologySeries, radiologyTargetIds, type RadiologySeries } from "./series";
 import "./style.css";
 
 type Panel = "scan" | "tools";
@@ -14,6 +16,8 @@ type Panel = "scan" | "tools";
 export function RadiologyPage() {
   const { language, t } = useLanguage();
   const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
+  const [series, setSeries] = useState<RadiologySeries>(brainSeries);
+  const [query, setQuery] = useState("");
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [desktop, setDesktop] = useState(() => globalThis.window?.matchMedia?.(desktopPanelQuery).matches ?? true);
   const [panels, setPanels] = useState({ scan: true, tools: true });
@@ -27,6 +31,11 @@ export function RadiologyPage() {
   const markers = slice?.markers.map(([id, point]) => ({ id, point, detail: catalog?.detail(id) })) ?? [];
   const position = slice?.position;
   const otherLanguage = language === "vi" ? "en" : "vi";
+  const seriesOptions = useMemo(() => catalog?.searchTargets(query, language, radiologyTargetIds.length, radiologyTargetIds)
+    .items.filter(item => "id" in item) ?? [], [catalog, language, query]);
+  const title = series.title ? t(series.title) : t("radiology.axialTitle", {
+    name: catalog?.target(series.targetId)?.names[language] ?? "",
+  });
 
   useEffect(() => {
     const media = window.matchMedia(desktopPanelQuery);
@@ -52,16 +61,23 @@ export function RadiologyPage() {
     controls.current?.({ kind: "select", id });
   }
 
+  function selectSeries(id: string) {
+    const next = radiologySeries.find(item => item.targetId === id);
+    if (!next || next === series) return;
+    setSlice(undefined);
+    setSeries(next);
+  }
+
   return <WorkspaceLayout className="radiology-workspace" data-scan={scanOpen} data-tools={toolsOpen}>
     <WorkspaceMenu
       navigation={<SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
         name={t("radiology.ctImage")} onToggle={() => togglePanel("scan")} />}
-      title={<h1 className="app-menu-title" id="radiology-study-title">{t(brainSeries.title)}</h1>}
+      title={<h1 className="app-menu-title" id="radiology-study-title">{title}</h1>}
       actions={<SidebarToggle ref={toolsToggle} controls="radiology-tools-panel" expanded={toolsOpen}
         name={t("radiology.tools")} onToggle={() => togglePanel("tools")} />} />
 
     <main className="radiology-stage" aria-labelledby="radiology-study-title">
-      {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} />
+      {catalog ? <RadiologyModel key={series.targetId} catalog={catalog} series={series} capture={capture} ref={controls} onSnapshot={setSlice} />
         : <div className="model-focus-frame radiology-focus-frame">
           <div className="model-hud">
             {failed ? <><p className="model-status model-error" role="alert">{t("app.startup.error.title")}</p>
@@ -75,7 +91,7 @@ export function RadiologyPage() {
       aria-labelledby="radiology-image-title" onKeyDown={event => dismissPanel(event, "scan")}>
       <header className="catalog-heading"><h2 id="radiology-image-title">{t("radiology.ctImage")}</h2></header>
       <div className="radiology-scan">
-        <canvas ref={capture} role="img" aria-label={t("radiology.ctImage")} aria-busy={!slice && !failed} onClick={event => {
+        <canvas key={series.targetId} ref={capture} role="img" aria-label={t("radiology.ctImage")} aria-busy={!slice && !failed} onClick={event => {
           if (!slice) return;
           const box = event.currentTarget.getBoundingClientRect();
           controls.current?.({ kind: "pick", x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height });
@@ -136,6 +152,23 @@ export function RadiologyPage() {
         <SettingsSwitch id="radiology-focus" role="switch" label={t("radiology.focus")} checked={slice?.focused ?? false}
           disabled={!slice?.selected} onChange={focused => controls.current?.({ kind: "tools", clipped: slice?.clipped ?? false, focused })} />
         <p>{t(slice?.selected ? "radiology.focusHint" : "radiology.focusUnavailable")}</p>
+      </div>
+      <header className="catalog-heading radiology-structures-heading">
+        <h3 id="radiology-series-title">{t("radiology.scanTargets")}</h3>
+        <span>{seriesOptions.length}/{radiologyTargetIds.length}</span>
+      </header>
+      <StructureSearch query={query} onChange={setQuery} disabled={!catalog} empty={!!query.trim() && seriesOptions.length === 0} />
+      <div className="catalog-tree radiology-series-list" aria-labelledby="radiology-series-title">
+        <ul className="structure-tree">
+          {seriesOptions.map(option => <li key={option.id}>
+            <button type="button" className="tree-row radiology-series-option"
+              aria-pressed={option.id === series.targetId} onClick={() => selectSeries(option.id)}>
+              <span className="tree-name">{option.names[language]}
+                {option.names[otherLanguage] !== option.names[language] && <small lang={otherLanguage}>{option.names[otherLanguage]}</small>}
+              </span>
+            </button>
+          </li>)}
+        </ul>
       </div>
     </aside>
   </WorkspaceLayout>;

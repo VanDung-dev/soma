@@ -26,7 +26,7 @@
   inset-block-end: var(--panel-inset); inset-inline-start: var(--panel-inset);
   width: var(--workspace-left-width); container-type: size;
 }
-.radiology-tools-panel { inset-inline-end: var(--panel-inset); width: var(--workspace-right-width); }
+.radiology-tools-panel { inset-block-end: var(--panel-inset); inset-inline-end: var(--panel-inset); width: var(--workspace-right-width); }
 .radiology-panel .catalog-heading { gap: 6px; }
 .radiology-panel .catalog-heading h2 { overflow-wrap: anywhere; }
 .radiology-panel .catalog-heading > span { flex: none; }
@@ -91,9 +91,13 @@
 .radiology-tool:has(input:disabled) .settings-switch-control { opacity: .55; }
 .radiology-tool:has(input:focus-visible) { background-color: var(--control-hover); }
 .radiology-tool p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.radiology-tools-panel .structure-search { margin-bottom: 0; }
+.radiology-series-list { min-height: 96px; }
+.radiology-series-option { width: 100%; border: 0; background: transparent; color: var(--text); text-align: start; }
+.radiology-series-option[aria-pressed="true"] { background: var(--selected-bg); color: var(--accent); }
 
 @media (max-width: 760px) {
-  .radiology-workspace { --scan-drawer-height: min(465px, 56%); --tools-drawer-height: min(340px, 48%); }
+  .radiology-workspace { --scan-drawer-height: min(465px, 56%); --tools-drawer-height: min(510px, 64%); }
   .radiology-workspace:is([data-scan="true"], [data-tools="true"]) {
     --scan-reserve: 0px;
     --tools-reserve: 0px;

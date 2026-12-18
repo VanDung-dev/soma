@@ -175,6 +175,8 @@
     "module.radiology": {"vi": "Radiology (X-quang)", "en": "Radiology"},
     "home.radiology.description": {"vi": "Xem lát cắt mô phỏng từ mô hình giải phẫu 3D.", "en": "Explore simulated slices of a 3D anatomy model."},
     "radiology.brain.title": {"vi": "Lát cắt ngang não", "en": "Axial brain sections"},
+    "radiology.axialTitle": {"vi": "Lát cắt ngang · {name}", "en": "Axial sections · {name}"},
+    "radiology.scanTargets": {"vi": "Mẫu chụp", "en": "Scan targets"},
     "radiology.ctImage": {"vi": "Ảnh cắt lớp mô phỏng", "en": "Simulated axial image"},
     "radiology.model": {"vi": "Mô hình 3D tham chiếu", "en": "3D reference model"},
     "radiology.structures": {"vi": "Cấu trúc giải phẫu", "en": "Anatomical structures"},
