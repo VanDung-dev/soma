@@ -5,13 +5,14 @@ use std::collections::HashSet;
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{
     CanvasRenderingContext2d, HtmlCanvasElement, ImageData, WebGl2RenderingContext as Gl,
-    WebGlProgram, WebGlUniformLocation,
+    WebGlProgram, WebGlTexture, WebGlUniformLocation,
 };
 
 use super::AnatomyViewer;
-use super::util::{js_error, program};
+use super::util::{js_error, part_pick_rgb, program};
 
 const SIZE: usize = 320;
+pub(super) const AXIAL_CONTEXT_OPACITY: f32 = 0.05;
 
 pub(super) struct AxialCapture {
     canvas: CanvasRenderingContext2d,
@@ -21,14 +22,24 @@ pub(super) struct AxialCapture {
     frame: Option<AxialFrame>,
     image: Option<AxialImage>,
     colors: Vec<u8>,
+    cut_materials: Vec<CutMaterial>,
     position: u8,
     selected: Option<usize>,
+    clipped: bool,
+    focused: bool,
+}
+
+struct CutMaterial {
+    color: [u8; 3],
+    pick: [u8; 3],
 }
 
 #[derive(Serialize)]
 struct Snapshot<'a> {
     position: u8,
     selected: &'a str,
+    clipped: bool,
+    focused: bool,
     markers: Vec<(&'a str, [f32; 2])>,
 }
 
@@ -137,6 +148,8 @@ impl AxialCapture {
         serde_wasm_bindgen::to_value(&Snapshot {
             position: self.position,
             selected: self.selected_id(),
+            clipped: self.clipped,
+            focused: self.focused,
             markers,
         })
         .map_err(js_error)
@@ -187,8 +200,11 @@ impl AnatomyViewer {
             frame: None,
             image: None,
             colors: vec![0; SIZE * SIZE * 4],
+            cut_materials: Vec::new(),
             position: 45,
             selected: None,
+            clipped: false,
+            focused: false,
         });
         Ok(())
     }
@@ -208,12 +224,30 @@ impl AnatomyViewer {
             .bounds_for(&ids)
             .map_err(js_error)?
             .ok_or_else(|| js_error("The axial model has no bounds"))?;
+        let materials = ids
+            .iter()
+            .map(|id| {
+                let (index, part) = self
+                    .scene
+                    .parts
+                    .iter()
+                    .enumerate()
+                    .find(|(_, part)| part.source_id == *id)
+                    .ok_or_else(|| js_error("An axial structure has no material"))?;
+                let [r, g, b, _] = part.color;
+                Ok(CutMaterial {
+                    color: [r, g, b].map(|value| (value.sqrt() * 255.0).round() as u8),
+                    pick: part_pick_rgb(index),
+                })
+            })
+            .collect::<Result<Vec<_>, JsValue>>()?;
         self.set_visibility_ids(&ids)?;
         self.camera =
             Camera::layout(bounds, self.camera.aspect, self.layout_frame).map_err(js_error)?;
         self.camera.align_viewport();
         self.rotate(0.28, 0.29)?;
         let capture = self.axial_capture_mut()?;
+        capture.cut_materials = materials;
         capture.frame = Some(AxialFrame::new(bounds));
         capture.update_image()?;
         capture.snapshot()
@@ -222,11 +256,24 @@ impl AnatomyViewer {
     pub fn set_axial_position(&mut self, position: u8) -> Result<JsValue, JsValue> {
         let capture = self.axial_capture_mut()?;
         let position = position.min(100);
-        if capture.position != position {
-            capture.position = position;
-            capture.update_image()?;
+        if capture.position == position {
+            return capture.snapshot();
         }
+        capture.position = position;
+        capture.update_image()?;
         self.commit_axial_selection()
+    }
+
+    pub fn set_axial_tools(&mut self, clipped: bool, focused: bool) -> Result<JsValue, JsValue> {
+        let capture = self.axial_capture_mut()?;
+        if capture.image.is_none() {
+            return Err(js_error("The axial view is not ready"));
+        }
+        capture.clipped = clipped;
+        capture.focused = focused && capture.selected.is_some();
+        self.shadow_cached.set(false);
+        self.update_axial_cut_surface()?;
+        self.axial_capture()?.snapshot()
     }
 
     pub fn select_axial_structure(&mut self, id: &str) -> Result<JsValue, JsValue> {
@@ -276,50 +323,200 @@ impl AnatomyViewer {
     }
 
     fn commit_axial_selection(&mut self) -> Result<JsValue, JsValue> {
-        let id = self.axial_capture()?.selected_id().to_owned();
+        let capture = self.axial_capture_mut()?;
+        let shadow_changed = capture.clipped || capture.focused;
+        capture.focused &= capture.selected.is_some();
+        let id = capture.selected_id().to_owned();
         self.scene.select(&id).map_err(js_error)?;
+        if shadow_changed {
+            self.shadow_cached.set(false);
+        }
+        self.update_axial_cut_surface()?;
         self.axial_capture()?.snapshot()
     }
 
-    pub(super) fn draw_axial_plane(&self) {
+    fn update_axial_cut_surface(&mut self) -> Result<(), JsValue> {
+        let (Some(capture), Some(plane)) = (&mut self.axial, &self.gpu.axial_plane) else {
+            return Ok(());
+        };
+        if !capture.clipped {
+            return Ok(());
+        }
+        let image = capture
+            .image
+            .as_ref()
+            .ok_or_else(|| js_error("The axial image is unavailable"))?;
+        let gl = &self.gpu.gl;
+        gl.active_texture(Gl::TEXTURE0);
+        gl.bind_texture(Gl::TEXTURE_2D, Some(&plane.texture));
+        let result = (|| {
+            for picking in [false, true] {
+                for (&pixel, rgba) in image
+                    .pixels()
+                    .iter()
+                    .zip(capture.colors.chunks_exact_mut(4))
+                {
+                    let color = match pixel.checked_sub(1) {
+                        Some(index) => {
+                            let material = &capture.cut_materials[index];
+                            let [r, g, b] = if picking {
+                                material.pick
+                            } else {
+                                material.color
+                            };
+                            let opacity =
+                                if !picking && capture.focused && Some(index) != capture.selected {
+                                    (AXIAL_CONTEXT_OPACITY * 255.0).round() as u8
+                                } else {
+                                    255
+                                };
+                            [r, g, b, opacity]
+                        }
+                        None => [0; 4],
+                    };
+                    rgba.copy_from_slice(&color);
+                }
+                gl.tex_sub_image_2d_with_i32_and_i32_and_u32_and_type_and_opt_u8_array(
+                    Gl::TEXTURE_2D,
+                    0,
+                    if picking { SIZE as i32 } else { 0 },
+                    0,
+                    SIZE as i32,
+                    SIZE as i32,
+                    Gl::RGBA,
+                    Gl::UNSIGNED_BYTE,
+                    Some(&capture.colors),
+                )?;
+            }
+            Ok(())
+        })();
+        gl.bind_texture(Gl::TEXTURE_2D, None);
+        result
+    }
+
+    pub(super) fn apply_axial_clip(&self) {
+        let level = self
+            .axial
+            .as_ref()
+            .filter(|capture| capture.clipped)
+            .and_then(|capture| capture.frame.map(|frame| frame.level(capture.position)));
+        self.gpu.gl.uniform2f(
+            Some(&self.uniforms.axial_clip),
+            if level.is_some() { 1.0 } else { 0.0 },
+            level.unwrap_or(0.0),
+        );
+    }
+
+    pub(super) fn axial_focus_id(&self) -> Option<&str> {
+        self.axial
+            .as_ref()
+            .filter(|capture| capture.focused)
+            .map(AxialCapture::selected_id)
+    }
+
+    pub(super) fn draw_axial_plane(&self, picking: bool) {
         let (Some(capture), Some(plane)) = (&self.axial, &self.gpu.axial_plane) else {
             return;
         };
+        if picking && !capture.clipped {
+            return;
+        }
         let Some(frame) = capture.frame else { return };
         let gl = &self.gpu.gl;
-        gl.use_program(Some(&plane.program));
-        gl.bind_vertex_array(None);
-        gl.uniform_matrix4fv_with_f32_array(
-            Some(&plane.projection),
-            false,
-            &self.camera.matrix().to_cols_array(),
-        );
-        gl.uniform4fv_with_f32_array(Some(&plane.edges), &frame.edges);
-        gl.uniform1f(Some(&plane.height), frame.level(capture.position));
-        gl.disable(Gl::CULL_FACE);
-        gl.enable(Gl::DEPTH_TEST);
-        gl.enable(Gl::BLEND);
-        gl.blend_func_separate(
-            Gl::SRC_ALPHA,
-            Gl::ONE_MINUS_SRC_ALPHA,
-            Gl::ONE,
-            Gl::ONE_MINUS_SRC_ALPHA,
-        );
-        gl.depth_mask(false);
+        let mode = if picking {
+            AxialPlaneMode::Pick
+        } else if capture.clipped {
+            AxialPlaneMode::Cut
+        } else {
+            AxialPlaneMode::Guide
+        };
+        plane.bind(gl, &self.camera, frame, capture.position, mode);
+        if !picking {
+            gl.enable(Gl::BLEND);
+            gl.blend_func_separate(
+                Gl::SRC_ALPHA,
+                Gl::ONE_MINUS_SRC_ALPHA,
+                Gl::ONE,
+                Gl::ONE_MINUS_SRC_ALPHA,
+            );
+            gl.depth_mask(capture.clipped && !capture.focused);
+        }
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, 4);
         gl.depth_mask(true);
         gl.disable(Gl::BLEND);
+        gl.bind_texture(Gl::TEXTURE_2D, None);
     }
+
+    pub(super) fn draw_axial_outline(&self) {
+        let (Some(capture), Some(plane)) = (&self.axial, &self.gpu.axial_plane) else {
+            return;
+        };
+        if !capture.clipped || capture.focused {
+            return;
+        }
+        let (Some(frame), Some(selected)) = (capture.frame, capture.selected) else {
+            return;
+        };
+        let gl = &self.gpu.gl;
+        plane.bind(
+            gl,
+            &self.camera,
+            frame,
+            capture.position,
+            AxialPlaneMode::Outline,
+        );
+        let [r, g, b] = capture.cut_materials[selected].pick.map(i32::from);
+        gl.uniform3i(Some(&plane.selected_part), r, g, b);
+        gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, 4);
+        gl.bind_texture(Gl::TEXTURE_2D, None);
+    }
+}
+
+#[repr(i32)]
+enum AxialPlaneMode {
+    Guide,
+    Cut,
+    Pick,
+    Outline,
 }
 
 pub(super) struct AxialPlane {
     pub(super) program: WebGlProgram,
+    pub(super) texture: WebGlTexture,
     projection: WebGlUniformLocation,
     edges: WebGlUniformLocation,
     height: WebGlUniformLocation,
+    draw_mode: WebGlUniformLocation,
+    cut_surface: WebGlUniformLocation,
+    selected_part: WebGlUniformLocation,
 }
 
 impl AxialPlane {
+    fn bind(
+        &self,
+        gl: &Gl,
+        camera: &Camera,
+        frame: AxialFrame,
+        position: u8,
+        mode: AxialPlaneMode,
+    ) {
+        gl.use_program(Some(&self.program));
+        gl.bind_vertex_array(None);
+        gl.uniform_matrix4fv_with_f32_array(
+            Some(&self.projection),
+            false,
+            &camera.matrix().to_cols_array(),
+        );
+        gl.uniform4fv_with_f32_array(Some(&self.edges), &frame.edges);
+        gl.uniform1f(Some(&self.height), frame.level(position));
+        gl.uniform1i(Some(&self.draw_mode), mode as i32);
+        gl.active_texture(Gl::TEXTURE0);
+        gl.bind_texture(Gl::TEXTURE_2D, Some(&self.texture));
+        gl.uniform1i(Some(&self.cut_surface), 0);
+        gl.disable(Gl::CULL_FACE);
+        gl.enable(Gl::DEPTH_TEST);
+    }
+
     fn new(gl: &Gl) -> Result<Self, JsValue> {
         let program = program(
             gl,
@@ -330,22 +527,39 @@ impl AxialPlane {
             gl.get_uniform_location(&program, name)
                 .ok_or_else(|| js_error(format!("Missing axial plane uniform: {name}")))
         };
-        let uniforms = (
-            location("view_projection"),
-            location("edges"),
-            location("height"),
-        );
-        match uniforms {
-            (Ok(projection), Ok(edges), Ok(height)) => Ok(Self {
-                program,
+        let result = (|| {
+            let projection = location("view_projection")?;
+            let edges = location("edges")?;
+            let height = location("height")?;
+            let draw_mode = location("draw_mode")?;
+            let cut_surface = location("cut_surface")?;
+            let selected_part = location("selected_part")?;
+            let texture = gl
+                .create_texture()
+                .ok_or_else(|| js_error("Cannot allocate axial surface texture"))?;
+            gl.bind_texture(Gl::TEXTURE_2D, Some(&texture));
+            gl.tex_storage_2d(Gl::TEXTURE_2D, 1, Gl::RGBA8, (SIZE * 2) as i32, SIZE as i32);
+            gl.tex_parameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MIN_FILTER, Gl::NEAREST as i32);
+            gl.tex_parameteri(Gl::TEXTURE_2D, Gl::TEXTURE_MAG_FILTER, Gl::NEAREST as i32);
+            gl.bind_texture(Gl::TEXTURE_2D, None);
+            if gl.get_error() != Gl::NO_ERROR {
+                gl.delete_texture(Some(&texture));
+                return Err(js_error("Cannot initialize axial surface texture"));
+            }
+            Ok(Self {
+                program: program.clone(),
+                texture,
                 projection,
                 edges,
                 height,
-            }),
-            (Err(error), _, _) | (_, Err(error), _) | (_, _, Err(error)) => {
-                gl.delete_program(Some(&program));
-                Err(error)
-            }
+                draw_mode,
+                cut_surface,
+                selected_part,
+            })
+        })();
+        if result.is_err() {
+            gl.delete_program(Some(&program));
         }
+        result
     }
 }
