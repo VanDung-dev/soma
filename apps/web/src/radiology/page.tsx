@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { desktopPanelQuery } from "../anatomy/layout";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { useCatalog } from "../catalog/use-catalog";
 import { translateMessage, useLanguage, type MessageKey } from "../i18n";
 import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
+import { useWorkspacePanels } from "../pages/use-workspace-panels";
 import { SettingsOptions, SettingsSwitch } from "../settings/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../viewer/contracts";
+import { ViewerRangeControl } from "../viewer/range-control";
 import { RadiologyModel, type RadiologyControls } from "./model";
 import { initialRadiologyRegion, radiologyRegions, type RadiologyRegion } from "./regions";
 import "./style.css";
@@ -15,11 +16,6 @@ const planeLabels: Record<SlicePlane, MessageKey> = {
   axial: "radiology.axial",
   coronal: "radiology.coronal",
   sagittal: "radiology.sagittal",
-};
-const sliceDirections: Record<SlicePlane, [MessageKey, MessageKey]> = {
-  axial: ["radiology.superior", "radiology.inferior"],
-  coronal: ["radiology.anterior", "radiology.posterior"],
-  sagittal: ["radiology.right", "radiology.left"],
 };
 const techniqueLabels: Record<ImagingTechnique, MessageKey> = {
   ct: "radiology.ct",
@@ -34,15 +30,13 @@ export function RadiologyPage() {
   const [region, setRegion] = useState(initialRadiologyRegion);
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [showPins, setShowPins] = useState(true);
-  const [desktop, setDesktop] = useState(() => globalThis.window?.matchMedia?.(desktopPanelQuery).matches ?? true);
-  const [panels, setPanels] = useState({ regions: true, scan: true });
-  const [compactPanel, setCompactPanel] = useState<Panel | null>("scan");
+  const { togglePanel, isOpen } = useWorkspacePanels<Panel>("scan");
   const capture = useRef<HTMLCanvasElement>(null);
   const controls = useRef<RadiologyControls>(null);
   const scanToggle = useRef<HTMLButtonElement>(null);
   const regionToggle = useRef<HTMLButtonElement>(null);
-  const scanOpen = desktop ? panels.scan : compactPanel === "scan";
-  const regionsOpen = desktop ? panels.regions : compactPanel === "regions";
+  const scanOpen = isOpen("scan");
+  const regionsOpen = isOpen("regions");
   const markers = slice?.markers.map(([id, point]) => ({ id, point, detail: catalog?.detail(id) })) ?? [];
   const position = slice?.position;
   const plane = slice?.plane ?? "axial";
@@ -57,19 +51,6 @@ export function RadiologyPage() {
     : plane === "axial"
     ? t("radiology.axialTitle", { name })
     : t("radiology.planeTitle", { plane: t(planeLabels[plane]), name });
-
-  useEffect(() => {
-    const media = window.matchMedia(desktopPanelQuery);
-    const update = () => setDesktop(media.matches);
-    media.addEventListener("change", update);
-    update();
-    return () => media.removeEventListener("change", update);
-  }, []);
-
-  function togglePanel(panel: Panel) {
-    if (desktop) setPanels(current => ({ ...current, [panel]: !current[panel] }));
-    else setCompactPanel(current => current === panel ? null : panel);
-  }
 
   function dismissPanel(event: KeyboardEvent<HTMLElement>, panel: Panel) {
     if (event.key !== "Escape") return;
@@ -88,15 +69,9 @@ export function RadiologyPage() {
     }
   }
 
-  const positionControl = <div className="radiology-position explode-control">
-    <div className="radiology-position-label">
-      <label htmlFor="radiology-position">{t("radiology.slicePosition")}</label>
-      <output htmlFor="radiology-position">{position === undefined ? "—" : position + "%"}</output>
-    </div>
-    <input id="radiology-position" type="range" min="0" max="100" step="1" value={position ?? 0} disabled={!slice}
-      onChange={event => controls.current?.({ kind: "position", position: event.currentTarget.valueAsNumber })} />
-    <div className="radiology-position-ends">{sliceDirections[plane].map(direction => <span key={direction}>{t(direction)}</span>)}</div>
-  </div>;
+  const positionControl = <ViewerRangeControl id="radiology-position" className="radiology-position"
+    label={t("radiology.slicePosition")} value={position} disabled={!slice}
+    onChange={position => controls.current?.({ kind: "position", position })} />;
 
   return <WorkspaceLayout className="radiology-workspace" data-regions={regionsOpen} data-scan={scanOpen}>
     <WorkspaceMenu

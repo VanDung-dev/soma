@@ -206,8 +206,6 @@
     "radiology.clip": {"vi": "Cắt phẳng", "en": "Clip at slice"},
     "radiology.focus": {"vi": "Làm nổi bật", "en": "Highlight selection"},
     "radiology.slicePosition": {"vi": "Vị trí lát cắt", "en": "Slice position"},
-    "radiology.superior": {"vi": "Trên", "en": "Superior"},
-    "radiology.inferior": {"vi": "Dưới", "en": "Inferior"},
     "radiology.anterior": {"vi": "Trước", "en": "Anterior"},
     "radiology.posterior": {"vi": "Sau", "en": "Posterior"},
     "radiology.structureCount": {"vi": "{count} cấu trúc", "en": "{count, plural, one {# structure} other {# structures}}"},

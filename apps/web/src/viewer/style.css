@@ -40,3 +40,4 @@
 .explode-label small { color: var(--muted); font-size: 10px; line-height: 1.35; }
 .explode-label output { color: var(--accent); font-variant-numeric: tabular-nums; }
 .explode-control input { display: block; width: 100%; min-height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.explode-control input:disabled { cursor: default; }

@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
-import { useGraphicsSettings } from "../pages/use-graphics-settings";
 import type { AxialCommand, AxialSnapshot } from "../viewer/contracts";
 import { viewportInFrame } from "../viewer/layout";
-import { ViewerOrientation, type OrientationAxesHandle } from "../viewer/orientation-axes";
-import { ViewerRuntime } from "../viewer/runtime";
-import { StudySession } from "../viewer/session";
+import { ViewerOrientation } from "../viewer/orientation-axes";
+import { useViewerSession } from "../viewer/use-viewer-session";
 import { useCameraKeys } from "../viewer/use-camera-keys";
 import { ViewerStatusNotice } from "../viewer/viewer-status";
 import { initialRadiologyRegion } from "./regions";
@@ -21,20 +19,15 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionCont
   positionControl: ReactNode;
 }) {
   const { t } = useLanguage();
-  const [graphics] = useGraphicsSettings();
+  const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
   const [scene, setScene] = useState<"loading" | "ready" | "failed">("loading");
-  const [fps, setFps] = useState(0);
   const host = useRef<HTMLDivElement>(null);
   const focusFrame = useRef<HTMLDivElement>(null);
-  const orientation = useRef<OrientationAxesHandle>(null);
-  const runtime = useRef<ViewerRuntime>(null);
-  const session = useMemo(() => new StudySession(catalog), [catalog]);
   const { sourceIds, modelIds } = useMemo(() => {
     const modelIds = catalog.roots.filter(root => root.model && root.id !== "collection:f507b0b2677b8d3c").map(root => root.id);
     const sourceIds = [...new Set(modelIds.flatMap(id => catalog.members(id)))];
     return { sourceIds, modelIds };
   }, [catalog]);
-  const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const ready = scene === "ready" && !state.error;
   const busy = scene === "loading" && !state.error;
   const send = useCallback((command: AxialCommand) => {
@@ -42,7 +35,7 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionCont
     if (!snapshot) return false;
     onSnapshot(snapshot);
     return true;
-  }, [onSnapshot]);
+  }, [onSnapshot, runtime]);
 
   useImperativeHandle(ref, () => send, [send]);
 
@@ -54,13 +47,10 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionCont
     const image = capture.current;
     if (!element || !frame || !image) return;
     let active = true;
-    const viewer = new ViewerRuntime(element, {
+    const viewer = connect(element, {
       viewport: () => viewportInFrame(element, frame),
       viewportElement: frame,
-      onState: session.updateViewer,
       onPick: id => { send({ kind: "select", id }); },
-      onOrientation: axes => orientation.current?.update(axes),
-      onFps: setFps,
       allowBoxSelection: false,
       allowSeparation: false,
       preserveCameraOnResize: true,
@@ -89,21 +79,15 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionCont
         },
       },
     });
-    runtime.current = viewer;
-    session.connect(viewer);
     void viewer.start(catalog, modelIds).then(() => {
       if (!active || session.getSnapshot().error) return;
       setScene(send({ kind: "finish" }) ? "ready" : "failed");
     });
     return () => {
       active = false;
-      runtime.current = null;
-      session.disconnect(viewer);
-      viewer.dispose();
+      disconnect(viewer);
     };
-  }, [capture, catalog, modelIds, send, session, sourceIds]);
-
-  useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
+  }, [capture, catalog, connect, disconnect, modelIds, send, session, sourceIds]);
 
   return <>
     <div className="model-canvas" ref={host} aria-label={t("radiology.model")} aria-busy={busy} />

@@ -40,12 +40,6 @@
 .radiology-panel .catalog-heading h2 { overflow-wrap: anywhere; }
 .radiology-panel .catalog-heading > span { flex: none; }
 
-.radiology-position-label, .radiology-position-ends { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.radiology-position-label { font-size: 13px; font-weight: 700; }
-.radiology-position-label output { color: var(--accent); font-variant-numeric: tabular-nums; }
-.radiology-position input:disabled { cursor: default; }
-.radiology-position-ends { color: var(--muted); font-size: 12px; }
-
 .radiology-scan-area {
   flex: 1; min-height: 168px; min-width: 0; container-type: size;
   display: grid; place-items: center;

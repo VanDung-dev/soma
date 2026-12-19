@@ -315,7 +315,7 @@ export async function checkModuleLayout() {
     const axialImage = currentImage.toDataURL();
     selectOption(plane, 'coronal');
     const coronalImage = currentImage.toDataURL();
-    assert(coronalImage !== axialImage && workspace.querySelector('.radiology-position-ends').textContent === 'TrướcSau', 'Render the coronal section with anterior-posterior controls');
+    assert(coronalImage !== axialImage && !workspace.querySelector('.radiology-position .viewer-range-endpoints'), 'Render the coronal section without endpoint labels');
     selectOption(plane, 'sagittal');
     assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trước', 'Render sagittal sections in their anatomical orientation');
     selectOption(plane, 'axial');
