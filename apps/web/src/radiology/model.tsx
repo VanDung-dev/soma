@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
-import type { AxialCommand, AxialSnapshot } from "../viewer/contracts";
+import type { AxialCommand, AxialSettings, AxialSnapshot } from "../viewer/contracts";
 import { viewportInFrame } from "../viewer/layout";
 import { ViewerOrientation, type OrientationAxesHandle } from "../viewer/orientation-axes";
 import { ViewerRuntime } from "../viewer/runtime";
@@ -13,9 +13,10 @@ import type { RadiologySeries } from "./series";
 
 export type RadiologyControls = (command: AxialCommand) => void;
 
-export function RadiologyModel({ catalog, series, capture, ref, onSnapshot }: {
+export function RadiologyModel({ catalog, series, initial, capture, ref, onSnapshot }: {
   catalog: Catalog;
   series: RadiologySeries;
+  initial: Pick<AxialSettings, "plane" | "technique">;
   capture: RefObject<HTMLCanvasElement | null>;
   ref: Ref<RadiologyControls>;
   onSnapshot: (snapshot: AxialSnapshot) => void;
@@ -71,16 +72,32 @@ export function RadiologyModel({ catalog, series, capture, ref, onSnapshot }: {
       preserveCameraOnResize: true,
       animateInitialReconstruction: false,
       background: true,
-      axial: { canvas: image, sourceIds, landmarkIds: [...(series.landmarkIds ?? sourceIds)] },
+      axial: {
+        canvas: image,
+        sourceIds,
+        landmarkIds: [...(series.landmarkIds ?? sourceIds)],
+        settings: {
+          ...initial,
+          position: series.initialPosition ?? 45,
+          tissues: {
+            bone: catalog.members("collection:baf3076d0495a617"),
+            vascular: catalog.members("collection:6615dc5923dfcc27"),
+            lung: catalog.members("collection:563064b4625834fd"),
+            fluid: [
+              ...catalog.members("collection:3bd5ba004257bcbd"),
+              ...catalog.members("collection:31cfd4e2e22d1ef4"),
+              ...catalog.members("collection:91031a7550ee7452"),
+              "za:ca9d07979ec66c1b",
+            ],
+          },
+        },
+      },
     });
     runtime.current = viewer;
     session.connect(viewer);
     void viewer.start(catalog, modelIds).then(() => {
       if (!active || session.getSnapshot().error) return;
-      const finished = send({ kind: "finish" });
-      const ready = finished && (series.initialPosition === undefined
-        || send({ kind: "position", position: series.initialPosition }));
-      setScene(ready ? "ready" : "failed");
+      setScene(send({ kind: "finish" }) ? "ready" : "failed");
     });
     return () => {
       active = false;
@@ -88,7 +105,7 @@ export function RadiologyModel({ catalog, series, capture, ref, onSnapshot }: {
       session.disconnect(viewer);
       viewer.dispose();
     };
-  }, [capture, catalog, modelIds, send, series, session, sourceIds]);
+  }, [capture, catalog, initial, modelIds, send, series, session, sourceIds]);
 
   useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
 

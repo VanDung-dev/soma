@@ -1,6 +1,9 @@
-use ::renderer::{AxialFrame, AxialImage, AxialSurface, Camera, PackedScene};
+use ::renderer::{
+    AxialFrame, AxialImage, AxialProjection, AxialSurface, Bounds, Camera, ImagingTechnique,
+    PackedScene, SlicePlane, TissueKind,
+};
 use js_sys::{Float32Array, Uint32Array};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{
@@ -19,11 +22,15 @@ pub(super) struct AxialCapture {
     source_ids: Vec<String>,
     landmark_indices: Vec<usize>,
     surfaces: Vec<AxialSurface>,
-    frame: Option<AxialFrame>,
+    bounds: Option<Bounds>,
     image: Option<AxialImage>,
+    cut_image: Option<AxialImage>,
+    projection: Option<AxialProjection>,
     colors: Vec<u8>,
     cut_materials: Vec<CutMaterial>,
     position: u8,
+    plane: SlicePlane,
+    technique: ImagingTechnique,
     selected: Option<usize>,
     clipped: bool,
     focused: bool,
@@ -34,9 +41,45 @@ struct CutMaterial {
     pick: [u8; 3],
 }
 
+#[derive(Deserialize)]
+struct TissueIds {
+    bone: HashSet<String>,
+    vascular: HashSet<String>,
+    lung: HashSet<String>,
+    fluid: HashSet<String>,
+}
+
+#[derive(Deserialize)]
+struct AxialSettings {
+    tissues: TissueIds,
+    position: u8,
+    plane: SlicePlane,
+    technique: ImagingTechnique,
+}
+
+impl TissueIds {
+    fn tissue(&self, id: &str) -> TissueKind {
+        if self.fluid.contains(id) {
+            TissueKind::Fluid
+        } else if self.lung.contains(id) {
+            TissueKind::Lung
+        } else if self.vascular.contains(id) {
+            TissueKind::Vascular
+        } else if self.bone.contains(id) {
+            TissueKind::Bone
+        } else {
+            TissueKind::Soft
+        }
+    }
+}
+
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Snapshot<'a> {
     position: u8,
+    plane: SlicePlane,
+    technique: ImagingTechnique,
+    has_vessels: bool,
     selected: &'a str,
     clipped: bool,
     focused: bool,
@@ -44,6 +87,11 @@ struct Snapshot<'a> {
 }
 
 impl AxialCapture {
+    fn frame(&self) -> Option<AxialFrame> {
+        self.bounds
+            .map(|bounds| AxialFrame::for_plane(bounds, self.plane))
+    }
+
     pub(super) fn collect(
         &mut self,
         packed: &PackedScene,
@@ -85,14 +133,25 @@ impl AxialCapture {
 
     fn update_image(&mut self) -> Result<(), JsValue> {
         let frame = self
-            .frame
+            .frame()
             .ok_or_else(|| js_error("Axial frame is unavailable"))?;
-        self.image = Some(AxialImage::render(
-            SIZE,
-            frame,
-            frame.level(self.position),
-            &self.surfaces,
-        ));
+        let level = frame.level(self.position);
+        if self.technique.is_projection() {
+            let projection = self
+                .projection
+                .get_or_insert_with(|| AxialProjection::new(SIZE, frame, &self.surfaces));
+            self.image = Some(projection.render(
+                self.technique,
+                &self.surfaces,
+                self.clipped.then_some(level),
+            ));
+            self.cut_image = self
+                .clipped
+                .then(|| AxialImage::render(SIZE, frame, level, &self.surfaces));
+        } else {
+            self.image = Some(AxialImage::render(SIZE, frame, level, &self.surfaces));
+            self.cut_image = None;
+        }
         self.selected = self.selected.filter(|&index| self.has_marker(index));
         self.paint()
     }
@@ -107,11 +166,20 @@ impl AxialCapture {
         let Some(image) = &self.image else {
             return Ok(());
         };
-        for (&pixel, rgba) in image.pixels().iter().zip(self.colors.chunks_exact_mut(4)) {
-            let [r, g, b] = match pixel.checked_sub(1) {
-                Some(index) if self.selected == Some(index) => [222, 143, 132],
-                Some(index) => [self.surfaces[index].tone; 3],
-                None => [19; 3],
+        for (offset, (&pixel, rgba)) in image
+            .pixels()
+            .iter()
+            .zip(self.colors.chunks_exact_mut(4))
+            .enumerate()
+        {
+            let index = pixel.checked_sub(1);
+            let [r, g, b] = if index.is_some() && index == self.selected {
+                [222, 143, 132]
+            } else {
+                let tone = image.tones().map(|tones| tones[offset]).unwrap_or_else(|| {
+                    index.map_or(19, |index| self.technique.slice_tone(&self.surfaces[index]))
+                });
+                [tone; 3]
             };
             rgba.copy_from_slice(&[r, g, b, 255]);
         }
@@ -133,20 +201,26 @@ impl AxialCapture {
             let [x, y] = self.image.as_ref()?.markers()[index]?;
             Some((self.source_ids[index].as_str(), [x * 100.0, y * 100.0]))
         };
-        let mut markers: Vec<_> = self
-            .landmark_indices
-            .iter()
-            .copied()
-            .filter_map(marker)
-            .collect();
-        if let Some(index) = self
-            .selected
-            .filter(|index| !self.landmark_indices.contains(index))
-        {
+        let indices = if self.technique == ImagingTechnique::Angiography {
+            self.image
+                .as_ref()
+                .map(|image| image.largest_markers(16))
+                .unwrap_or_default()
+        } else {
+            self.landmark_indices.clone()
+        };
+        let mut markers: Vec<_> = indices.iter().copied().filter_map(marker).collect();
+        if let Some(index) = self.selected.filter(|index| !indices.contains(index)) {
             markers.extend(marker(index));
         }
         serde_wasm_bindgen::to_value(&Snapshot {
             position: self.position,
+            plane: self.plane,
+            technique: self.technique,
+            has_vessels: self
+                .surfaces
+                .iter()
+                .any(|surface| surface.tissue == TissueKind::Vascular),
             selected: self.selected_id(),
             clipped: self.clipped,
             focused: self.focused,
@@ -163,6 +237,7 @@ impl AnatomyViewer {
         canvas: HtmlCanvasElement,
         source_ids: Vec<String>,
         landmark_ids: Vec<String>,
+        settings: JsValue,
     ) -> Result<(), JsValue> {
         if !self.scene.parts.is_empty() || self.axial.is_some() || source_ids.is_empty() {
             return Err(js_error(
@@ -178,6 +253,7 @@ impl AnatomyViewer {
                     .ok_or_else(|| js_error("An axial landmark is outside the model group"))
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let settings: AxialSettings = serde_wasm_bindgen::from_value(settings).map_err(js_error)?;
         let context = canvas
             .get_context("2d")?
             .ok_or_else(|| js_error("Canvas 2D is unavailable"))?
@@ -190,18 +266,23 @@ impl AnatomyViewer {
             canvas: context,
             surfaces: source_ids
                 .iter()
-                .map(|_| AxialSurface {
+                .map(|id| AxialSurface {
                     tone: 0,
+                    tissue: settings.tissues.tissue(id),
                     triangles: Vec::new(),
                 })
                 .collect(),
             source_ids,
             landmark_indices,
-            frame: None,
+            bounds: None,
             image: None,
+            cut_image: None,
+            projection: None,
             colors: vec![0; SIZE * SIZE * 4],
             cut_materials: Vec::new(),
-            position: 45,
+            position: settings.position.min(100),
+            plane: settings.plane,
+            technique: settings.technique,
             selected: None,
             clipped: false,
             focused: false,
@@ -248,7 +329,7 @@ impl AnatomyViewer {
         self.rotate(0.28, 0.29)?;
         let capture = self.axial_capture_mut()?;
         capture.cut_materials = materials;
-        capture.frame = Some(AxialFrame::new(bounds));
+        capture.bounds = Some(bounds);
         capture.update_image()?;
         capture.snapshot()
     }
@@ -260,6 +341,44 @@ impl AnatomyViewer {
             return capture.snapshot();
         }
         capture.position = position;
+        if capture.technique.is_projection() && !capture.clipped {
+            return capture.snapshot();
+        }
+        capture.update_image()?;
+        self.commit_axial_selection()
+    }
+
+    pub fn set_axial_plane(&mut self, plane: &str) -> Result<JsValue, JsValue> {
+        let plane = match plane {
+            "axial" => SlicePlane::Axial,
+            "coronal" => SlicePlane::Coronal,
+            "sagittal" => SlicePlane::Sagittal,
+            _ => return Err(js_error("Unknown anatomical plane")),
+        };
+        let capture = self.axial_capture_mut()?;
+        if capture.plane == plane {
+            return capture.snapshot();
+        }
+        capture.plane = plane;
+        capture.projection = None;
+        capture.update_image()?;
+        self.commit_axial_selection()
+    }
+
+    pub fn set_axial_technique(&mut self, technique: &str) -> Result<JsValue, JsValue> {
+        let technique = match technique {
+            "ct" => ImagingTechnique::Ct,
+            "mri" => ImagingTechnique::Mri,
+            "angiography" => ImagingTechnique::Angiography,
+            "radiograph" => ImagingTechnique::Radiograph,
+            "mammogram" => ImagingTechnique::Mammogram,
+            _ => return Err(js_error("Unknown imaging technique")),
+        };
+        let capture = self.axial_capture_mut()?;
+        if capture.technique == technique {
+            return capture.snapshot();
+        }
+        capture.technique = technique;
         capture.update_image()?;
         self.commit_axial_selection()
     }
@@ -269,11 +388,14 @@ impl AnatomyViewer {
         if capture.image.is_none() {
             return Err(js_error("The axial view is not ready"));
         }
+        let projection_changed = capture.technique.is_projection() && clipped != capture.clipped;
         capture.clipped = clipped;
         capture.focused = focused && capture.selected.is_some();
+        if projection_changed {
+            capture.update_image()?;
+        }
         self.shadow_cached.set(false);
-        self.update_axial_cut_surface()?;
-        self.axial_capture()?.snapshot()
+        self.commit_axial_selection()
     }
 
     pub fn select_axial_structure(&mut self, id: &str) -> Result<JsValue, JsValue> {
@@ -343,8 +465,9 @@ impl AnatomyViewer {
             return Ok(());
         }
         let image = capture
-            .image
+            .cut_image
             .as_ref()
+            .or(capture.image.as_ref())
             .ok_or_else(|| js_error("The axial image is unavailable"))?;
         let gl = &self.gpu.gl;
         gl.active_texture(Gl::TEXTURE0);
@@ -395,16 +518,20 @@ impl AnatomyViewer {
     }
 
     pub(super) fn apply_axial_clip(&self) {
-        let level = self
+        let clip = self
             .axial
             .as_ref()
             .filter(|capture| capture.clipped)
-            .and_then(|capture| capture.frame.map(|frame| frame.level(capture.position)));
-        self.gpu.gl.uniform2f(
-            Some(&self.uniforms.axial_clip),
-            if level.is_some() { 1.0 } else { 0.0 },
-            level.unwrap_or(0.0),
-        );
+            .and_then(|capture| {
+                capture.frame().map(|frame| {
+                    let [_, _, normal] = frame.basis();
+                    normal.extend(frame.level(capture.position)).to_array()
+                })
+            })
+            .unwrap_or([0.0; 4]);
+        self.gpu
+            .gl
+            .uniform4fv_with_f32_array(Some(&self.uniforms.axial_clip), &clip);
     }
 
     pub(super) fn axial_focus_id(&self) -> Option<&str> {
@@ -421,7 +548,7 @@ impl AnatomyViewer {
         if picking && !capture.clipped {
             return;
         }
-        let Some(frame) = capture.frame else { return };
+        let Some(frame) = capture.frame() else { return };
         let gl = &self.gpu.gl;
         let mode = if picking {
             AxialPlaneMode::Pick
@@ -454,7 +581,7 @@ impl AnatomyViewer {
         if !capture.clipped || capture.focused {
             return;
         }
-        let (Some(frame), Some(selected)) = (capture.frame, capture.selected) else {
+        let (Some(frame), Some(selected)) = (capture.frame(), capture.selected) else {
             return;
         };
         let gl = &self.gpu.gl;
@@ -486,6 +613,7 @@ pub(super) struct AxialPlane {
     projection: WebGlUniformLocation,
     edges: WebGlUniformLocation,
     height: WebGlUniformLocation,
+    basis: WebGlUniformLocation,
     draw_mode: WebGlUniformLocation,
     cut_surface: WebGlUniformLocation,
     selected_part: WebGlUniformLocation,
@@ -509,6 +637,8 @@ impl AxialPlane {
         );
         gl.uniform4fv_with_f32_array(Some(&self.edges), &frame.edges);
         gl.uniform1f(Some(&self.height), frame.level(position));
+        let basis = frame.basis().map(|axis| axis.to_array());
+        gl.uniform_matrix3fv_with_f32_array(Some(&self.basis), false, basis.as_flattened());
         gl.uniform1i(Some(&self.draw_mode), mode as i32);
         gl.active_texture(Gl::TEXTURE0);
         gl.bind_texture(Gl::TEXTURE_2D, Some(&self.texture));
@@ -531,6 +661,7 @@ impl AxialPlane {
             let projection = location("view_projection")?;
             let edges = location("edges")?;
             let height = location("height")?;
+            let basis = location("plane_basis")?;
             let draw_mode = location("draw_mode")?;
             let cut_surface = location("cut_surface")?;
             let selected_part = location("selected_part")?;
@@ -552,6 +683,7 @@ impl AxialPlane {
                 projection,
                 edges,
                 height,
+                basis,
                 draw_mode,
                 cut_surface,
                 selected_part,

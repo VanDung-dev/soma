@@ -294,6 +294,57 @@ export async function checkModuleLayout() {
     await waitForSlice();
     assert(workspace.querySelector('h1').textContent === 'Lát cắt ngang não' && space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]'), 'Restore the original brain scan');
     searchTarget('');
+    const plane = toolsPanel.querySelector('[aria-labelledby="radiology-plane-label"]');
+    const technique = toolsPanel.querySelector('[aria-labelledby="radiology-technique-label"]');
+    const currentImage = scanPanel.querySelector('canvas');
+    const selectedOption = control => control.querySelector('button[aria-pressed="true"]')?.dataset.value;
+    const selectOption = (control, value) => {
+      flushSync(() => control.querySelector(`button[data-value="${value}"]`).click());
+      assert(selectedOption(control) === value, 'Highlight the chosen scan option');
+    };
+    assert(plane?.querySelectorAll('button').length === 3 && technique?.querySelectorAll('button').length === 5, 'Offer the anatomical planes and imaging techniques as direct buttons');
+    const axialImage = currentImage.toDataURL();
+    selectOption(plane, 'coronal');
+    const coronalImage = currentImage.toDataURL();
+    assert(coronalImage !== axialImage && workspace.querySelector('.radiology-position-ends').textContent === 'TrướcSau', 'Render the coronal section with anterior-posterior controls');
+    selectOption(plane, 'sagittal');
+    assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trước', 'Render sagittal sections in their anatomical orientation');
+    selectOption(plane, 'axial');
+    assert(currentImage.toDataURL() === axialImage, 'Recover the original axial section');
+    selectOption(technique, 'mri');
+    assert(currentImage.toDataURL() !== axialImage, 'Display MRI contrast for the same section');
+    selectOption(technique, 'radiograph');
+    const fullProjection = currentImage.toDataURL();
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '70');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(currentImage.toDataURL() === fullProjection, 'Keep an unclipped projection of the entire target as the guide moves');
+    flushSync(() => clip.click());
+    assert(currentImage.toDataURL() !== fullProjection, 'Project the remaining geometry when clipping is enabled');
+    flushSync(() => clip.click());
+    selectOption(technique, 'mammogram');
+    assert(currentImage.toDataURL() !== fullProjection, 'Use a separate soft-tissue projection for mammography');
+    selectOption(technique, 'angiography');
+    assert(!scanPanel.querySelector('.radiology-pin'), 'Only mark available cardiovascular geometry in angiography');
+    selectOption(technique, 'ct');
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '45');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(currentImage.toDataURL() === axialImage, 'Restore the original CT capture after switching techniques');
+    selectOption(plane, 'coronal');
+    selectOption(technique, 'mri');
+    searchTarget('heart');
+    flushSync(() => options()[0].click());
+    await waitForSlice();
+    assert(selectedOption(plane) === 'coronal' && selectedOption(technique) === 'mri', 'Keep the chosen plane and technique when switching targets');
+    selectOption(plane, 'axial');
+    selectOption(technique, 'ct');
+    searchTarget('nao');
+    flushSync(() => options()[0].click());
+    await waitForSlice();
+    searchTarget('');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }

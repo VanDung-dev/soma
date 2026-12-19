@@ -1,7 +1,7 @@
 import type { Catalog, ModelLoadPlan } from "../catalog/types";
 import { getWasm } from "../core";
 import type { AnatomyViewer } from "../wasm/wasm";
-import type { AxialCommand, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
+import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
 import { bindViewerInput, type DragEnd } from "./input";
 import { loadModels } from "./loader";
 import { defaultGraphics, qualityLevels, renderScales } from "./graphics";
@@ -53,7 +53,7 @@ export class ViewerRuntime implements StudyViewer {
     preserveCameraOnResize?: boolean;
     animateInitialReconstruction?: boolean;
     background?: boolean;
-    axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; landmarkIds: string[] };
+    axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; landmarkIds: string[]; settings: AxialSettings };
     onFps?: (fps: number) => void;
     onOrientation?: (axes: Float32Array) => void;
     onStructureLabels?: (ids: readonly string[], positions: Float32Array) => void;
@@ -157,7 +157,7 @@ export class ViewerRuntime implements StudyViewer {
     if (!this.options.background || this.viewer) return;
     this.viewer = wasm.AnatomyViewer.background(this.canvas);
     const axial = this.options.axial;
-    if (axial) this.viewer.prepare_axial(axial.canvas, axial.sourceIds, axial.landmarkIds);
+    if (axial) this.viewer.prepare_axial(axial.canvas, axial.sourceIds, axial.landmarkIds, axial.settings);
     this.resizeCanvas();
     this.setGraphics(this.graphics);
     this.viewer.render();
@@ -330,6 +330,8 @@ export class ViewerRuntime implements StudyViewer {
           this.autoFitScene = false;
           break;
         case "position": snapshot = viewer.set_axial_position(command.position); break;
+        case "plane": snapshot = viewer.set_axial_plane(command.plane); break;
+        case "technique": snapshot = viewer.set_axial_technique(command.technique); break;
         case "select": snapshot = viewer.select_axial_structure(command.id); break;
         case "tools": snapshot = viewer.set_axial_tools(command.clipped, command.focused); break;
         case "pick": snapshot = viewer.pick_axial(command.x, command.y, command.width, command.height); break;

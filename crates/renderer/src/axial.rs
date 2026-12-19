@@ -1,45 +1,123 @@
 use crate::Bounds;
 use glam::{Vec2, Vec3};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SlicePlane {
+    #[default]
+    Axial,
+    Coronal,
+    Sagittal,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ImagingTechnique {
+    #[default]
+    Ct,
+    Mri,
+    Angiography,
+    Radiograph,
+    Mammogram,
+}
+
+impl ImagingTechnique {
+    pub fn is_projection(self) -> bool {
+        matches!(self, Self::Angiography | Self::Radiograph | Self::Mammogram)
+    }
+
+    pub fn slice_tone(self, surface: &AxialSurface) -> u8 {
+        match (self, surface.tissue) {
+            (Self::Ct, TissueKind::Bone) => 232,
+            (Self::Ct, TissueKind::Lung) => 48,
+            (Self::Ct, TissueKind::Fluid) => 65,
+            (Self::Mri, TissueKind::Bone) => 29,
+            (Self::Mri, TissueKind::Lung) => 23,
+            (Self::Mri, TissueKind::Fluid) => 218,
+            (Self::Mri, TissueKind::Vascular) => 87,
+            (Self::Mri, TissueKind::Soft) => 45 + (f32::from(surface.tone) * 0.62) as u8,
+            _ => surface.tone,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TissueKind {
+    #[default]
+    Soft,
+    Bone,
+    Vascular,
+    Lung,
+    Fluid,
+}
+
+impl SlicePlane {
+    pub fn basis(self) -> [Vec3; 3] {
+        match self {
+            Self::Axial => [Vec3::X, Vec3::Z, Vec3::Y],
+            Self::Coronal => [Vec3::X, Vec3::Y, Vec3::Z],
+            Self::Sagittal => [Vec3::NEG_Z, Vec3::Y, Vec3::NEG_X],
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 pub struct AxialFrame {
     pub edges: [f32; 4],
-    superior: f32,
-    inferior: f32,
+    plane: SlicePlane,
+    start: f32,
+    end: f32,
 }
 
 impl AxialFrame {
     pub fn new(bounds: Bounds) -> Self {
+        Self::for_plane(bounds, SlicePlane::Axial)
+    }
+
+    pub fn for_plane(bounds: Bounds, plane: SlicePlane) -> Self {
         let center = bounds.center();
         let size = bounds.max - bounds.min;
-        let half = size.x.max(size.z).max(f32::EPSILON) * 0.56;
+        let [horizontal, vertical, normal] = plane.basis();
+        let u = center.dot(horizontal);
+        let v = center.dot(vertical);
+        let half = size
+            .dot(horizontal.abs())
+            .max(size.dot(vertical.abs()))
+            .max(f32::EPSILON)
+            * 0.56;
+        let near = bounds.min.dot(normal);
+        let far = bounds.max.dot(normal);
+        let inset = size.dot(normal.abs()) * 0.005;
         Self {
-            edges: [
-                center.x - half,
-                center.z - half,
-                center.x + half,
-                center.z + half,
-            ],
-            superior: bounds.max.y - size.y * 0.005,
-            inferior: bounds.min.y + size.y * 0.005,
+            edges: [u - half, v - half, u + half, v + half],
+            plane,
+            start: near.max(far) - inset,
+            end: near.min(far) + inset,
         }
     }
 
     pub fn level(self, position: u8) -> f32 {
-        self.superior + (self.inferior - self.superior) * (f32::from(position.min(100)) / 100.0)
+        self.start + (self.end - self.start) * (f32::from(position.min(100)) / 100.0)
     }
 
-    fn project(self, point: Vec3, size: f32) -> Vec2 {
-        let [left, back, right, front] = self.edges;
+    pub fn basis(self) -> [Vec3; 3] {
+        self.plane.basis()
+    }
+
+    pub(crate) fn project(self, point: Vec3, size: f32) -> Vec2 {
+        let [horizontal, vertical, _] = self.basis();
+        let [left, bottom, right, top] = self.edges;
         Vec2::new(
-            (point.x - left) / (right - left),
-            (front - point.z) / (front - back),
+            (point.dot(horizontal) - left) / (right - left),
+            (top - point.dot(vertical)) / (top - bottom),
         ) * size
     }
 }
 
 pub struct AxialSurface {
     pub tone: u8,
+    pub tissue: TissueKind,
     pub triangles: Vec<[Vec3; 3]>,
 }
 
@@ -73,6 +151,7 @@ pub struct AxialImage {
     size: usize,
     pixels: Vec<usize>,
     markers: Vec<Option<[f32; 2]>>,
+    tones: Option<Vec<u8>>,
 }
 
 impl AxialImage {
@@ -82,16 +161,18 @@ impl AxialImage {
                 size,
                 pixels: Vec::new(),
                 markers: vec![None; surfaces.len()],
+                tones: None,
             };
         }
         let mut pixels = vec![0; size * size];
         let mut rows = vec![Vec::new(); size];
+        let [_, _, normal] = frame.basis();
         for (index, surface) in surfaces.iter().enumerate() {
             for row in &mut rows {
                 row.clear();
             }
             for triangle in &surface.triangles {
-                let Some([a, b]) = intersect(triangle, level) else {
+                let Some([a, b]) = intersect(triangle, normal, level) else {
                     continue;
                 };
                 let a = frame.project(a, size as f32);
@@ -121,7 +202,37 @@ impl AxialImage {
             size,
             pixels,
             markers,
+            tones: None,
         }
+    }
+
+    pub(crate) fn projected(size: usize, pixels: Vec<usize>, tones: Vec<u8>, count: usize) -> Self {
+        let markers = markers(&pixels, size, count);
+        Self {
+            size,
+            pixels,
+            markers,
+            tones: Some(tones),
+        }
+    }
+
+    pub fn tones(&self) -> Option<&[u8]> {
+        self.tones.as_deref()
+    }
+
+    pub fn largest_markers(&self, limit: usize) -> Vec<usize> {
+        let mut counts = vec![0; self.markers.len()];
+        for &id in &self.pixels {
+            if let Some(index) = id.checked_sub(1) {
+                counts[index] += 1;
+            }
+        }
+        let mut indices: Vec<_> = (0..counts.len())
+            .filter(|&index| counts[index] > 0)
+            .collect();
+        indices.sort_by_key(|&index| std::cmp::Reverse(counts[index]));
+        indices.truncate(limit);
+        indices
     }
 
     pub fn pixels(&self) -> &[usize] {
@@ -142,11 +253,11 @@ impl AxialImage {
     }
 }
 
-fn pixel_edge(value: f32, size: usize) -> usize {
+pub(crate) fn pixel_edge(value: f32, size: usize) -> usize {
     (value - 0.5).ceil().clamp(0.0, size as f32) as usize
 }
 
-fn intersect(triangle: &[Vec3; 3], level: f32) -> Option<[Vec3; 2]> {
+fn intersect(triangle: &[Vec3; 3], normal: Vec3, level: f32) -> Option<[Vec3; 2]> {
     let mut points = [Vec3::ZERO; 2];
     let mut count = 0;
     for (a, b) in [
@@ -154,8 +265,10 @@ fn intersect(triangle: &[Vec3; 3], level: f32) -> Option<[Vec3; 2]> {
         (triangle[1], triangle[2]),
         (triangle[2], triangle[0]),
     ] {
-        if (a.y > level) != (b.y > level) {
-            points[count] = a.lerp(b, (level - a.y) / (b.y - a.y));
+        let a_depth = a.dot(normal);
+        let b_depth = b.dot(normal);
+        if (a_depth > level) != (b_depth > level) {
+            points[count] = a.lerp(b, (level - a_depth) / (b_depth - a_depth));
             count += 1;
         }
     }

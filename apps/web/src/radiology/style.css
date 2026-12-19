@@ -90,7 +90,12 @@
 .radiology-tool .settings-row > label { padding: 0; font-size: 14px; font-weight: 700; cursor: pointer; }
 .radiology-tool:has(input:disabled) .settings-switch-control { opacity: .55; }
 .radiology-tool:has(input:focus-visible) { background-color: var(--control-hover); }
-.radiology-tool p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.radiology-scan-options .graphics-options-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.radiology-scan-options .graphics-options-row + .graphics-options-row { margin-top: 12px; }
+.radiology-scan-options .graphics-options-label { padding: 0; font-size: 14px; font-weight: 700; }
+.radiology-scan-options .graphics-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.radiology-scan-options .settings-option { grid-column: span 2; min-width: 0; padding-inline: 5px; overflow-wrap: anywhere; }
+.radiology-scan-options .radiology-technique-option:nth-last-child(-n+2) { grid-column: span 3; }
 .radiology-tools-panel .structure-search { margin-bottom: 0; }
 .radiology-series-list { min-height: 96px; }
 .radiology-series-option { width: 100%; border: 0; background: transparent; color: var(--text); text-align: start; }

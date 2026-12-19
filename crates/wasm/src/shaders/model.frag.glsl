@@ -12,7 +12,7 @@ uniform float subsurface;
 uniform float alpha_cutoff;
 uniform bool selected;
 uniform bool picking;
-uniform vec2 axial_clip;
+uniform vec4 axial_clip;
 uniform float material_opacity;
 uniform vec3 pick_color;
 uniform float reveal;
@@ -88,7 +88,7 @@ float sunlight_visibility(vec3 n, vec3 light) {
     return visible / total;
 }
 void main() {
-    if (axial_clip.x > 0.0 && world_position.y > axial_clip.y) discard;
+    if (dot(axial_clip.xyz, world_position) > axial_clip.w) discard;
     // Ordered dithering fades opaque geometry without changing depth or material blending.
     if (reveal < 1.0) {
         const float threshold[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);

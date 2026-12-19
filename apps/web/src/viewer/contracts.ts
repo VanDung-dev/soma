@@ -12,8 +12,14 @@ export type CameraPose = {
 
 export type SceneView = { camera: CameraPose; explosion: number };
 
-export type AxialSnapshot = { position: number; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][] };
+export type SlicePlane = "axial" | "coronal" | "sagittal";
+export type ImagingTechnique = "ct" | "mri" | "angiography" | "radiograph" | "mammogram";
+export type AxialTissueIds = { bone: string[]; vascular: string[]; lung: string[]; fluid: string[] };
+export type AxialSettings = { position: number; plane: SlicePlane; technique: ImagingTechnique; tissues: AxialTissueIds };
+export type AxialSnapshot = { position: number; plane: SlicePlane; technique: ImagingTechnique; hasVessels: boolean; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][] };
 export type AxialCommand = { kind: "finish" } | { kind: "position"; position: number } | { kind: "select"; id: string }
+  | { kind: "plane"; plane: SlicePlane }
+  | { kind: "technique"; technique: ImagingTechnique }
   | { kind: "tools"; clipped: boolean; focused: boolean }
   | { kind: "pick"; x: number; y: number; width: number; height: number };
 export type VisibilityUpdate = { change: "replace" | "show" | "hide"; ids: string[] };
