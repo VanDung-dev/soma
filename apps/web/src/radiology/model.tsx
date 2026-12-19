@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type Ref, type RefObject } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref, type RefObject } from "react";
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
@@ -13,11 +13,12 @@ import { initialRadiologyRegion } from "./regions";
 
 export type RadiologyControls = (command: AxialCommand) => boolean;
 
-export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
+export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionControl }: {
   catalog: Catalog;
   capture: RefObject<HTMLCanvasElement | null>;
   ref: Ref<RadiologyControls>;
   onSnapshot: (snapshot: AxialSnapshot) => void;
+  positionControl: ReactNode;
 }) {
   const { t } = useLanguage();
   const [graphics] = useGraphicsSettings();
@@ -106,13 +107,16 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
 
   return <>
     <div className="model-canvas" ref={host} aria-label={t("radiology.model")} aria-busy={busy} />
-    <div className="model-focus-frame radiology-focus-frame" ref={focusFrame}>
-      <ViewerOrientation orientation={orientation} showAxes={graphics.showAxes} disabled={!ready}
-        fps={graphics.showFps ? fps : undefined} onControl={session.control} />
-      {(state.error || busy || scene === "failed") && <div className="model-hud">
+    <div className="model-focus-frame radiology-focus-frame">
+      <div className="radiology-model-view" ref={focusFrame}>
+        <ViewerOrientation orientation={orientation} showAxes={graphics.showAxes} disabled={!ready}
+          fps={graphics.showFps ? fps : undefined} onControl={session.control} />
+      </div>
+      <div className="model-hud">
         {(state.error || busy) && <ViewerStatusNotice state={state} totalSystems={modelIds.length} />}
         {scene === "failed" && !state.error && <p className="model-status model-error" role="alert">{t("viewer.error.process")}</p>}
-      </div>}
+        {positionControl}
+      </div>
     </div>
   </>;
 }

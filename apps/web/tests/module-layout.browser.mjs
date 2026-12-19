@@ -210,8 +210,9 @@ export async function checkModuleLayout() {
     const workspace = space.querySelector('.radiology-workspace');
     assert(workspace?.querySelector('h1')?.textContent === 'Lát cắt ngang · Đầu' && !space.querySelector('.radiology-library'), 'Open the head scan region directly');
     const scanPanel = workspace.querySelector('#radiology-scan-panel');
-    const toolsPanel = workspace.querySelector('#radiology-tools-panel');
-    const range = toolsPanel.querySelector('.radiology-position input[type="range"]');
+    const regionsPanel = workspace.querySelector('#radiology-tools-panel');
+    const toolsPanel = scanPanel.querySelector('.radiology-scan-tools');
+    const range = workspace.querySelector('.radiology-position input[type="range"]');
     const image = workspace.querySelector('.radiology-scan canvas');
     assert(range && image && !workspace.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
     async function waitForSlice() {
@@ -237,10 +238,31 @@ export async function checkModuleLayout() {
     const modelBounds = model.getBoundingClientRect();
     assert(Math.abs(modelBounds.width - inner.width) < 1 && Math.abs(modelBounds.height - inner.height) < 1, 'Fill the workspace with the model canvas');
     const pixels = image.toDataURL();
+    const markerToggle = toolsPanel.querySelector('#radiology-markers[role="switch"]');
+    const markerCount = scanPanel.querySelectorAll('.radiology-pin').length;
+    const structureCount = regionsPanel.querySelectorAll('.radiology-structures li').length;
+    assert(markerToggle.checked && markerCount > 0, 'Show numbered markers initially');
+    flushSync(() => markerToggle.click());
+    assert(!markerToggle.checked && !scanPanel.querySelector('.radiology-pin'), 'Hide the numbered image markers');
+    assert(image.toDataURL() === pixels && regionsPanel.querySelectorAll('.radiology-structures li').length === structureCount, 'Retain the image and structure list while markers are hidden');
+    flushSync(() => markerToggle.click());
+    assert(markerToggle.checked && scanPanel.querySelectorAll('.radiology-pin').length === markerCount, 'Restore numbered image markers');
     const pin = space.querySelector('.radiology-pin');
     assert(pin, 'Expose selectable structures intersecting the head scan');
     const label = pin.getAttribute('aria-label');
     const list = workspace.querySelector('.radiology-structure-list');
+    if (matchMedia('(min-width: 1141px)').matches) {
+      const regionsBounds = regionsPanel.getBoundingClientRect();
+      const scanBounds = scanPanel.getBoundingClientRect();
+      const frameBounds = workspace.querySelector('.radiology-focus-frame').getBoundingClientRect();
+      const regionList = regionsPanel.querySelector('.radiology-region-list');
+      assert(regionsPanel.contains(list) && regionList.getBoundingClientRect().bottom <= list.getBoundingClientRect().top, 'Place scan regions above anatomical structures on the left');
+      assert(regionsBounds.right <= frameBounds.left && frameBounds.right <= scanBounds.left, 'Reserve the center between the two panels for the model');
+      assert(Math.abs(scanBounds.width - 2 * regionsBounds.width) <= 2, 'Allocate twice the panel width to the scan');
+      assert(image.getBoundingClientRect().bottom <= toolsPanel.getBoundingClientRect().top, 'Place scan controls below the image');
+      const position = range.closest('.radiology-position').getBoundingClientRect();
+      assert(position.left >= frameBounds.left && position.right <= frameBounds.right && Math.abs(position.bottom - frameBounds.bottom) < 1, 'Place the slice position at the bottom of the model viewport');
+    }
     const listTop = list.getBoundingClientRect().top;
     const scanHeight = scanPanel.getBoundingClientRect().height;
     const clip = workspace.querySelector('#radiology-clip');
@@ -262,18 +284,18 @@ export async function checkModuleLayout() {
     assert(space.querySelector('.radiology-position output').textContent === '60%' && pixels !== image.toDataURL(), 'Redraw the simulated section as the slider moves');
     assert(scanPanel.getBoundingClientRect().height === scanHeight, 'Keep the scan panel height as slice contents change');
     flushSync(() => clip.click());
-    const toggle = workspace.querySelector('[aria-controls="radiology-tools-panel"]');
-    range.focus();
-    flushSync(() => range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    assert(toolsPanel.hidden && document.activeElement === toggle, 'Close the tools panel and return focus to its toggle');
+    const toggle = workspace.querySelector('[aria-controls="radiology-scan-panel"]');
+    markerToggle.focus();
+    flushSync(() => markerToggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert(scanPanel.hidden && document.activeElement === toggle, 'Close the scan panel and return focus to its toggle');
     flushSync(() => toggle.click());
-    assert(!toolsPanel.hidden && range.value === '60', 'Reopen the tools panel with the current position');
-    const options = [...toolsPanel.querySelectorAll('.radiology-region-option')];
+    assert(!scanPanel.hidden && range.value === '60', 'Reopen the scan panel with the current position');
+    const options = [...regionsPanel.querySelectorAll('.radiology-region-option')];
     assert(options.map(option => option.dataset.region).join(',') === 'head,neck,thorax,abdomen,pelvis,right-upper-limb,left-upper-limb,right-lower-limb,left-lower-limb', 'Offer the nine spatial scan regions without isolated organs');
     assert(!toolsPanel.querySelector('input[type="search"]'), 'Keep the scan controls independent from the anatomy catalog');
     const selectRegion = id => {
-      flushSync(() => toolsPanel.querySelector(`[data-region="${id}"]`).click());
-      assert(toolsPanel.querySelector(`[data-region="${id}"]`).getAttribute('aria-pressed') === 'true', 'Select the spatial scan region');
+      flushSync(() => regionsPanel.querySelector(`[data-region="${id}"]`).click());
+      assert(regionsPanel.querySelector(`[data-region="${id}"]`).getAttribute('aria-pressed') === 'true', 'Select the spatial scan region');
       assert(scanPanel.querySelector('canvas') === image && workspace.querySelector('.model-canvas') === model && !range.disabled, 'Recut the resident body without replacing the scan canvas or viewer');
     };
     selectRegion('thorax');
