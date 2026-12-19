@@ -157,7 +157,9 @@ impl AnatomyViewer {
         self.cancel_camera_transition();
         self.explosion_camera = None;
         if action == "reset" {
-            if self.exploding && self.explosion.amount() > 0.0 {
+            if let Some(camera) = self.axial_cut_camera()? {
+                self.camera = camera;
+            } else if self.exploding && self.explosion.amount() > 0.0 {
                 let aspect = self.camera.aspect * self.layout_frame[2] / self.layout_frame[3];
                 self.explosion
                     .layout_revealed(&self.scene, aspect, &self.reconstruction);
@@ -183,7 +185,10 @@ impl AnatomyViewer {
                     .filter(|part| part.active && part.visible)
                     .map(|part| part.source_id.clone())
                     .collect();
-                if let Some(bounds) = self.display_bounds(&ids.into_iter().collect::<Vec<_>>())? {
+                if let Some(bounds) = self
+                    .axial_bounds()
+                    .or(self.display_bounds(&ids.into_iter().collect::<Vec<_>>())?)
+                {
                     if self.background_camera.is_some() {
                         self.camera = Camera::layout(bounds, self.camera.aspect, self.layout_frame)
                             .map_err(js_error)?;

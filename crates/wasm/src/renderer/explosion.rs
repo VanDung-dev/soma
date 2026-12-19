@@ -240,6 +240,7 @@ impl AnatomyViewer {
     pub(crate) fn display_bounds(&self, ids: &[String]) -> Result<Option<Bounds>, JsValue> {
         self.scene.bounds_for(ids).map_err(js_error)?;
         let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
+        let region = self.axial_bounds();
         Ok(self
             .scene
             .parts
@@ -247,6 +248,10 @@ impl AnatomyViewer {
             .enumerate()
             .filter(|(_, p)| p.active && ids.contains(p.source_id.as_str()))
             .map(|(i, p)| p.bounds.translated(self.part_offset(i).into()))
+            .filter_map(|bounds| match region {
+                Some(region) => bounds.intersection(region),
+                None => Some(bounds),
+            })
             .reduce(Bounds::union))
     }
 }

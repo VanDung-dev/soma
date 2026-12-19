@@ -31,10 +31,13 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
   const runtime = useRef<ViewerRuntime>(null);
   const session = useMemo(() => new StudySession(catalog), [catalog]);
   const { sourceIds, modelIds, landmarkIds } = useMemo(() => {
-    const sourceIds = catalog.members(series.targetId);
+    const sourceIds = [...new Set([
+      ...catalog.members(series.targetId),
+      ...(series.contextTargetIds ?? []).flatMap(id => catalog.members(id)),
+    ])];
     return {
       sourceIds,
-      modelIds: catalog.lessonSceneModels({ modelId: "" }, { targetId: series.targetId }),
+      modelIds: catalog.lessonSceneModels({ modelId: "" }, { targetId: series.targetId, visibleIds: sourceIds }),
       landmarkIds: series.landmarkIds?.filter(id => sourceIds.includes(id)) ?? sourceIds,
     };
   }, [catalog, series]);
@@ -77,6 +80,7 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
         settings: {
           ...initial,
           position: series.initialPosition ?? 45,
+          region: series.regionLimits,
           tissues: {
             bone: catalog.members("collection:baf3076d0495a617"),
             vascular: catalog.members("collection:6615dc5923dfcc27"),

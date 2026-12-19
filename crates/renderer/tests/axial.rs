@@ -1,6 +1,6 @@
 use renderer::{
-    AxialFrame, AxialImage, AxialProjection, AxialSurface, Bounds, ImagingTechnique, SlicePlane,
-    TissueKind,
+    AxialFrame, AxialImage, AxialProjection, AxialRegionLimits, AxialSection, AxialSurface, Bounds,
+    Camera, ImagingTechnique, SlicePlane, TissueKind,
 };
 
 fn box_mesh(x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> Vec<[glam::Vec3; 3]> {
@@ -142,4 +142,152 @@ fn projection_distinguishes_tissue_contrast_and_respects_the_same_cutting_plane(
         ImagingTechnique::Ct.slice_tone(&surfaces[0]),
         ImagingTechnique::Mri.slice_tone(&surfaces[0]),
     );
+}
+
+#[test]
+fn region_limits_crop_slices_projections_and_boundary_faces() {
+    let source = Bounds {
+        min: [-2.0, -3.0, -2.0].into(),
+        max: [2.0, 3.0, 2.0].into(),
+    };
+    let region = AxialRegionLimits {
+        min: [None, Some(-0.5), None],
+        max: [Some(0.5), Some(0.5), None],
+    }
+    .resolve(source)
+    .unwrap();
+    assert_eq!(region.min.to_array(), [-2.0, -0.5, -2.0]);
+    assert_eq!(region.max.to_array(), [0.5, 0.5, 2.0]);
+    let surfaces = [AxialSurface {
+        tone: 180,
+        tissue: TissueKind::Soft,
+        triangles: box_mesh([-1.0, 1.0], [-3.0, 3.0], [-1.0, 1.0]),
+    }];
+    let frame = AxialFrame::for_plane(region, SlicePlane::Coronal);
+    let image = AxialImage::render(100, frame, 0.0, &surfaces);
+    assert_eq!(image.pick(0.60, 0.50), Some(0));
+    assert_eq!(image.pick(0.97, 0.50), None);
+    assert_eq!(image.pick(0.60, 0.20), None);
+    let projection = AxialProjection::new(100, frame, &surfaces).render(
+        ImagingTechnique::Radiograph,
+        &surfaces,
+        None,
+    );
+    assert_eq!(projection.pick(0.60, 0.50), Some(0));
+    assert_eq!(projection.pick(0.97, 0.50), None);
+    assert_eq!(projection.pick(0.60, 0.20), None);
+
+    let axial = AxialFrame::for_plane(region, SlicePlane::Axial);
+    let face = AxialImage::render(100, axial, region.min.y, &surfaces);
+    assert_eq!(face.pick(0.60, 0.50), Some(0));
+    assert_eq!(
+        AxialImage::render(100, axial, -0.6, &surfaces).pick(0.60, 0.50),
+        None
+    );
+    let projected = AxialProjection::new(100, axial, &surfaces).render(
+        ImagingTechnique::Radiograph,
+        &surfaces,
+        None,
+    );
+    let pixel = 50 * 100 + 60;
+    let uncropped = AxialProjection::new(100, AxialFrame::new(source), &surfaces).render(
+        ImagingTechnique::Radiograph,
+        &surfaces,
+        None,
+    );
+    assert!(projected.tones().unwrap()[pixel] < uncropped.tones().unwrap()[pixel]);
+    assert!(
+        AxialRegionLimits {
+            min: [None, Some(4.0), None],
+            ..Default::default()
+        }
+        .resolve(source)
+        .is_err()
+    );
+}
+
+#[test]
+fn slice_camera_and_projection_keep_the_same_side_and_orientation() {
+    let bounds = Bounds {
+        min: [-2.0; 3].into(),
+        max: [2.0; 3].into(),
+    };
+    for plane in [SlicePlane::Axial, SlicePlane::Coronal, SlicePlane::Sagittal] {
+        let frame = AxialFrame::for_plane(bounds, plane);
+        let [horizontal, vertical, _] = frame.basis();
+        let normal = frame.view_normal();
+        let [x, y, z, offset] = frame.clip_plane(0.0);
+        assert_eq!([x, y, z], normal.to_array());
+        assert_eq!(offset, 0.0);
+        let surfaces = [normal, -normal].map(|center| AxialSurface {
+            tone: 180,
+            tissue: TissueKind::Soft,
+            triangles: box_mesh(
+                [center.x - 0.2, center.x + 0.2],
+                [center.y - 0.2, center.y + 0.2],
+                [center.z - 0.2, center.z + 0.2],
+            ),
+        });
+        let projection = AxialProjection::new(100, frame, &surfaces);
+        let image = projection.render(ImagingTechnique::Radiograph, &surfaces, Some(0.0));
+        assert_eq!(image.pick(0.5, 0.5), Some(1), "{plane:?}");
+
+        let camera = Camera::layout_oriented(
+            bounds,
+            1.0,
+            [0.0, 0.0, 1.0, 1.0],
+            normal.x.atan2(normal.z),
+            normal.y.asin(),
+        )
+        .unwrap();
+        let project = camera.screen_projection();
+        let center = project(glam::Vec3::ZERO).unwrap();
+        assert!(project(horizontal).unwrap()[0] > center[0], "{plane:?}");
+        assert!(project(vertical).unwrap()[1] < center[1], "{plane:?}");
+    }
+}
+
+#[test]
+fn section_geometry_preserves_closed_tissue_and_does_not_fill_open_surfaces() {
+    let closed = AxialSurface {
+        tone: 230,
+        tissue: TissueKind::Soft,
+        triangles: box_mesh([-1.0, 1.0], [-0.5, 0.5], [-1.0, 1.0]),
+    };
+    let panel = |x| {
+        [
+            [[x, -0.5, -0.5], [x, 0.5, -0.5], [x, 0.5, 0.5]],
+            [[x, -0.5, -0.5], [x, 0.5, 0.5], [x, -0.5, 0.5]],
+        ]
+        .map(|triangle| triangle.map(glam::Vec3::from))
+    };
+    let open = AxialSurface {
+        tone: 255,
+        tissue: TissueKind::Soft,
+        triangles: panel(-0.8).into_iter().chain(panel(0.8)).collect(),
+    };
+    let small = AxialSurface {
+        tone: 60,
+        tissue: TissueKind::Vascular,
+        triangles: box_mesh([-0.2, 0.2], [-0.5, 0.5], [-0.2, 0.2]),
+    };
+    let surfaces = [closed, open, small];
+    let frame = frame();
+    let section = AxialSection::new(frame, 0.0, &surfaces);
+    assert_eq!(
+        section
+            .patches()
+            .iter()
+            .map(|patch| patch.surface)
+            .collect::<Vec<_>>(),
+        vec![0, 2, 1]
+    );
+    assert!(section.patches()[2].triangles.is_empty());
+    assert!(!section.patches()[2].open_segments.is_empty());
+    let image = AxialImage::from_section(100, frame, &section, surfaces.len());
+    assert_eq!(image.pick(0.5, 0.5), Some(2));
+    assert_eq!(image.pick(0.35, 0.5), Some(0));
+    assert_eq!(image.pick(0.45, 0.5), Some(0));
+    let [x, y] = image.markers()[1].expect("Marker on the actual open contour");
+    assert_eq!(image.pick(x, y), Some(1));
 }

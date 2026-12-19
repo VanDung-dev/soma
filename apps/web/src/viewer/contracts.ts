@@ -15,7 +15,8 @@ export type SceneView = { camera: CameraPose; explosion: number };
 export type SlicePlane = "axial" | "coronal" | "sagittal";
 export type ImagingTechnique = "ct" | "mri" | "angiography" | "radiograph" | "mammogram";
 export type AxialTissueIds = { bone: string[]; vascular: string[]; lung: string[]; fluid: string[] };
-export type AxialSettings = { position: number; plane: SlicePlane; technique: ImagingTechnique; tissues: AxialTissueIds };
+export type AxialRegionLimits = { min?: [number | null, number | null, number | null]; max?: [number | null, number | null, number | null] };
+export type AxialSettings = { position: number; plane: SlicePlane; technique: ImagingTechnique; tissues: AxialTissueIds; region?: AxialRegionLimits };
 export type AxialSnapshot = { position: number; plane: SlicePlane; technique: ImagingTechnique; hasVessels: boolean; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][] };
 export type AxialCommand = { kind: "finish" } | { kind: "position"; position: number } | { kind: "select"; id: string }
   | { kind: "plane"; plane: SlicePlane }

@@ -2,23 +2,25 @@
 precision highp float;
 precision highp int;
 in vec2 uv;
-uniform sampler2D cut_surface;
+in vec3 world_position;
+flat in vec3 surface_color;
+flat in vec3 surface_part;
 uniform int draw_mode;
+uniform vec4 axial_clip;
 uniform ivec3 selected_part;
+uniform bool focused;
 out vec4 output_color;
 
 void main() {
+    if (dot(axial_clip.xyz, world_position) > axial_clip.w) discard;
     if (draw_mode != 0) {
-        int size = textureSize(cut_surface, 0).y;
-        ivec2 pixel = clamp(ivec2(vec2(uv.x, 1.0 - uv.y) * float(size)), ivec2(0), ivec2(size - 1));
-        if (draw_mode >= 2) pixel.x += size;
-        vec4 surface = texelFetch(cut_surface, pixel, 0);
-        if (surface.a == 0.0) discard;
+        bool selected = all(equal(ivec3(surface_part), selected_part));
         if (draw_mode == 3) {
-            float selected = float(all(equal(ivec3(round(surface.rgb * 255.0)), selected_part)));
-            output_color = vec4(vec3(selected), 1.0);
+            output_color = vec4(vec3(float(selected)), 1.0);
+        } else if (draw_mode == 2) {
+            output_color = vec4(surface_part / 255.0, 1.0);
         } else {
-            output_color = surface;
+            output_color = vec4(surface_color / 255.0, focused && !selected ? 0.05 : 1.0);
         }
         return;
     }

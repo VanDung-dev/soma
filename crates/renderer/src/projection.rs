@@ -12,6 +12,7 @@ struct RaySpan {
 pub struct AxialProjection {
     size: usize,
     spans: Vec<Vec<RaySpan>>,
+    clip_sign: f32,
 }
 
 impl AxialProjection {
@@ -21,6 +22,7 @@ impl AxialProjection {
         let mut spans = Vec::with_capacity(surfaces.len());
         let step = (frame.edges[2] - frame.edges[0]) / size.max(1) as f32;
         let epsilon = (step * 0.001).max(f32::EPSILON);
+        let [near, far] = frame.depth_range();
         for surface in surfaces {
             for triangle in &surface.triangles {
                 rasterize_triangle(size, frame, *triangle, &mut rays, &mut touched);
@@ -31,15 +33,25 @@ impl AxialProjection {
                 depths.sort_unstable_by(f32::total_cmp);
                 depths.dedup_by(|a, b| (*a - *b).abs() <= epsilon);
                 for pair in depths.chunks(2) {
-                    let start = pair[0];
-                    let end = pair.get(1).copied().unwrap_or(start + step * 0.5);
-                    surface_spans.push(RaySpan { pixel, start, end });
+                    let start = pair[0].max(near);
+                    let end = pair
+                        .get(1)
+                        .copied()
+                        .unwrap_or(pair[0] + step * 0.5)
+                        .min(far);
+                    if end > start {
+                        surface_spans.push(RaySpan { pixel, start, end });
+                    }
                 }
                 depths.clear();
             }
             spans.push(surface_spans);
         }
-        Self { size, spans }
+        Self {
+            size,
+            spans,
+            clip_sign: frame.view_normal().dot(frame.basis()[2]),
+        }
     }
 
     pub fn render(
@@ -51,7 +63,11 @@ impl AxialProjection {
         let mut sums = vec![0.0_f32; self.size * self.size];
         let mut strongest = vec![0.0_f32; sums.len()];
         let mut pixels = vec![0; sums.len()];
-        let level = clipped_level.unwrap_or(f32::INFINITY);
+        let (near, far) = match clipped_level {
+            Some(level) if self.clip_sign < 0.0 => (level, f32::INFINITY),
+            Some(level) => (f32::NEG_INFINITY, level),
+            None => (f32::NEG_INFINITY, f32::INFINITY),
+        };
         for (index, (spans, surface)) in self.spans.iter().zip(surfaces).enumerate() {
             let attenuation = attenuation(technique, surface);
             let selectable = technique != ImagingTechnique::Angiography
@@ -60,7 +76,7 @@ impl AxialProjection {
                 let pixel = ray[0].pixel;
                 let thickness = ray
                     .iter()
-                    .map(|span| (span.end.min(level) - span.start).max(0.0))
+                    .map(|span| (span.end.min(far) - span.start.max(near)).max(0.0))
                     .sum::<f32>();
                 let contribution = thickness * attenuation;
                 sums[pixel] += contribution;
@@ -104,8 +120,9 @@ fn rasterize_triangle(
     let depths = triangle.map(|vertex| vertex.dot(normal));
     let min = a.min(b).min(c);
     let max = a.max(b).max(c);
-    for y in pixel_edge(min.y, size)..pixel_edge(max.y + 0.0001, size) {
-        for x in pixel_edge(min.x, size)..pixel_edge(max.x + 0.0001, size) {
+    let [left, top, right, bottom] = frame.pixel_limits(size);
+    for y in pixel_edge(min.y, size).max(top)..pixel_edge(max.y + 0.0001, size).min(bottom) {
+        for x in pixel_edge(min.x, size).max(left)..pixel_edge(max.x + 0.0001, size).min(right) {
             let delta = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - a;
             let u = delta.perp_dot(ac) / area;
             let v = ab.perp_dot(delta) / area;

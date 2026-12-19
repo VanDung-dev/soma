@@ -8,9 +8,13 @@ mod packed;
 mod projection;
 mod reconstruction;
 mod scene;
+mod section;
 mod separation;
 
-pub use axial::{AxialFrame, AxialImage, AxialSurface, ImagingTechnique, SlicePlane, TissueKind};
+pub use axial::{
+    AxialFrame, AxialImage, AxialRegionLimits, AxialSurface, ImagingTechnique, SlicePlane,
+    TissueKind,
+};
 pub use camera::{Camera, CameraPose};
 pub use explosion::Explosion;
 pub use geometry::{Bounds, Primitive};
@@ -20,4 +24,5 @@ pub use packed::PackedScene;
 pub use projection::AxialProjection;
 pub use reconstruction::Reconstruction;
 pub use scene::{FocusVisibility, Scene};
+pub use section::{AxialSection, SectionPatch};
 pub use separation::Separation;

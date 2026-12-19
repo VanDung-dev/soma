@@ -100,7 +100,8 @@ impl Drop for Resources {
         self.gl.delete_program(self.outline_program.as_ref());
         if let Some(plane) = &self.axial_plane {
             self.gl.delete_program(Some(&plane.program));
-            self.gl.delete_texture(Some(&plane.texture));
+            self.gl.delete_vertex_array(Some(&plane.vao));
+            self.gl.delete_buffer(Some(&plane.buffer));
         }
         self.gl.delete_framebuffer(self.framebuffer.as_ref());
         self.gl.delete_texture(self.texture.as_ref());

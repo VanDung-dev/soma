@@ -1,4 +1,5 @@
 import type { MessageKey } from "../i18n";
+import type { AxialRegionLimits } from "../viewer/contracts";
 import { brainSeries } from "./brain-series";
 
 export const radiologyRegions = [
@@ -18,10 +19,14 @@ export interface RadiologySeries {
   title?: MessageKey;
   landmarkIds?: readonly string[];
   initialPosition?: number;
+  regionLimits?: AxialRegionLimits;
+  contextTargetIds?: readonly string[];
 }
 
 export const radiologySeries: readonly RadiologySeries[] = [
   { targetId: "collection:0419c059f333e112", region: "radiology.region.headNeck", initialPosition: 20,
+    contextTargetIds: ["collection:49806e6e1c9012c0"],
+    regionLimits: { min: [-0.105, 1.46, null], max: [0.105, null, null] },
     landmarkIds: [
       ...brainSeries.landmarkIds,
       "za:8e8f88fe40d45d19", "za:6196f4850bc8e322", "za:adef6b509aa6600e",
@@ -35,6 +40,7 @@ export const radiologySeries: readonly RadiologySeries[] = [
   brainSeries,
   { targetId: "collection:66ae8fa86a34b9c5", region: "radiology.region.headNeck" },
   { targetId: "collection:49806e6e1c9012c0", region: "radiology.region.headNeck", initialPosition: 20,
+    regionLimits: { min: [null, 1.365, null], max: [null, 1.565, null] },
     landmarkIds: [
       "za:0ae71842d58abc4e", "za:9cf0878d5d75e918",
       "za:c81aa8c7691f2b83", "za:fb939154a41782c4",
@@ -54,6 +60,7 @@ export const radiologySeries: readonly RadiologySeries[] = [
   { targetId: "collection:8dc07dfde9f633fb", region: "radiology.region.headNeck", extended: true },
   { targetId: "collection:bc6d02d74770760e", region: "radiology.region.headNeck", extended: true },
   { targetId: "collection:f1aa8e205cb8752b", region: "radiology.region.thorax",
+    regionLimits: { min: [null, 1.05, null], max: [null, 1.48, null] },
     landmarkIds: [
       "za:05ffc920dd6517bb", "za:0667ce7832fc9367", "za:915a592641ffe9b0",
       "za:984141fb35e90177", "za:2de3d6737090b6f5",
@@ -81,10 +88,11 @@ export const radiologySeries: readonly RadiologySeries[] = [
   { targetId: "collection:517a8bfd607e6443", region: "radiology.region.upperLimb", initialPosition: 25 },
   { targetId: "collection:726bfc05250b7f01", region: "radiology.region.upperLimb" },
   { targetId: "collection:973cfb8c0b4529a9", region: "radiology.region.upperLimb" },
-  { targetId: "collection:81acc5d9a5641409", region: "radiology.region.upperLimb" },
+  { targetId: "collection:81acc5d9a5641409", region: "radiology.region.upperLimb", regionLimits: { max: [-0.20, null, null] } },
   { targetId: "collection:5eac949bccbd50e4", region: "radiology.region.upperLimb" },
   { targetId: "collection:60cca34c881de48f", region: "radiology.region.upperLimb", extended: true },
   { targetId: "collection:a054dc393811c9a9", region: "radiology.region.abdomen",
+    regionLimits: { max: [null, 1.27, null] },
     landmarkIds: [
       "za:f4ed8b7ee1271f34", "za:035c20b45f92da30", "za:73e0f83df8e16452",
       "za:10936d4af092f3e9", "za:b78c776637b5b1e5", "za:ee4b9c9d9e5d4898",
@@ -109,13 +117,13 @@ export const radiologySeries: readonly RadiologySeries[] = [
   { targetId: "collection:178ac572867a767e", region: "radiology.region.abdomen", extended: true },
   { targetId: "collection:32a381057e68da14", region: "radiology.region.abdomen", extended: true },
   { targetId: "collection:fdde6e8bdb614a73", region: "radiology.region.abdomen", extended: true },
-  { targetId: "collection:eb0e948a1412dee8", region: "radiology.region.lowerLimb" },
-  { targetId: "collection:8ca41bd8ee4b217f", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:eb0e948a1412dee8", region: "radiology.region.lowerLimb", regionLimits: { max: [null, 1.02, null] } },
+  { targetId: "collection:8ca41bd8ee4b217f", region: "radiology.region.lowerLimb", regionLimits: { max: [null, 1.02, null] } },
   { targetId: "collection:aa071a296e04d5bf", region: "radiology.region.lowerLimb", initialPosition: 50 },
   { targetId: "collection:b6738d20d40edcfc", region: "radiology.region.lowerLimb" },
   { targetId: "collection:046486e0e70f6290", region: "radiology.region.lowerLimb" },
-  { targetId: "collection:ef4b32124168e296", region: "radiology.region.lowerLimb" },
-  { targetId: "collection:9166d0a856fa3576", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:ef4b32124168e296", region: "radiology.region.lowerLimb", regionLimits: { max: [-0.015, 0.11, null] } },
+  { targetId: "collection:9166d0a856fa3576", region: "radiology.region.lowerLimb", regionLimits: { max: [null, 0.11, null] } },
   { targetId: "collection:9bf6cf93484c7660", region: "radiology.region.lowerLimb", extended: true },
   { targetId: "collection:53f255703c836e0e", region: "radiology.region.pelvisPerineum" },
   { targetId: "collection:0a98bba3e83661bf", region: "radiology.region.pelvisPerineum" },

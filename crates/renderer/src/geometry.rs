@@ -45,6 +45,12 @@ impl Bounds {
             max: self.max.max(other.max),
         }
     }
+
+    pub fn intersection(self, other: Self) -> Option<Self> {
+        let min = self.min.max(other.min);
+        let max = self.max.min(other.max);
+        min.cmple(max).all().then_some(Self { min, max })
+    }
 }
 
 #[derive(Deserialize, Serialize)]
