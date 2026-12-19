@@ -15,10 +15,11 @@ export type SceneView = { camera: CameraPose; explosion: number };
 export type SlicePlane = "axial" | "coronal" | "sagittal";
 export type ImagingTechnique = "ct" | "mri" | "angiography" | "radiograph" | "mammogram";
 export type AxialTissueIds = { bone: string[]; vascular: string[]; lung: string[]; fluid: string[] };
-export type AxialRegionLimits = { min?: [number | null, number | null, number | null]; max?: [number | null, number | null, number | null] };
-export type AxialSettings = { position: number; plane: SlicePlane; technique: ImagingTechnique; tissues: AxialTissueIds; region?: AxialRegionLimits };
-export type AxialSnapshot = { position: number; plane: SlicePlane; technique: ImagingTechnique; hasVessels: boolean; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][] };
+export type AxialRegionLimits = { min?: [number | null, number | null, number | null]; max?: [number | null, number | null, number | null]; clip?: [number, number, number, number] };
+export type AxialSettings = { position: number; plane: SlicePlane; technique: ImagingTechnique; tissues: AxialTissueIds; region?: AxialRegionLimits; clipped?: boolean };
+export type AxialSnapshot = { position: number; plane: SlicePlane; technique: ImagingTechnique; hasVessels: boolean; selected: string; clipped: boolean; focused: boolean; markers: [id: string, point: [x: number, y: number]][]; pins: string[] };
 export type AxialCommand = { kind: "finish" } | { kind: "position"; position: number } | { kind: "select"; id: string }
+  | { kind: "region"; limits: AxialRegionLimits; position: number }
   | { kind: "plane"; plane: SlicePlane }
   | { kind: "technique"; technique: ImagingTechnique }
   | { kind: "tools"; clipped: boolean; focused: boolean }

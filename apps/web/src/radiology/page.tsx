@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { desktopPanelQuery } from "../anatomy/layout";
-import { StructureSearch } from "../catalog/structure-search";
 import { useCatalog } from "../catalog/use-catalog";
-import { useLanguage, type MessageKey } from "../i18n";
+import { translateMessage, useLanguage, type MessageKey } from "../i18n";
 import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
 import { SettingsOptions, SettingsSwitch } from "../settings/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../viewer/contracts";
-import { brainSeries } from "./brain-series";
 import { RadiologyModel, type RadiologyControls } from "./model";
-import { radiologyRegions, radiologySeries, radiologyTargetIds, type RadiologySeries } from "./series";
+import { initialRadiologyRegion, radiologyRegions, type RadiologyRegion } from "./regions";
 import "./style.css";
 
 type Panel = "scan" | "tools";
@@ -33,10 +31,7 @@ const techniqueLabels: Record<ImagingTechnique, MessageKey> = {
 export function RadiologyPage() {
   const { language, t } = useLanguage();
   const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
-  const [series, setSeries] = useState<RadiologySeries>(brainSeries);
-  const [initial, setInitial] = useState<{ plane: SlicePlane; technique: ImagingTechnique }>({ plane: "axial", technique: "ct" });
-  const [query, setQuery] = useState("");
-  const [expandedTargets, setExpandedTargets] = useState(false);
+  const [region, setRegion] = useState(initialRadiologyRegion);
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [desktop, setDesktop] = useState(() => globalThis.window?.matchMedia?.(desktopPanelQuery).matches ?? true);
   const [panels, setPanels] = useState({ scan: true, tools: true });
@@ -49,26 +44,17 @@ export function RadiologyPage() {
   const toolsOpen = desktop ? panels.tools : compactPanel === "tools";
   const markers = slice?.markers.map(([id, point]) => ({ id, point, detail: catalog?.detail(id) })) ?? [];
   const position = slice?.position;
-  const plane = slice?.plane ?? initial.plane;
-  const technique = slice?.technique ?? initial.technique;
+  const plane = slice?.plane ?? "axial";
+  const technique = slice?.technique ?? "ct";
   const projection = technique !== "ct" && technique !== "mri";
   const imageLabel = t(projection ? "radiology.projectionImage" : "radiology.ctImage");
   const otherLanguage = language === "vi" ? "en" : "vi";
-  const seriesOptions = useMemo(() => catalog?.searchTargets(query, language, radiologyTargetIds.length, radiologyTargetIds)
-    .items.filter(item => "id" in item) ?? [], [catalog, language, query]);
-  const searching = !!query.trim();
-  const regionOptions = radiologyRegions.map(region => ({
-    region,
-    options: radiologySeries.filter(item => item.region === region &&
-      (!item.extended || expandedTargets || searching || item.targetId === series.targetId))
-      .flatMap(item => seriesOptions.filter(option => option.id === item.targetId)),
-  })).filter(group => group.options.length > 0);
-  const visibleTargetCount = regionOptions.reduce((count, group) => count + group.options.length, 0);
-  const name = catalog?.target(series.targetId)?.names[language] ?? "";
+  const pinIds = new Set(slice?.pins);
+  const name = t(region.label);
   const title = projection
     ? t("radiology.projectionTitle", { technique: t(techniqueLabels[technique]), name })
     : plane === "axial"
-    ? series.title ? t(series.title) : t("radiology.axialTitle", { name })
+    ? t("radiology.axialTitle", { name })
     : t("radiology.planeTitle", { plane: t(planeLabels[plane]), name });
 
   useEffect(() => {
@@ -95,12 +81,10 @@ export function RadiologyPage() {
     controls.current?.({ kind: "select", id });
   }
 
-  function selectSeries(id: string) {
-    const next = radiologySeries.find(item => item.targetId === id);
-    if (!next || next === series) return;
-    setInitial({ plane, technique });
-    setSlice(undefined);
-    setSeries(next);
+  function selectRegion(next: RadiologyRegion) {
+    if (next.id !== region.id && controls.current?.({ kind: "region", limits: next.limits, position: 50 })) {
+      setRegion(next);
+    }
   }
 
   return <WorkspaceLayout className="radiology-workspace" data-scan={scanOpen} data-tools={toolsOpen}>
@@ -112,7 +96,7 @@ export function RadiologyPage() {
         name={t("radiology.tools")} onToggle={() => togglePanel("tools")} />} />
 
     <main className="radiology-stage" aria-labelledby="radiology-study-title">
-      {catalog ? <RadiologyModel key={series.targetId} catalog={catalog} series={series} initial={initial} capture={capture} ref={controls} onSnapshot={setSlice} />
+      {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} />
         : <div className="model-focus-frame radiology-focus-frame">
           <div className="model-hud">
             {failed ? <><p className="model-status model-error" role="alert">{t("app.startup.error.title")}</p>
@@ -126,20 +110,20 @@ export function RadiologyPage() {
       aria-labelledby="radiology-image-title" onKeyDown={event => dismissPanel(event, "scan")}>
       <header className="catalog-heading"><h2 id="radiology-image-title">{imageLabel}</h2></header>
       <div className="radiology-scan">
-        <canvas key={series.targetId} ref={capture} role="img" aria-label={imageLabel} aria-busy={!slice && !failed} onClick={event => {
+        <canvas ref={capture} role="img" aria-label={imageLabel} aria-busy={!slice && !failed} onClick={event => {
           if (!slice) return;
           const box = event.currentTarget.getBoundingClientRect();
           controls.current?.({ kind: "pick", x: event.clientX - box.left, y: event.clientY - box.top, width: box.width, height: box.height });
         }} />
         <span className="radiology-side radiology-side-right">{t(plane === "sagittal" ? "radiology.anterior" : "radiology.right")}</span>
         <span className="radiology-side radiology-side-left">{t(plane === "sagittal" ? "radiology.posterior" : "radiology.left")}</span>
-        {markers.map(({ id, point: [x, y], detail }, index) => <button key={id} type="button" className="radiology-pin"
+        {markers.map(({ id, point: [x, y], detail }, index) => pinIds.has(id) && <button key={id} type="button" className="radiology-pin"
           style={{ left: x + "%", top: y + "%" }} aria-pressed={slice?.selected === id}
           aria-label={detail?.names[language] ?? id} title={detail?.names[language] ?? id} onClick={() => select(id)}>{index + 1}</button>)}
       </div>
       <header className="catalog-heading radiology-structures-heading">
         <h3 id="radiology-structures-title">{t("radiology.structures")}</h3>
-        {slice && <span>{t("radiology.markerCount", { count: markers.length })}</span>}
+        {slice && <span>{t("radiology.structureCount", { count: markers.length })}</span>}
       </header>
       <div className="catalog-tree radiology-structure-list" aria-labelledby="radiology-structures-title">
         {markers.length > 0 ? <ul className="radiology-structures">
@@ -188,7 +172,7 @@ export function RadiologyPage() {
         <div className="radiology-position-ends">{sliceDirections[plane].map(direction => <span key={direction}>{t(direction)}</span>)}</div>
       </div>
       <div className="radiology-tool">
-        <SettingsSwitch id="radiology-clip" role="switch" label={t("radiology.clip")} checked={slice?.clipped ?? false}
+        <SettingsSwitch id="radiology-clip" role="switch" label={t("radiology.clip")} checked={slice?.clipped ?? true}
           disabled={!slice} onChange={clipped => controls.current?.({ kind: "tools", clipped, focused: slice?.focused ?? false })} />
       </div>
       <div className="radiology-tool">
@@ -196,29 +180,15 @@ export function RadiologyPage() {
           disabled={!slice?.selected} onChange={focused => controls.current?.({ kind: "tools", clipped: slice?.clipped ?? false, focused })} />
       </div>
       <header className="catalog-heading radiology-structures-heading">
-        <h3 id="radiology-series-title">{t("radiology.scanTargets")}</h3>
-        <span>{visibleTargetCount}/{radiologyTargetIds.length}</span>
-        <button type="button" className="settings-option radiology-series-toggle" aria-expanded={expandedTargets}
-          aria-controls="radiology-series-list" disabled={!catalog} hidden={searching}
-          onClick={() => setExpandedTargets(expanded => !expanded)}>
-          {t(expandedTargets ? "radiology.collapseTargets" : "radiology.expandTargets")}
-        </button>
+        <h3 id="radiology-region-title">{t("radiology.scanTargets")}</h3>
       </header>
-      <StructureSearch query={query} onChange={setQuery} disabled={!catalog} empty={searching && !visibleTargetCount} />
-      <div id="radiology-series-list" className="catalog-tree radiology-series-list" aria-labelledby="radiology-series-title">
+      <div className="catalog-tree radiology-region-list" aria-labelledby="radiology-region-title">
         <ul className="structure-tree">
-          {regionOptions.map(({ region, options }) => <li key={region}>
-            <h4 className="radiology-region-heading" id={region}>{t(region)}</h4>
-            <ul aria-labelledby={region}>
-              {options.map(option => <li key={option.id}>
-                <button type="button" className="tree-row radiology-series-option"
-                  aria-pressed={option.id === series.targetId} onClick={() => selectSeries(option.id)}>
-                  <span className="tree-name">{option.names[language]}
-                    {option.names[otherLanguage] !== option.names[language] && <small lang={otherLanguage}>{option.names[otherLanguage]}</small>}
-                  </span>
-                </button>
-              </li>)}
-            </ul>
+          {radiologyRegions.map(option => <li key={option.id}>
+            <button type="button" className="tree-row radiology-region-option" data-region={option.id}
+              aria-pressed={option.id === region.id} disabled={!slice} onClick={() => selectRegion(option)}>
+              <span className="tree-name">{t(option.label)}<small lang={otherLanguage}>{translateMessage(option.label, otherLanguage)}</small></span>
+            </button>
           </li>)}
         </ul>
       </div>

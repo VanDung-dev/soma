@@ -16,6 +16,14 @@ pub struct AxialSection {
 
 impl AxialSection {
     pub fn new(frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
+        Self::from_surfaces(frame, level, surfaces.iter().enumerate())
+    }
+
+    pub fn from_surfaces<'a>(
+        frame: AxialFrame,
+        level: f32,
+        surfaces: impl Iterator<Item = (usize, &'a AxialSurface)>,
+    ) -> Self {
         let [near, far] = frame.depth_range();
         if level < near || level > far {
             return Self {
@@ -24,21 +32,22 @@ impl AxialSection {
         }
         let [horizontal, vertical, normal] = frame.basis();
         let edges = frame.region_edges();
+        let limits = frame.section_limits(level);
         let tolerance = ((frame.edges[2] - frame.edges[0]) * 0.000005).clamp(1e-7, 5e-6);
         let inward = frame.view_normal().dot(normal);
         let sample = (level - inward * tolerance * 0.25).clamp(near, far);
         let mut patches = Vec::new();
-        for (surface, mesh) in surfaces.iter().enumerate() {
+        for (surface, mesh) in surfaces {
             let segments = mesh.triangles.iter().filter_map(|triangle| {
                 intersect(triangle, normal, sample).map(|segment| {
                     segment.map(|point| Vec2::new(point.dot(horizontal), point.dot(vertical)))
                 })
             });
             let (contours, open) = split_segments(segments, tolerance);
-            let triangles = tessellate(&contours, edges);
+            let triangles = tessellate(&contours, edges, &limits);
             let open_segments = open
                 .into_iter()
-                .filter_map(|segment| clip_segment(segment, edges))
+                .filter_map(|segment| clip_segment(segment, &limits))
                 .collect::<Vec<_>>();
             let area = triangles
                 .iter()
@@ -149,21 +158,22 @@ fn split_segments(
     (contours, open)
 }
 
-fn clip_segment(mut segment: [Vec2; 2], [left, bottom, right, top]: [f32; 4]) -> Option<[Vec2; 2]> {
-    for (axis, edge, sign) in [
-        (0, left, 1.0),
-        (0, right, -1.0),
-        (1, bottom, 1.0),
-        (1, top, -1.0),
-    ] {
+fn signed_distance(point: Vec2, [x, y, offset]: [f32; 3]) -> f32 {
+    offset - point.dot(Vec2::new(x, y))
+}
+
+fn clip_segment(mut segment: [Vec2; 2], limits: &[[f32; 3]]) -> Option<[Vec2; 2]> {
+    for &limit in limits {
         let [a, b] = segment;
-        let inside_a = (a[axis] - edge) * sign >= 0.0;
-        let inside_b = (b[axis] - edge) * sign >= 0.0;
+        let da = signed_distance(a, limit);
+        let db = signed_distance(b, limit);
+        let inside_a = da >= 0.0;
+        let inside_b = db >= 0.0;
         if !inside_a && !inside_b {
             return None;
         }
         if inside_a != inside_b {
-            let point = a.lerp(b, (edge - a[axis]) / (b[axis] - a[axis]));
+            let point = a.lerp(b, da / (da - db));
             segment[usize::from(inside_a)] = point;
         }
     }
@@ -183,7 +193,7 @@ impl Edge {
     }
 }
 
-fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4]) -> Vec<[Vec2; 3]> {
+fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4], limits: &[[f32; 3]]) -> Vec<[Vec2; 3]> {
     let mut edges: Vec<_> = contours
         .iter()
         .filter_map(|&[a, b]| {
@@ -253,7 +263,7 @@ fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4]) -> Vec<[Vec2; 3]> {
                     Vec2::new(b.x(hi), hi),
                     Vec2::new(a.x(hi), hi),
                 ];
-                let polygon = clip_to_region(polygon, region);
+                let polygon = clip_to_region(polygon, limits);
                 for i in 1..polygon.len().saturating_sub(1) {
                     let [a, b, c] = [polygon[0], polygon[i], polygon[i + 1]];
                     if (b - a).perp_dot(c - a).abs() > 1e-14 {
@@ -266,27 +276,30 @@ fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4]) -> Vec<[Vec2; 3]> {
     triangles
 }
 
-fn clip_to_region(mut polygon: Vec<Vec2>, [left, bottom, right, top]: [f32; 4]) -> Vec<Vec2> {
-    for (axis, edge, sign) in [
-        (0, left, 1.0),
-        (0, right, -1.0),
-        (1, bottom, 1.0),
-        (1, top, -1.0),
-    ] {
+fn clip_to_region(mut polygon: Vec<Vec2>, limits: &[[f32; 3]]) -> Vec<Vec2> {
+    for &limit in limits {
         if polygon.is_empty() {
             break;
+        }
+        if polygon
+            .iter()
+            .all(|&point| signed_distance(point, limit) >= 0.0)
+        {
+            continue;
         }
         let mut output = Vec::new();
         for i in 0..polygon.len() {
             let a = polygon[i];
             let b = polygon[(i + 1) % polygon.len()];
-            let inside_a = (a[axis] - edge) * sign >= 0.0;
-            let inside_b = (b[axis] - edge) * sign >= 0.0;
+            let da = signed_distance(a, limit);
+            let db = signed_distance(b, limit);
+            let inside_a = da >= 0.0;
+            let inside_b = db >= 0.0;
             if inside_a {
                 output.push(a);
             }
             if inside_a != inside_b {
-                output.push(a.lerp(b, (edge - a[axis]) / (b[axis] - a[axis])));
+                output.push(a.lerp(b, da / (da - db)));
             }
         }
         polygon = output;

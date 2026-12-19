@@ -2,21 +2,19 @@ import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState,
 import type { Catalog } from "../catalog/types";
 import { useLanguage } from "../i18n";
 import { useGraphicsSettings } from "../pages/use-graphics-settings";
-import type { AxialCommand, AxialSettings, AxialSnapshot } from "../viewer/contracts";
+import type { AxialCommand, AxialSnapshot } from "../viewer/contracts";
 import { viewportInFrame } from "../viewer/layout";
 import { ViewerOrientation, type OrientationAxesHandle } from "../viewer/orientation-axes";
 import { ViewerRuntime } from "../viewer/runtime";
 import { StudySession } from "../viewer/session";
 import { useCameraKeys } from "../viewer/use-camera-keys";
 import { ViewerStatusNotice } from "../viewer/viewer-status";
-import type { RadiologySeries } from "./series";
+import { initialRadiologyRegion } from "./regions";
 
-export type RadiologyControls = (command: AxialCommand) => void;
+export type RadiologyControls = (command: AxialCommand) => boolean;
 
-export function RadiologyModel({ catalog, series, initial, capture, ref, onSnapshot }: {
+export function RadiologyModel({ catalog, capture, ref, onSnapshot }: {
   catalog: Catalog;
-  series: RadiologySeries;
-  initial: Pick<AxialSettings, "plane" | "technique">;
   capture: RefObject<HTMLCanvasElement | null>;
   ref: Ref<RadiologyControls>;
   onSnapshot: (snapshot: AxialSnapshot) => void;
@@ -30,17 +28,11 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
   const orientation = useRef<OrientationAxesHandle>(null);
   const runtime = useRef<ViewerRuntime>(null);
   const session = useMemo(() => new StudySession(catalog), [catalog]);
-  const { sourceIds, modelIds, landmarkIds } = useMemo(() => {
-    const sourceIds = [...new Set([
-      ...catalog.members(series.targetId),
-      ...(series.contextTargetIds ?? []).flatMap(id => catalog.members(id)),
-    ])];
-    return {
-      sourceIds,
-      modelIds: catalog.lessonSceneModels({ modelId: "" }, { targetId: series.targetId, visibleIds: sourceIds }),
-      landmarkIds: series.landmarkIds?.filter(id => sourceIds.includes(id)) ?? sourceIds,
-    };
-  }, [catalog, series]);
+  const { sourceIds, modelIds } = useMemo(() => {
+    const modelIds = catalog.roots.filter(root => root.model && root.id !== "collection:f507b0b2677b8d3c").map(root => root.id);
+    const sourceIds = [...new Set(modelIds.flatMap(id => catalog.members(id)))];
+    return { sourceIds, modelIds };
+  }, [catalog]);
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const ready = scene === "ready" && !state.error;
   const busy = scene === "loading" && !state.error;
@@ -76,11 +68,12 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
       axial: {
         canvas: image,
         sourceIds,
-        landmarkIds,
         settings: {
-          ...initial,
-          position: series.initialPosition ?? 45,
-          region: series.regionLimits,
+          plane: "axial",
+          technique: "ct",
+          position: 50,
+          clipped: true,
+          region: initialRadiologyRegion.limits,
           tissues: {
             bone: catalog.members("collection:baf3076d0495a617"),
             vascular: catalog.members("collection:6615dc5923dfcc27"),
@@ -107,7 +100,7 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
       session.disconnect(viewer);
       viewer.dispose();
     };
-  }, [capture, catalog, initial, landmarkIds, modelIds, send, series, session, sourceIds]);
+  }, [capture, catalog, modelIds, send, session, sourceIds]);
 
   useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
 

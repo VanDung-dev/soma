@@ -11,25 +11,36 @@ struct RaySpan {
 
 pub struct AxialProjection {
     size: usize,
-    spans: Vec<Vec<RaySpan>>,
+    spans: Vec<(usize, Vec<RaySpan>)>,
     clip_sign: f32,
 }
 
 impl AxialProjection {
     pub fn new(size: usize, frame: AxialFrame, surfaces: &[AxialSurface]) -> Self {
+        Self::from_surfaces(size, frame, surfaces.iter().enumerate())
+    }
+
+    pub fn from_surfaces<'a>(
+        size: usize,
+        frame: AxialFrame,
+        surfaces: impl Iterator<Item = (usize, &'a AxialSurface)>,
+    ) -> Self {
         let mut rays = vec![Vec::new(); size * size];
         let mut touched = Vec::new();
-        let mut spans = Vec::with_capacity(surfaces.len());
+        let mut spans = Vec::new();
         let step = (frame.edges[2] - frame.edges[0]) / size.max(1) as f32;
         let epsilon = (step * 0.001).max(f32::EPSILON);
-        let [near, far] = frame.depth_range();
-        for surface in surfaces {
+        for (index, surface) in surfaces {
             for triangle in &surface.triangles {
                 rasterize_triangle(size, frame, *triangle, &mut rays, &mut touched);
             }
             let mut surface_spans = Vec::new();
             for pixel in touched.drain(..) {
                 let depths = &mut rays[pixel];
+                let Some([near, far]) = frame.ray_depth_range(pixel, size) else {
+                    depths.clear();
+                    continue;
+                };
                 depths.sort_unstable_by(f32::total_cmp);
                 depths.dedup_by(|a, b| (*a - *b).abs() <= epsilon);
                 for pair in depths.chunks(2) {
@@ -45,7 +56,9 @@ impl AxialProjection {
                 }
                 depths.clear();
             }
-            spans.push(surface_spans);
+            if !surface_spans.is_empty() {
+                spans.push((index, surface_spans));
+            }
         }
         Self {
             size,
@@ -68,7 +81,8 @@ impl AxialProjection {
             Some(level) => (f32::NEG_INFINITY, level),
             None => (f32::NEG_INFINITY, f32::INFINITY),
         };
-        for (index, (spans, surface)) in self.spans.iter().zip(surfaces).enumerate() {
+        for (index, spans) in &self.spans {
+            let surface = &surfaces[*index];
             let attenuation = attenuation(technique, surface);
             let selectable = technique != ImagingTechnique::Angiography
                 || surface.tissue == TissueKind::Vascular;
@@ -82,7 +96,7 @@ impl AxialProjection {
                 sums[pixel] += contribution;
                 if selectable && contribution > strongest[pixel] {
                     strongest[pixel] = contribution;
-                    pixels[pixel] = index + 1;
+                    pixels[pixel] = *index + 1;
                 }
             }
         }

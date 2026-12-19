@@ -53,7 +53,7 @@ export class ViewerRuntime implements StudyViewer {
     preserveCameraOnResize?: boolean;
     animateInitialReconstruction?: boolean;
     background?: boolean;
-    axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; landmarkIds: string[]; settings: AxialSettings };
+    axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; settings: AxialSettings };
     onFps?: (fps: number) => void;
     onOrientation?: (axes: Float32Array) => void;
     onStructureLabels?: (ids: readonly string[], positions: Float32Array) => void;
@@ -157,7 +157,7 @@ export class ViewerRuntime implements StudyViewer {
     if (!this.options.background || this.viewer) return;
     this.viewer = wasm.AnatomyViewer.background(this.canvas);
     const axial = this.options.axial;
-    if (axial) this.viewer.prepare_axial(axial.canvas, axial.sourceIds, axial.landmarkIds, axial.settings);
+    if (axial) this.viewer.prepare_axial(axial.canvas, axial.sourceIds, axial.settings);
     this.resizeCanvas();
     this.setGraphics(this.graphics);
     this.viewer.render();
@@ -329,6 +329,7 @@ export class ViewerRuntime implements StudyViewer {
           snapshot = viewer.finish_axial();
           this.autoFitScene = false;
           break;
+        case "region": snapshot = viewer.set_axial_region(command.limits, command.position); break;
         case "position": snapshot = viewer.set_axial_position(command.position); break;
         case "plane": snapshot = viewer.set_axial_plane(command.plane); break;
         case "technique": snapshot = viewer.set_axial_technique(command.technique); break;

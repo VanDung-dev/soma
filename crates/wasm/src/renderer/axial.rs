@@ -4,7 +4,7 @@ use ::renderer::{
 };
 use js_sys::{Float32Array, Uint32Array};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use wasm_bindgen::{Clamped, prelude::*};
 use web_sys::{
     CanvasRenderingContext2d, HtmlCanvasElement, ImageData, WebGl2RenderingContext as Gl,
@@ -21,10 +21,13 @@ pub(super) const AXIAL_CONTEXT_OPACITY: f32 = 0.05;
 pub(super) struct AxialCapture {
     canvas: CanvasRenderingContext2d,
     source_ids: Vec<String>,
-    landmark_indices: Vec<usize>,
     surfaces: Vec<AxialSurface>,
+    surface_bounds: Vec<Option<Bounds>>,
+    source_bounds: Option<Bounds>,
+    region_indices: Vec<usize>,
     region_limits: AxialRegionLimits,
     bounds: Option<Bounds>,
+    region_clip: Option<[f32; 4]>,
     region_faces: Vec<RegionFace>,
     image: Option<AxialImage>,
     cut_section: Option<AxialSection>,
@@ -65,6 +68,8 @@ struct AxialSettings {
     plane: SlicePlane,
     technique: ImagingTechnique,
     region: Option<AxialRegionLimits>,
+    #[serde(default)]
+    clipped: bool,
 }
 
 impl TissueIds {
@@ -94,12 +99,13 @@ struct Snapshot<'a> {
     clipped: bool,
     focused: bool,
     markers: Vec<(&'a str, [f32; 2])>,
+    pins: Vec<&'a str>,
 }
 
 impl AxialCapture {
     fn frame(&self) -> Option<AxialFrame> {
         self.bounds
-            .map(|bounds| AxialFrame::for_plane(bounds, self.plane))
+            .map(|bounds| AxialFrame::for_region(bounds, self.plane, self.region_clip))
     }
 
     fn clip(&self) -> [f32; 4] {
@@ -110,16 +116,43 @@ impl AxialCapture {
             })
     }
 
-    fn set_region(&mut self, source: Bounds, region: Bounds) {
+    fn set_region(
+        &mut self,
+        source: Bounds,
+        region: Bounds,
+        clip: Option<[f32; 4]>,
+    ) -> Result<(), JsValue> {
+        let region_indices: Vec<_> = self
+            .surface_bounds
+            .iter()
+            .enumerate()
+            .filter_map(|(index, bounds)| {
+                let overlap = bounds.and_then(|bounds| bounds.intersection(region))?;
+                if let Some([x, y, z, offset]) = clip {
+                    if overlap.projected_range([x, y, z].into())[0] > offset {
+                        return None;
+                    }
+                }
+                Some(index)
+            })
+            .collect();
+        if region_indices.is_empty() {
+            return Err(js_error("The scan region has no anatomy"));
+        }
         self.bounds = Some(region);
+        self.region_clip = clip;
+        self.region_indices = region_indices;
+        self.projection = None;
+        self.selected = None;
+        self.focused = false;
         self.region_faces.clear();
         for plane in [SlicePlane::Axial, SlicePlane::Coronal, SlicePlane::Sagittal] {
             let original = AxialFrame::for_plane(source, plane).depth_range();
-            let frame = AxialFrame::for_plane(region, plane);
+            let frame = AxialFrame::for_region(region, plane, clip);
             let [near, far] = frame.depth_range();
             for (level, cut) in [(near, near > original[0]), (far, far < original[1])] {
                 if cut {
-                    let section = AxialSection::new(frame, level, &self.surfaces);
+                    let section = self.section(frame, level);
                     if !section.patches().is_empty() {
                         self.region_faces.push(RegionFace {
                             frame,
@@ -130,6 +163,40 @@ impl AxialCapture {
                 }
             }
         }
+        if let Some(clip) = clip {
+            let frame = AxialFrame::for_boundary(region, clip);
+            let level = clip[3];
+            let section = self.section(frame, level);
+            if !section.patches().is_empty() {
+                self.region_faces.push(RegionFace {
+                    frame,
+                    level,
+                    section,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    fn section(&self, frame: AxialFrame, level: f32) -> AxialSection {
+        let [_, _, normal] = frame.basis();
+        AxialSection::from_surfaces(
+            frame,
+            level,
+            self.region_indices.iter().filter_map(|&index| {
+                let bounds = self.surface_bounds[index]?;
+                let [near, far] = bounds.projected_range(normal);
+                (level >= near - 5e-6 && level <= far + 5e-6)
+                    .then_some((index, &self.surfaces[index]))
+            }),
+        )
+    }
+
+    fn region_ids(&self) -> Vec<String> {
+        self.region_indices
+            .iter()
+            .map(|&index| self.source_ids[index].clone())
+            .collect()
     }
 
     pub(super) fn collect(
@@ -139,13 +206,21 @@ impl AxialCapture {
         indices: &Uint32Array,
         known: &HashSet<&String>,
     ) -> Result<(), JsValue> {
+        let source_indices: HashMap<_, _> = self
+            .source_ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| (id.as_str(), index))
+            .collect();
         for (part, &(count, offset)) in packed.scene.parts.iter().zip(&packed.draws) {
             if known.contains(&part.source_id) {
                 continue;
             }
-            let Some(index) = self.source_ids.iter().position(|id| *id == part.source_id) else {
+            let Some(&index) = source_indices.get(part.source_id.as_str()) else {
                 continue;
             };
+            let bounds = &mut self.surface_bounds[index];
+            *bounds = Some(bounds.map_or(part.bounds, |current| current.union(part.bounds)));
             let start = offset as u32 / 4;
             let indices = indices.subarray(start, start + count as u32).to_vec();
             let first = *indices
@@ -177,19 +252,23 @@ impl AxialCapture {
             .ok_or_else(|| js_error("Axial frame is unavailable"))?;
         let level = frame.level(self.position);
         if self.technique.is_projection() {
-            let projection = self
-                .projection
-                .get_or_insert_with(|| AxialProjection::new(SIZE, frame, &self.surfaces));
+            let projection = self.projection.get_or_insert_with(|| {
+                AxialProjection::from_surfaces(
+                    SIZE,
+                    frame,
+                    self.region_indices
+                        .iter()
+                        .map(|&index| (index, &self.surfaces[index])),
+                )
+            });
             self.image = Some(projection.render(
                 self.technique,
                 &self.surfaces,
                 self.clipped.then_some(level),
             ));
-            self.cut_section = self
-                .clipped
-                .then(|| AxialSection::new(frame, level, &self.surfaces));
+            self.cut_section = self.clipped.then(|| self.section(frame, level));
         } else {
-            let section = AxialSection::new(frame, level, &self.surfaces);
+            let section = self.section(frame, level);
             self.image = Some(AxialImage::from_section(
                 SIZE,
                 frame,
@@ -247,30 +326,47 @@ impl AxialCapture {
             let [x, y] = self.image.as_ref()?.markers()[index]?;
             Some((self.source_ids[index].as_str(), [x * 100.0, y * 100.0]))
         };
-        let indices = if self.technique == ImagingTechnique::Angiography {
-            self.image
-                .as_ref()
-                .map(|image| image.largest_markers(16))
-                .unwrap_or_default()
-        } else {
-            self.landmark_indices.clone()
-        };
-        let mut markers: Vec<_> = indices.iter().copied().filter_map(marker).collect();
-        if let Some(index) = self.selected.filter(|index| !indices.contains(index)) {
-            markers.extend(marker(index));
+        let markers: Vec<_> = self
+            .region_indices
+            .iter()
+            .copied()
+            .filter_map(marker)
+            .collect();
+        let mut pins = Vec::new();
+        if let Some(image) = &self.image {
+            let mut chosen = Vec::new();
+            let order = self
+                .selected
+                .into_iter()
+                .chain(image.largest_markers(self.source_ids.len()));
+            for index in order {
+                let Some(point) = image.markers()[index] else {
+                    continue;
+                };
+                if chosen.iter().all(|other: &[f32; 2]| {
+                    (point[0] - other[0]).hypot(point[1] - other[1]) >= 0.09
+                }) {
+                    chosen.push(point);
+                    pins.push(self.source_ids[index].as_str());
+                    if pins.len() == 24 {
+                        break;
+                    }
+                }
+            }
         }
         serde_wasm_bindgen::to_value(&Snapshot {
             position: self.position,
             plane: self.plane,
             technique: self.technique,
             has_vessels: self
-                .surfaces
+                .region_indices
                 .iter()
-                .any(|surface| surface.tissue == TissueKind::Vascular),
+                .any(|&index| self.surfaces[index].tissue == TissueKind::Vascular),
             selected: self.selected_id(),
             clipped: self.clipped,
             focused: self.focused,
             markers,
+            pins,
         })
         .map_err(js_error)
     }
@@ -282,7 +378,6 @@ impl AnatomyViewer {
         &mut self,
         canvas: HtmlCanvasElement,
         source_ids: Vec<String>,
-        landmark_ids: Vec<String>,
         settings: JsValue,
     ) -> Result<(), JsValue> {
         if !self.scene.parts.is_empty() || self.axial.is_some() || source_ids.is_empty() {
@@ -290,15 +385,6 @@ impl AnatomyViewer {
                 "Axial capture must be configured before loading the model",
             ));
         }
-        let landmark_indices = landmark_ids
-            .iter()
-            .map(|id| {
-                source_ids
-                    .iter()
-                    .position(|source| source == id)
-                    .ok_or_else(|| js_error("An axial landmark is outside the model group"))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
         let settings: AxialSettings = serde_wasm_bindgen::from_value(settings).map_err(js_error)?;
         let context = canvas
             .get_context("2d")?
@@ -318,10 +404,13 @@ impl AnatomyViewer {
                     triangles: Vec::new(),
                 })
                 .collect(),
+            surface_bounds: vec![None; source_ids.len()],
             source_ids,
-            landmark_indices,
+            source_bounds: None,
+            region_indices: Vec::new(),
             region_limits: settings.region.unwrap_or_default(),
             bounds: None,
+            region_clip: None,
             region_faces: Vec::new(),
             image: None,
             cut_section: None,
@@ -332,7 +421,7 @@ impl AnatomyViewer {
             plane: settings.plane,
             technique: settings.technique,
             selected: None,
-            clipped: false,
+            clipped: settings.clipped,
             focused: false,
         });
         Ok(())
@@ -357,15 +446,21 @@ impl AnatomyViewer {
             .region_limits
             .resolve(source_bounds)
             .map_err(js_error)?;
+        let clip = capture
+            .region_limits
+            .clipping_plane(bounds)
+            .map_err(js_error)?;
+        let mut parts = HashMap::new();
+        for (index, part) in self.scene.parts.iter().enumerate() {
+            parts
+                .entry(part.source_id.as_str())
+                .or_insert((index, part));
+        }
         let materials = ids
             .iter()
             .map(|id| {
-                let (index, part) = self
-                    .scene
-                    .parts
-                    .iter()
-                    .enumerate()
-                    .find(|(_, part)| part.source_id == *id)
+                let &(index, part) = parts
+                    .get(id.as_str())
                     .ok_or_else(|| js_error("An axial structure has no material"))?;
                 let [r, g, b, _] = part.color;
                 Ok(CutMaterial {
@@ -374,17 +469,27 @@ impl AnatomyViewer {
                 })
             })
             .collect::<Result<Vec<_>, JsValue>>()?;
-        self.set_visibility_ids(&ids)?;
-        self.camera =
-            Camera::layout(bounds, self.camera.aspect, self.layout_frame).map_err(js_error)?;
-        self.camera.align_viewport();
-        self.rotate(0.28, 0.29)?;
         let capture = self.axial_capture_mut()?;
         capture.cut_materials = materials;
-        capture.set_region(source_bounds, bounds);
-        capture.update_image()?;
-        self.update_axial_cut_surface()?;
-        self.axial_capture()?.snapshot()
+        capture.source_bounds = Some(source_bounds);
+        let position = capture.position;
+        self.apply_axial_region(source_bounds, bounds, clip, position)
+    }
+
+    pub fn set_axial_region(
+        &mut self,
+        settings: JsValue,
+        position: u8,
+    ) -> Result<JsValue, JsValue> {
+        let limits: AxialRegionLimits =
+            serde_wasm_bindgen::from_value(settings).map_err(js_error)?;
+        let source = self
+            .axial_capture()?
+            .source_bounds
+            .ok_or_else(|| js_error("The axial model is not ready"))?;
+        let bounds = limits.resolve(source).map_err(js_error)?;
+        let clip = limits.clipping_plane(bounds).map_err(js_error)?;
+        self.apply_axial_region(source, bounds, clip, position)
     }
 
     pub fn set_axial_position(&mut self, position: u8) -> Result<JsValue, JsValue> {
@@ -483,13 +588,40 @@ impl AnatomyViewer {
 }
 
 impl AnatomyViewer {
+    fn apply_axial_region(
+        &mut self,
+        source: Bounds,
+        bounds: Bounds,
+        clip: Option<[f32; 4]>,
+        position: u8,
+    ) -> Result<JsValue, JsValue> {
+        let capture = self.axial_capture_mut()?;
+        capture.set_region(source, bounds, clip)?;
+        capture.position = position.min(100);
+        capture.update_image()?;
+        let ids = capture.region_ids();
+        self.set_visibility_ids(&ids)?;
+        self.scene.select("").map_err(js_error)?;
+        self.cancel_camera_transition();
+        if let Some(camera) = self.axial_cut_camera()? {
+            self.camera = camera;
+        } else {
+            self.camera =
+                Camera::layout(bounds, self.camera.aspect, self.layout_frame).map_err(js_error)?;
+            self.rotate(0.28, 0.29)?;
+        }
+        self.shadow_cached.set(false);
+        self.update_axial_cut_surface()?;
+        self.axial_capture()?.snapshot()
+    }
+
     pub(super) fn axial_cut_camera(&self) -> Result<Option<Camera>, JsValue> {
         let Some(capture) = self.axial.as_ref().filter(|capture| capture.clipped) else {
             return Ok(None);
         };
-        let bounds = capture
-            .bounds
-            .ok_or_else(|| js_error("Axial frame is unavailable"))?;
+        let Some(bounds) = capture.bounds else {
+            return Ok(None);
+        };
         let normal = AxialFrame::for_plane(bounds, capture.plane).view_normal();
         let yaw = normal.x.atan2(normal.z);
         let pitch = normal.y.asin();
@@ -605,6 +737,12 @@ impl AnatomyViewer {
             .map_or([f32::MAX; 3], |bounds| bounds.max.to_array());
         gl.uniform3fv_with_f32_array(Some(&self.uniforms.region_min), &min);
         gl.uniform3fv_with_f32_array(Some(&self.uniforms.region_max), &max);
+        let region_clip = self
+            .axial
+            .as_ref()
+            .and_then(|capture| capture.region_clip)
+            .unwrap_or([0.0; 4]);
+        gl.uniform4fv_with_f32_array(Some(&self.uniforms.region_clip), &region_clip);
     }
 
     pub(super) fn axial_bounds(&self) -> Option<Bounds> {
@@ -735,7 +873,7 @@ impl AxialPlane {
         gl.uniform1f(Some(&self.height), level);
         let basis = frame.basis().map(|axis| axis.to_array());
         gl.uniform_matrix3fv_with_f32_array(Some(&self.basis), false, basis.as_flattened());
-        gl.uniform4fv_with_f32_array(Some(&self.clip), &[0.0; 4]);
+        gl.uniform4fv_with_f32_array(Some(&self.clip), &frame.region_clip().unwrap_or([0.0; 4]));
         gl.draw_arrays(Gl::TRIANGLE_STRIP, 0, 4);
     }
 

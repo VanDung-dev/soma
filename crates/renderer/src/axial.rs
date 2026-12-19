@@ -67,6 +67,7 @@ impl SlicePlane {
 pub struct AxialRegionLimits {
     pub min: [Option<f32>; 3],
     pub max: [Option<f32>; 3],
+    pub clip: Option<[f32; 4]>,
 }
 
 impl AxialRegionLimits {
@@ -92,13 +93,36 @@ impl AxialRegionLimits {
         }
         Ok(bounds)
     }
+
+    pub fn clipping_plane(&self, bounds: Bounds) -> Result<Option<[f32; 4]>, String> {
+        let Some([x, y, z, offset]) = self.clip else {
+            return Ok(None);
+        };
+        let normal = Vec3::new(x, y, z);
+        let length = normal.length();
+        if !normal.is_finite()
+            || !offset.is_finite()
+            || !length.is_finite()
+            || length <= f32::EPSILON
+        {
+            return Err("Invalid scan region clipping plane".into());
+        }
+        let normal = normal / length;
+        let offset = offset / length;
+        let [near, far] = bounds.projected_range(normal);
+        if offset <= near {
+            return Err("The scan region has no volume".into());
+        }
+        Ok((offset < far).then_some(normal.extend(offset).to_array()))
+    }
 }
 
 #[derive(Clone, Copy)]
 pub struct AxialFrame {
     pub edges: [f32; 4],
     bounds: Bounds,
-    plane: SlicePlane,
+    basis: [Vec3; 3],
+    region_clip: Option<[f32; 4]>,
     start: f32,
     end: f32,
 }
@@ -109,9 +133,29 @@ impl AxialFrame {
     }
 
     pub fn for_plane(bounds: Bounds, plane: SlicePlane) -> Self {
+        Self::for_region(bounds, plane, None)
+    }
+
+    pub fn for_region(bounds: Bounds, plane: SlicePlane, region_clip: Option<[f32; 4]>) -> Self {
+        Self::from_basis(bounds, plane.basis(), region_clip)
+    }
+
+    pub fn for_boundary(bounds: Bounds, clip: [f32; 4]) -> Self {
+        let normal = Vec3::new(clip[0], clip[1], clip[2]);
+        let reference = if normal.z.abs() < 0.9 {
+            Vec3::Z
+        } else {
+            Vec3::X
+        };
+        let vertical = normal.cross(reference).normalize();
+        let horizontal = vertical.cross(normal).normalize();
+        Self::from_basis(bounds, [horizontal, vertical, normal], Some(clip))
+    }
+
+    fn from_basis(bounds: Bounds, basis: [Vec3; 3], region_clip: Option<[f32; 4]>) -> Self {
         let center = bounds.center();
         let size = bounds.max - bounds.min;
-        let [horizontal, vertical, normal] = plane.basis();
+        let [horizontal, vertical, normal] = basis;
         let u = center.dot(horizontal);
         let v = center.dot(vertical);
         let half = size
@@ -119,15 +163,15 @@ impl AxialFrame {
             .max(size.dot(vertical.abs()))
             .max(f32::EPSILON)
             * 0.56;
-        let near = bounds.min.dot(normal);
-        let far = bounds.max.dot(normal);
+        let [near, far] = bounds.projected_range(normal);
         let inset = size.dot(normal.abs()) * 0.005;
         Self {
             edges: [u - half, v - half, u + half, v + half],
             bounds,
-            plane,
-            start: near.max(far) - inset,
-            end: near.min(far) + inset,
+            basis,
+            region_clip,
+            start: far - inset,
+            end: near + inset,
         }
     }
 
@@ -136,7 +180,11 @@ impl AxialFrame {
     }
 
     pub fn basis(self) -> [Vec3; 3] {
-        self.plane.basis()
+        self.basis
+    }
+
+    pub fn region_clip(self) -> Option<[f32; 4]> {
+        self.region_clip
     }
 
     pub fn view_normal(self) -> Vec3 {
@@ -152,36 +200,72 @@ impl AxialFrame {
     }
 
     pub fn depth_range(self) -> [f32; 2] {
-        let [_, _, normal] = self.basis();
-        let a = self.bounds.min.dot(normal);
-        let b = self.bounds.max.dot(normal);
-        [a.min(b), a.max(b)]
+        self.bounds.projected_range(self.basis[2])
     }
 
     pub fn region_edges(self) -> [f32; 4] {
         let [horizontal, vertical, _] = self.basis();
-        let a = Vec2::new(
-            self.bounds.min.dot(horizontal),
-            self.bounds.min.dot(vertical),
-        );
-        let b = Vec2::new(
-            self.bounds.max.dot(horizontal),
-            self.bounds.max.dot(vertical),
-        );
-        let min = a.min(b);
-        let max = a.max(b);
-        [min.x, min.y, max.x, max.y]
+        let [left, right] = self.bounds.projected_range(horizontal);
+        let [bottom, top] = self.bounds.projected_range(vertical);
+        [left, bottom, right, top]
     }
 
     pub(crate) fn pixel_limits(self, size: usize) -> [usize; 4] {
-        let a = self.project(self.bounds.min, size as f32);
-        let b = self.project(self.bounds.max, size as f32);
+        let [left, bottom, right, top] = self.region_edges();
+        let a = self.project_plane(Vec2::new(left, top), size as f32);
+        let b = self.project_plane(Vec2::new(right, bottom), size as f32);
         [
             pixel_edge(a.x.min(b.x), size),
             pixel_edge(a.y.min(b.y), size),
             pixel_edge(a.x.max(b.x), size),
             pixel_edge(a.y.max(b.y), size),
         ]
+    }
+
+    pub(crate) fn section_limits(self, level: f32) -> Vec<[f32; 3]> {
+        let [horizontal, vertical, normal] = self.basis;
+        let mut limits = Vec::with_capacity(7);
+        for (direction, offset) in [
+            (Vec3::X, self.bounds.max.x),
+            (Vec3::NEG_X, -self.bounds.min.x),
+            (Vec3::Y, self.bounds.max.y),
+            (Vec3::NEG_Y, -self.bounds.min.y),
+            (Vec3::Z, self.bounds.max.z),
+            (Vec3::NEG_Z, -self.bounds.min.z),
+        ]
+        .into_iter()
+        .chain(
+            self.region_clip
+                .map(|clip| (Vec3::new(clip[0], clip[1], clip[2]), clip[3])),
+        ) {
+            limits.push([
+                direction.dot(horizontal),
+                direction.dot(vertical),
+                offset - level * direction.dot(normal) + 1e-7,
+            ]);
+        }
+        limits
+    }
+
+    pub(crate) fn ray_depth_range(self, pixel: usize, size: usize) -> Option<[f32; 2]> {
+        let [mut near, mut far] = self.depth_range();
+        let Some([x, y, z, limit]) = self.region_clip else {
+            return Some([near, far]);
+        };
+        let direction = Vec3::new(x, y, z);
+        let [left, bottom, right, top] = self.edges;
+        let u = left + (right - left) * ((pixel % size) as f32 + 0.5) / size as f32;
+        let v = top - (top - bottom) * ((pixel / size) as f32 + 0.5) / size as f32;
+        let remaining = limit - direction.dot(self.world_point(Vec2::new(u, v), 0.0));
+        let slope = direction.dot(self.basis[2]);
+        if slope > 1e-6 {
+            far = far.min(remaining / slope);
+        } else if slope < -1e-6 {
+            near = near.max(remaining / slope);
+        } else if remaining < 0.0 {
+            return None;
+        }
+        (near < far).then_some([near, far])
     }
 
     pub(crate) fn project(self, point: Vec3, size: f32) -> Vec2 {

@@ -208,7 +208,7 @@ export async function checkModuleLayout() {
     }
   } else if (name === 'radiology') {
     const workspace = space.querySelector('.radiology-workspace');
-    assert(workspace?.querySelector('h1')?.textContent === 'Lát cắt ngang não' && !space.querySelector('.radiology-library'), 'Open the Radiology workspace directly');
+    assert(workspace?.querySelector('h1')?.textContent === 'Lát cắt ngang · Đầu' && !space.querySelector('.radiology-library'), 'Open the head scan region directly');
     const scanPanel = workspace.querySelector('#radiology-scan-panel');
     const toolsPanel = workspace.querySelector('#radiology-tools-panel');
     const range = toolsPanel.querySelector('.radiology-position input[type="range"]');
@@ -237,22 +237,18 @@ export async function checkModuleLayout() {
     const modelBounds = model.getBoundingClientRect();
     assert(Math.abs(modelBounds.width - inner.width) < 1 && Math.abs(modelBounds.height - inner.height) < 1, 'Fill the workspace with the model canvas');
     const pixels = image.toDataURL();
-    const rightVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]');
-    const leftVentricle = space.querySelector('.radiology-pin[aria-label="Não thất bên · trái"]');
-    assert(rightVentricle && leftVentricle, 'Open the brain section at the lateral ventricles');
-    assert(parseFloat(rightVentricle.style.left) < 50 && parseFloat(leftVentricle.style.left) > 50, 'Place the paired ventricles on their radiological sides');
-    const pin = rightVentricle;
+    const pin = space.querySelector('.radiology-pin');
+    assert(pin, 'Expose selectable structures intersecting the head scan');
     const label = pin.getAttribute('aria-label');
     const list = workspace.querySelector('.radiology-structure-list');
     const listTop = list.getBoundingClientRect().top;
     const scanHeight = scanPanel.getBoundingClientRect().height;
     const clip = workspace.querySelector('#radiology-clip');
     const focus = workspace.querySelector('#radiology-focus');
-    assert(!clip.checked && focus.disabled, 'Start with an unclipped model and wait for a selection before highlighting');
+    assert(clip.checked && focus.disabled, 'Start with the live head section and wait for a selection before highlighting');
     flushSync(() => pin.click());
     assert(space.querySelector('.radiology-structures button[aria-pressed="true"]')?.textContent.includes(label), 'Synchronize a simulated pin with its structure row');
     assert(list.getBoundingClientRect().top === listTop, 'Keep structure information in place when selecting a pin');
-    flushSync(() => clip.click());
     flushSync(() => focus.click());
     assert(clip.checked && focus.checked, 'Enable cutting and highlighting together');
     flushSync(() => space.querySelector('.radiology-structures button[aria-pressed="true"]').click());
@@ -272,43 +268,19 @@ export async function checkModuleLayout() {
     assert(toolsPanel.hidden && document.activeElement === toggle, 'Close the tools panel and return focus to its toggle');
     flushSync(() => toggle.click());
     assert(!toolsPanel.hidden && range.value === '60', 'Reopen the tools panel with the current position');
-    const search = toolsPanel.querySelector('input[type="search"]');
-    const options = () => [...toolsPanel.querySelectorAll('.radiology-series-option')];
-    const regions = () => [...toolsPanel.querySelectorAll('.radiology-region-heading')];
-    const expandTargets = toolsPanel.querySelector('.radiology-series-toggle');
-    assert(search && options().length > 1, 'Provide a searchable list of scan targets in Tools');
-    assert(regions().map(region => region.textContent).join(', ') === 'Đầu – cổ, Ngực, Lưng, Chi trên, Bụng, Chi dưới, Chậu – đáy chậu'
-      && options().length === 39, 'Show the primary scan targets in seven anatomical regions by default');
-    flushSync(() => expandTargets.click());
-    assert(expandTargets.getAttribute('aria-expanded') === 'true' && options().length === 62, 'Expand the list to include all catalog models');
-    flushSync(() => expandTargets.click());
-    assert(expandTargets.getAttribute('aria-expanded') === 'false' && options().length === 39, 'Collapse the list to the primary scan targets');
-    function searchTarget(value) {
-      flushSync(() => {
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, value);
-        search.dispatchEvent(new Event('input', { bubbles: true }));
-      });
-    }
-    searchTarget('spleen');
-    assert(options().length === 1 && options()[0].textContent.includes('Lách') && regions()[0].textContent === 'Bụng', 'Find extended scan targets even while the list is collapsed');
-    flushSync(() => options()[0].click());
-    await waitForSlice();
-    searchTarget('');
-    assert(options().length === 40 && options().some(option => option.getAttribute('aria-pressed') === 'true' && option.textContent.includes('Lách')), 'Keep the selected extended target visible in the collapsed list');
-    searchTarget('heart');
-    assert(options().length === 1 && options()[0].textContent.includes('Tim'), 'Search scan targets by their alternate language');
-    assert(regions().length === 1 && regions()[0].textContent === 'Ngực', 'Show only regions containing matching scan targets');
-    flushSync(() => options()[0].click());
-    assert(range.disabled && scanPanel.querySelector('canvas') !== image && !space.querySelector('.radiology-pin'), 'Clear the previous capture while loading a new model');
-    await waitForSlice();
-    assert(workspace.querySelector('h1').textContent.includes('Tim') && range.value === '45' && !clip.checked && focus.disabled, 'Load the heart with fresh scan controls');
-    assert(space.querySelector('.radiology-pin[aria-label="Tâm thất trái"]') && !space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]'), 'Use only the structures of the selected scan target');
-    searchTarget('nao');
-    assert(options().length === 1, 'Search the original scan target without Vietnamese diacritics');
-    flushSync(() => options()[0].click());
-    await waitForSlice();
-    assert(workspace.querySelector('h1').textContent === 'Lát cắt ngang não' && space.querySelector('.radiology-pin[aria-label="Não thất bên · phải"]'), 'Restore the original brain scan');
-    searchTarget('');
+    const options = [...toolsPanel.querySelectorAll('.radiology-region-option')];
+    assert(options.map(option => option.dataset.region).join(',') === 'head,neck,thorax,abdomen,pelvis,right-upper-limb,left-upper-limb,right-lower-limb,left-lower-limb', 'Offer the nine spatial scan regions without isolated organs');
+    assert(!toolsPanel.querySelector('input[type="search"]'), 'Keep the scan controls independent from the anatomy catalog');
+    const selectRegion = id => {
+      flushSync(() => toolsPanel.querySelector(`[data-region="${id}"]`).click());
+      assert(toolsPanel.querySelector(`[data-region="${id}"]`).getAttribute('aria-pressed') === 'true', 'Select the spatial scan region');
+      assert(scanPanel.querySelector('canvas') === image && workspace.querySelector('.model-canvas') === model && !range.disabled, 'Recut the resident body without replacing the scan canvas or viewer');
+    };
+    selectRegion('thorax');
+    assert(workspace.querySelector('h1').textContent.includes('Ngực') && range.value === '50' && !clip.checked && focus.disabled, 'Move to the chest field of view');
+    assert(list.textContent.includes('Left ventricle') && list.textContent.includes('lung') && list.textContent.includes('rib'), 'Include the heart, lungs and skeletal structures in the same thoracic slice');
+    selectRegion('head');
+    assert(workspace.querySelector('h1').textContent === 'Lát cắt ngang · Đầu' && image.toDataURL() === pixels, 'Return to the original head field of view');
     const plane = toolsPanel.querySelector('[aria-labelledby="radiology-plane-label"]');
     const technique = toolsPanel.querySelector('[aria-labelledby="radiology-technique-label"]');
     const currentImage = scanPanel.querySelector('canvas');
@@ -341,25 +313,20 @@ export async function checkModuleLayout() {
     selectOption(technique, 'mammogram');
     assert(currentImage.toDataURL() !== fullProjection, 'Use a separate soft-tissue projection for mammography');
     selectOption(technique, 'angiography');
-    assert(!scanPanel.querySelector('.radiology-pin'), 'Only mark available cardiovascular geometry in angiography');
+    assert(scanPanel.querySelector('.radiology-pin'), 'Find vascular intersections in the full head region during angiography');
     selectOption(technique, 'ct');
     flushSync(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '45');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '50');
       range.dispatchEvent(new Event('input', { bubbles: true }));
     });
     assert(currentImage.toDataURL() === axialImage, 'Restore the original CT capture after switching techniques');
     selectOption(plane, 'coronal');
     selectOption(technique, 'mri');
-    searchTarget('heart');
-    flushSync(() => options()[0].click());
-    await waitForSlice();
-    assert(selectedOption(plane) === 'coronal' && selectedOption(technique) === 'mri', 'Keep the chosen plane and technique when switching targets');
+    selectRegion('thorax');
+    assert(selectedOption(plane) === 'coronal' && selectedOption(technique) === 'mri', 'Keep the chosen plane and technique when changing scan regions');
     selectOption(plane, 'axial');
     selectOption(technique, 'ct');
-    searchTarget('nao');
-    flushSync(() => options()[0].click());
-    await waitForSlice();
-    searchTarget('');
+    selectRegion('head');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }

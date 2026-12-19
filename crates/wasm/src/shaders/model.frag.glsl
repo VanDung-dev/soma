@@ -15,6 +15,7 @@ uniform bool picking;
 uniform vec4 axial_clip;
 uniform vec3 region_min;
 uniform vec3 region_max;
+uniform vec4 region_clip;
 uniform float material_opacity;
 uniform vec3 pick_color;
 uniform float reveal;
@@ -91,6 +92,7 @@ float sunlight_visibility(vec3 n, vec3 light) {
 }
 void main() {
     if (any(lessThan(world_position, region_min)) || any(greaterThan(world_position, region_max))) discard;
+    if (dot(region_clip.xyz, world_position) > region_clip.w) discard;
     if (dot(axial_clip.xyz, world_position) > axial_clip.w) discard;
     // Ordered dithering fades opaque geometry without changing depth or material blending.
     if (reveal < 1.0) {

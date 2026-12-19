@@ -153,6 +153,7 @@ fn region_limits_crop_slices_projections_and_boundary_faces() {
     let region = AxialRegionLimits {
         min: [None, Some(-0.5), None],
         max: [Some(0.5), Some(0.5), None],
+        clip: None,
     }
     .resolve(source)
     .unwrap();
@@ -290,4 +291,85 @@ fn section_geometry_preserves_closed_tissue_and_does_not_fill_open_surfaces() {
     assert_eq!(image.pick(0.45, 0.5), Some(0));
     let [x, y] = image.markers()[1].expect("Marker on the actual open contour");
     assert_eq!(image.pick(x, y), Some(1));
+}
+
+#[test]
+fn region_sections_and_projections_preserve_full_body_structure_indices() {
+    let bounds = Bounds {
+        min: [-1.0; 3].into(),
+        max: [1.0; 3].into(),
+    };
+    let surfaces = [
+        AxialSurface {
+            tone: 150,
+            tissue: TissueKind::Soft,
+            triangles: box_mesh([2.0, 3.0], [-0.5, 0.5], [-0.5, 0.5]),
+        },
+        AxialSurface {
+            tone: 150,
+            tissue: TissueKind::Bone,
+            triangles: box_mesh([-0.8, -0.2], [-0.5, 0.5], [-0.3, 0.3]),
+        },
+        AxialSurface {
+            tone: 150,
+            tissue: TissueKind::Vascular,
+            triangles: box_mesh([0.2, 0.8], [-0.5, 0.5], [-0.3, 0.3]),
+        },
+    ];
+    let frame = AxialFrame::new(bounds);
+    let candidates = || [1, 2].into_iter().map(|index| (index, &surfaces[index]));
+    let section = AxialSection::from_surfaces(frame, 0.0, candidates());
+    let image = AxialImage::from_section(100, frame, &section, surfaces.len());
+    assert_eq!(image.pick(0.3, 0.5), Some(1));
+    assert_eq!(image.pick(0.7, 0.5), Some(2));
+    assert_eq!(image.markers()[0], None);
+    let projection = AxialProjection::from_surfaces(100, frame, candidates()).render(
+        ImagingTechnique::Radiograph,
+        &surfaces,
+        None,
+    );
+    assert_eq!(projection.pick(0.3, 0.5), Some(1));
+    assert_eq!(projection.pick(0.7, 0.5), Some(2));
+    assert_eq!(projection.markers()[0], None);
+}
+
+#[test]
+fn oblique_region_limits_clip_the_image_projection_and_boundary_cap() {
+    let bounds = Bounds {
+        min: [-1.0; 3].into(),
+        max: [1.0; 3].into(),
+    };
+    let clip = AxialRegionLimits {
+        clip: Some([1.0, -1.0, 0.0, 0.0]),
+        ..Default::default()
+    }
+    .clipping_plane(bounds)
+    .unwrap()
+    .unwrap();
+    let surfaces = [AxialSurface {
+        tone: 150,
+        tissue: TissueKind::Soft,
+        triangles: box_mesh([-0.9, 0.9], [-0.8, 0.0], [-0.6, 0.6]),
+    }];
+    let frame = AxialFrame::for_region(bounds, SlicePlane::Axial, Some(clip));
+    let image = AxialImage::render(100, frame, -0.2, &surfaces);
+    assert_eq!(image.pick(0.25, 0.5), Some(0));
+    assert_eq!(image.pick(0.75, 0.5), None);
+    let projection = AxialProjection::new(100, frame, &surfaces).render(
+        ImagingTechnique::Radiograph,
+        &surfaces,
+        None,
+    );
+    assert_eq!(projection.pick(0.25, 0.5), Some(0));
+    assert_eq!(projection.pick(0.75, 0.5), None);
+    let boundary = AxialFrame::for_boundary(bounds, clip);
+    let section = AxialSection::new(boundary, clip[3], &surfaces);
+    assert!(!section.patches().is_empty());
+    for triangle in &section.patches()[0].triangles {
+        for &point in triangle {
+            let world = boundary.world_point(point, clip[3]);
+            assert!((world.x - world.y).abs() < 1e-6);
+            assert!(world.abs().max_element() <= 1.00001);
+        }
+    }
 }
