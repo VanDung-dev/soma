@@ -1,7 +1,7 @@
 export const brainSeries = {
   title: "radiology.brain.title",
-  modelIds: ["collection:cc46df69f8495544"],
   targetId: "collection:8ef3d641cd88cc7d",
+  region: "radiology.region.headNeck",
   landmarkIds: [
     "za:50344d95c1ae2305", "za:36a3f1ce4c800532",
     "za:21857d534637a8ee", "za:0408b7fa277ffb4e", "za:a9236e040eba963a",

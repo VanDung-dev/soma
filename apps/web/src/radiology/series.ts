@@ -1,29 +1,27 @@
 import type { MessageKey } from "../i18n";
 import { brainSeries } from "./brain-series";
 
+export const radiologyRegions = [
+  "radiology.region.headNeck",
+  "radiology.region.thorax",
+  "radiology.region.back",
+  "radiology.region.upperLimb",
+  "radiology.region.abdomen",
+  "radiology.region.lowerLimb",
+  "radiology.region.pelvisPerineum",
+] as const satisfies readonly MessageKey[];
+
 export interface RadiologySeries {
   targetId: string;
-  modelIds?: readonly string[];
+  region: (typeof radiologyRegions)[number];
+  extended?: true;
   title?: MessageKey;
-  additionalTargetIds?: readonly string[];
-  excludedIds?: readonly string[];
   landmarkIds?: readonly string[];
   initialPosition?: number;
 }
 
-const spanningSpinalLigaments = [
-  "za:a3e8f6d97e3a95dc", "za:cdcd714581b8ccdf", "za:d3d9ed7aa2811b2a",
-  "za:00388a1811839b24", "za:86eda4588164348a", "za:d5b4d41410d07c44",
-];
-
 export const radiologySeries: readonly RadiologySeries[] = [
-  brainSeries,
-  { targetId: "collection:0419c059f333e112",
-    excludedIds: [
-      "za:b50e8234ce8fbe65", "za:f2224d84526b1369", "za:c0c1e24193dd891f", "za:52def54c491b3dcf",
-      "za:88a7c47b0d2e950e", "za:2f14980f036702ce", "za:de4c103a7772c1e3", "za:17d3785499893565",
-      "za:62b8d786438229d0", "za:dac46cbe67b04450", "za:8161802b5bcc03be", "za:fe39c12c2227a1ea",
-    ],
+  { targetId: "collection:0419c059f333e112", region: "radiology.region.headNeck", initialPosition: 20,
     landmarkIds: [
       ...brainSeries.landmarkIds,
       "za:8e8f88fe40d45d19", "za:6196f4850bc8e322", "za:adef6b509aa6600e",
@@ -33,17 +31,10 @@ export const radiologySeries: readonly RadiologySeries[] = [
       "za:4339d36068e15606", "za:71175898a70b9e64",
       "za:085615d1342a1c8d", "za:b82ab3094429fccf",
     ] },
-  { targetId: "collection:75ab39af73cd3c0a" },
-  { targetId: "collection:49806e6e1c9012c0",
-    additionalTargetIds: ["collection:0c293f42b9fbad9a"],
-    excludedIds: [
-      ...spanningSpinalLigaments,
-      "za:1216a7f2f619366f", "za:6c12c4f108a2f519", "za:b50e8234ce8fbe65",
-      "za:f2224d84526b1369", "za:6b165149cb45a181", "za:462fe7a259efc858",
-      "za:9e8042bc722bc446", "za:73cd68c0579f460e", "za:c6723ea99f967276", "za:77136aaf70a749b2",
-      "za:e68c5d0167858d65", "za:59356aa0f29bad30", "za:4761270a220b4028", "za:5879425ffa9dc318",
-      "za:c0c1e24193dd891f", "za:52def54c491b3dcf",
-    ],
+  { targetId: "collection:75ab39af73cd3c0a", region: "radiology.region.headNeck" },
+  brainSeries,
+  { targetId: "collection:66ae8fa86a34b9c5", region: "radiology.region.headNeck" },
+  { targetId: "collection:49806e6e1c9012c0", region: "radiology.region.headNeck", initialPosition: 20,
     landmarkIds: [
       "za:0ae71842d58abc4e", "za:9cf0878d5d75e918",
       "za:c81aa8c7691f2b83", "za:fb939154a41782c4",
@@ -54,9 +45,15 @@ export const radiologySeries: readonly RadiologySeries[] = [
       "za:3e0eee8778a5f234", "za:bff9085efefcb3fb", "za:dc49017304bfab11",
       "za:8a947f4284315cbe", "za:63fa4563c47f6b2f",
     ] },
-  { targetId: "collection:f1aa8e205cb8752b",
-    additionalTargetIds: ["collection:2cf0b96099745444", "collection:93da1bf10e4405d0"],
-    excludedIds: [...spanningSpinalLigaments, "za:4f6e3b057d4b5e06", "za:f1d21b4ce118f399", "za:9daa6cc5017f3765"],
+  { targetId: "collection:ca3782141067512f", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:5180ee95f95c3841", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:4ebddb15885f3300", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:4fe392a16ad9d3bb", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:b44d9fbcb5a95401", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:46f4c79132644747", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:8dc07dfde9f633fb", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:bc6d02d74770760e", region: "radiology.region.headNeck", extended: true },
+  { targetId: "collection:f1aa8e205cb8752b", region: "radiology.region.thorax",
     landmarkIds: [
       "za:05ffc920dd6517bb", "za:0667ce7832fc9367", "za:915a592641ffe9b0",
       "za:984141fb35e90177", "za:2de3d6737090b6f5",
@@ -68,11 +65,26 @@ export const radiologySeries: readonly RadiologySeries[] = [
       "za:235aff25d47f45e6", "za:fe40150f8e263b25", "za:be0449a3e41911a4", "za:d0a286ba14e27b81",
       "za:39310f10f871f03e", "za:ddbf6c72bc29c572", "za:18b015b2b8a113e3", "za:792ba4c0105fcd61",
     ] },
-  { targetId: "collection:2cf0b96099745444" },
-  { targetId: "collection:563064b4625834fd" },
-  { targetId: "collection:a054dc393811c9a9",
-    additionalTargetIds: ["collection:298c9125674bfb98"],
-    excludedIds: [...spanningSpinalLigaments, "za:4f6e3b057d4b5e06"],
+  { targetId: "collection:2cf0b96099745444", region: "radiology.region.thorax" },
+  { targetId: "collection:563064b4625834fd", region: "radiology.region.thorax" },
+  { targetId: "collection:307ea808db11614a", region: "radiology.region.thorax", extended: true },
+  { targetId: "collection:3b68748d9d1f7805", region: "radiology.region.thorax", extended: true },
+  { targetId: "collection:f2fde29b6817b439", region: "radiology.region.thorax", extended: true },
+  { targetId: "collection:9fb51a5237d5a338", region: "radiology.region.back" },
+  { targetId: "collection:2e7ed0728bd84f38", region: "radiology.region.back" },
+  { targetId: "collection:0c293f42b9fbad9a", region: "radiology.region.back" },
+  { targetId: "collection:93da1bf10e4405d0", region: "radiology.region.back" },
+  { targetId: "collection:e632dc444a18797d", region: "radiology.region.back" },
+  { targetId: "collection:8610b217387cd352", region: "radiology.region.back" },
+  { targetId: "collection:14e7e83d258eedef", region: "radiology.region.upperLimb" },
+  { targetId: "collection:caddd5b9f50e1174", region: "radiology.region.upperLimb" },
+  { targetId: "collection:517a8bfd607e6443", region: "radiology.region.upperLimb", initialPosition: 25 },
+  { targetId: "collection:726bfc05250b7f01", region: "radiology.region.upperLimb" },
+  { targetId: "collection:973cfb8c0b4529a9", region: "radiology.region.upperLimb" },
+  { targetId: "collection:81acc5d9a5641409", region: "radiology.region.upperLimb" },
+  { targetId: "collection:5eac949bccbd50e4", region: "radiology.region.upperLimb" },
+  { targetId: "collection:60cca34c881de48f", region: "radiology.region.upperLimb", extended: true },
+  { targetId: "collection:a054dc393811c9a9", region: "radiology.region.abdomen",
     landmarkIds: [
       "za:f4ed8b7ee1271f34", "za:035c20b45f92da30", "za:73e0f83df8e16452",
       "za:10936d4af092f3e9", "za:b78c776637b5b1e5", "za:ee4b9c9d9e5d4898",
@@ -82,16 +94,34 @@ export const radiologySeries: readonly RadiologySeries[] = [
       "za:a268f2cafbd46c75", "za:383d4717457a611b", "za:50d6b6d1e9bdaec2",
       "za:9b3e08dcf3827b70", "za:cfb0a2a0fed8f03f",
     ] },
-  { targetId: "collection:843724defe2bfe99" },
-  { targetId: "collection:0a73e1b6ac8e23bf" },
-  { targetId: "collection:298c9125674bfb98" },
-  { targetId: "collection:f85e91cfe732f616" },
-  { targetId: "collection:cd9d756c2e59e8b2" },
-  { targetId: "collection:53f255703c836e0e" },
-  { targetId: "collection:2e7ed0728bd84f38" },
-  { targetId: "collection:517a8bfd607e6443", initialPosition: 25 },
-  { targetId: "collection:aa071a296e04d5bf", initialPosition: 50 },
-  { targetId: "collection:b6738d20d40edcfc" },
+  { targetId: "collection:843724defe2bfe99", region: "radiology.region.abdomen" },
+  { targetId: "collection:0a73e1b6ac8e23bf", region: "radiology.region.abdomen" },
+  { targetId: "collection:f85e91cfe732f616", region: "radiology.region.abdomen" },
+  { targetId: "collection:6cad5e3e33c9c7cd", region: "radiology.region.abdomen" },
+  { targetId: "collection:2862f5cbf6363fd3", region: "radiology.region.abdomen" },
+  { targetId: "collection:cd9d756c2e59e8b2", region: "radiology.region.abdomen" },
+  { targetId: "collection:b79d1e71dea96240", region: "radiology.region.abdomen" },
+  { targetId: "collection:298c9125674bfb98", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:fafd0b5aebb760ad", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:43d3ddd03862fc9f", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:1834a27c6268c15e", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:a03e4a03c827212d", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:178ac572867a767e", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:32a381057e68da14", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:fdde6e8bdb614a73", region: "radiology.region.abdomen", extended: true },
+  { targetId: "collection:eb0e948a1412dee8", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:8ca41bd8ee4b217f", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:aa071a296e04d5bf", region: "radiology.region.lowerLimb", initialPosition: 50 },
+  { targetId: "collection:b6738d20d40edcfc", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:046486e0e70f6290", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:ef4b32124168e296", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:9166d0a856fa3576", region: "radiology.region.lowerLimb" },
+  { targetId: "collection:9bf6cf93484c7660", region: "radiology.region.lowerLimb", extended: true },
+  { targetId: "collection:53f255703c836e0e", region: "radiology.region.pelvisPerineum" },
+  { targetId: "collection:0a98bba3e83661bf", region: "radiology.region.pelvisPerineum" },
+  { targetId: "collection:0f6b339679760c8d", region: "radiology.region.pelvisPerineum" },
+  { targetId: "collection:8e50fe1b55ee76f6", region: "radiology.region.pelvisPerineum", extended: true },
+  { targetId: "collection:53ee5ce661e8b8d9", region: "radiology.region.pelvisPerineum", extended: true },
 ];
 
 export const radiologyTargetIds = radiologySeries.map(series => series.targetId);

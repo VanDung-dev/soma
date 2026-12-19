@@ -8,7 +8,7 @@ import { SettingsOptions, SettingsSwitch } from "../settings/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../viewer/contracts";
 import { brainSeries } from "./brain-series";
 import { RadiologyModel, type RadiologyControls } from "./model";
-import { radiologySeries, radiologyTargetIds, type RadiologySeries } from "./series";
+import { radiologyRegions, radiologySeries, radiologyTargetIds, type RadiologySeries } from "./series";
 import "./style.css";
 
 type Panel = "scan" | "tools";
@@ -36,6 +36,7 @@ export function RadiologyPage() {
   const [series, setSeries] = useState<RadiologySeries>(brainSeries);
   const [initial, setInitial] = useState<{ plane: SlicePlane; technique: ImagingTechnique }>({ plane: "axial", technique: "ct" });
   const [query, setQuery] = useState("");
+  const [expandedTargets, setExpandedTargets] = useState(false);
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [desktop, setDesktop] = useState(() => globalThis.window?.matchMedia?.(desktopPanelQuery).matches ?? true);
   const [panels, setPanels] = useState({ scan: true, tools: true });
@@ -55,6 +56,14 @@ export function RadiologyPage() {
   const otherLanguage = language === "vi" ? "en" : "vi";
   const seriesOptions = useMemo(() => catalog?.searchTargets(query, language, radiologyTargetIds.length, radiologyTargetIds)
     .items.filter(item => "id" in item) ?? [], [catalog, language, query]);
+  const searching = !!query.trim();
+  const regionOptions = radiologyRegions.map(region => ({
+    region,
+    options: radiologySeries.filter(item => item.region === region &&
+      (!item.extended || expandedTargets || searching || item.targetId === series.targetId))
+      .flatMap(item => seriesOptions.filter(option => option.id === item.targetId)),
+  })).filter(group => group.options.length > 0);
+  const visibleTargetCount = regionOptions.reduce((count, group) => count + group.options.length, 0);
   const name = catalog?.target(series.targetId)?.names[language] ?? "";
   const title = projection
     ? t("radiology.projectionTitle", { technique: t(techniqueLabels[technique]), name })
@@ -188,18 +197,28 @@ export function RadiologyPage() {
       </div>
       <header className="catalog-heading radiology-structures-heading">
         <h3 id="radiology-series-title">{t("radiology.scanTargets")}</h3>
-        <span>{seriesOptions.length}/{radiologyTargetIds.length}</span>
+        <span>{visibleTargetCount}/{radiologyTargetIds.length}</span>
+        <button type="button" className="settings-option radiology-series-toggle" aria-expanded={expandedTargets}
+          aria-controls="radiology-series-list" disabled={!catalog} hidden={searching}
+          onClick={() => setExpandedTargets(expanded => !expanded)}>
+          {t(expandedTargets ? "radiology.collapseTargets" : "radiology.expandTargets")}
+        </button>
       </header>
-      <StructureSearch query={query} onChange={setQuery} disabled={!catalog} empty={!!query.trim() && seriesOptions.length === 0} />
-      <div className="catalog-tree radiology-series-list" aria-labelledby="radiology-series-title">
+      <StructureSearch query={query} onChange={setQuery} disabled={!catalog} empty={searching && !visibleTargetCount} />
+      <div id="radiology-series-list" className="catalog-tree radiology-series-list" aria-labelledby="radiology-series-title">
         <ul className="structure-tree">
-          {seriesOptions.map(option => <li key={option.id}>
-            <button type="button" className="tree-row radiology-series-option"
-              aria-pressed={option.id === series.targetId} onClick={() => selectSeries(option.id)}>
-              <span className="tree-name">{option.names[language]}
-                {option.names[otherLanguage] !== option.names[language] && <small lang={otherLanguage}>{option.names[otherLanguage]}</small>}
-              </span>
-            </button>
+          {regionOptions.map(({ region, options }) => <li key={region}>
+            <h4 className="radiology-region-heading" id={region}>{t(region)}</h4>
+            <ul aria-labelledby={region}>
+              {options.map(option => <li key={option.id}>
+                <button type="button" className="tree-row radiology-series-option"
+                  aria-pressed={option.id === series.targetId} onClick={() => selectSeries(option.id)}>
+                  <span className="tree-name">{option.names[language]}
+                    {option.names[otherLanguage] !== option.names[language] && <small lang={otherLanguage}>{option.names[otherLanguage]}</small>}
+                  </span>
+                </button>
+              </li>)}
+            </ul>
           </li>)}
         </ul>
       </div>

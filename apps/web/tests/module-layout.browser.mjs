@@ -274,15 +274,30 @@ export async function checkModuleLayout() {
     assert(!toolsPanel.hidden && range.value === '60', 'Reopen the tools panel with the current position');
     const search = toolsPanel.querySelector('input[type="search"]');
     const options = () => [...toolsPanel.querySelectorAll('.radiology-series-option')];
+    const regions = () => [...toolsPanel.querySelectorAll('.radiology-region-heading')];
+    const expandTargets = toolsPanel.querySelector('.radiology-series-toggle');
     assert(search && options().length > 1, 'Provide a searchable list of scan targets in Tools');
+    assert(regions().map(region => region.textContent).join(', ') === 'Đầu – cổ, Ngực, Lưng, Chi trên, Bụng, Chi dưới, Chậu – đáy chậu'
+      && options().length === 39, 'Show the primary scan targets in seven anatomical regions by default');
+    flushSync(() => expandTargets.click());
+    assert(expandTargets.getAttribute('aria-expanded') === 'true' && options().length === 62, 'Expand the list to include all catalog models');
+    flushSync(() => expandTargets.click());
+    assert(expandTargets.getAttribute('aria-expanded') === 'false' && options().length === 39, 'Collapse the list to the primary scan targets');
     function searchTarget(value) {
       flushSync(() => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(search, value);
         search.dispatchEvent(new Event('input', { bubbles: true }));
       });
     }
+    searchTarget('spleen');
+    assert(options().length === 1 && options()[0].textContent.includes('Lách') && regions()[0].textContent === 'Bụng', 'Find extended scan targets even while the list is collapsed');
+    flushSync(() => options()[0].click());
+    await waitForSlice();
+    searchTarget('');
+    assert(options().length === 40 && options().some(option => option.getAttribute('aria-pressed') === 'true' && option.textContent.includes('Lách')), 'Keep the selected extended target visible in the collapsed list');
     searchTarget('heart');
     assert(options().length === 1 && options()[0].textContent.includes('Tim'), 'Search scan targets by their alternate language');
+    assert(regions().length === 1 && regions()[0].textContent === 'Ngực', 'Show only regions containing matching scan targets');
     flushSync(() => options()[0].click());
     assert(range.disabled && scanPanel.querySelector('canvas') !== image && !space.querySelector('.radiology-pin'), 'Clear the previous capture while loading a new model');
     await waitForSlice();

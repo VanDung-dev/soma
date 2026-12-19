@@ -30,14 +30,12 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
   const orientation = useRef<OrientationAxesHandle>(null);
   const runtime = useRef<ViewerRuntime>(null);
   const session = useMemo(() => new StudySession(catalog), [catalog]);
-  const { sourceIds, modelIds } = useMemo(() => {
-    const excluded = new Set(series.excludedIds);
-    const sourceIds = [...new Set([series.targetId, ...(series.additionalTargetIds ?? [])]
-      .flatMap(id => catalog.members(id)))].filter(id => !excluded.has(id));
+  const { sourceIds, modelIds, landmarkIds } = useMemo(() => {
+    const sourceIds = catalog.members(series.targetId);
     return {
       sourceIds,
-      modelIds: catalog.lessonSceneModels({ modelId: "", modelIds: series.modelIds },
-        { targetId: series.targetId, visibleIds: sourceIds }),
+      modelIds: catalog.lessonSceneModels({ modelId: "" }, { targetId: series.targetId }),
+      landmarkIds: series.landmarkIds?.filter(id => sourceIds.includes(id)) ?? sourceIds,
     };
   }, [catalog, series]);
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
@@ -75,7 +73,7 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
       axial: {
         canvas: image,
         sourceIds,
-        landmarkIds: [...(series.landmarkIds ?? sourceIds)],
+        landmarkIds,
         settings: {
           ...initial,
           position: series.initialPosition ?? 45,
@@ -105,7 +103,7 @@ export function RadiologyModel({ catalog, series, initial, capture, ref, onSnaps
       session.disconnect(viewer);
       viewer.dispose();
     };
-  }, [capture, catalog, initial, modelIds, send, series, session, sourceIds]);
+  }, [capture, catalog, initial, landmarkIds, modelIds, send, series, session, sourceIds]);
 
   useEffect(() => { runtime.current?.setGraphics(graphics); }, [graphics, session]);
 

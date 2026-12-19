@@ -97,7 +97,10 @@
 .radiology-scan-options .settings-option { grid-column: span 2; min-width: 0; padding-inline: 5px; overflow-wrap: anywhere; }
 .radiology-scan-options .radiology-technique-option:nth-last-child(-n+2) { grid-column: span 3; }
 .radiology-tools-panel .structure-search { margin-bottom: 0; }
+.radiology-series-toggle { flex: none; white-space: nowrap; }
 .radiology-series-list { min-height: 96px; }
+.radiology-region-heading { margin: 0; padding: 8px 6px; font-size: 13px; color: var(--muted); }
+.radiology-series-list > .structure-tree > li + li { margin-top: 8px; }
 .radiology-series-option { width: 100%; border: 0; background: transparent; color: var(--text); text-align: start; }
 .radiology-series-option[aria-pressed="true"] { background: var(--selected-bg); color: var(--accent); }
 
