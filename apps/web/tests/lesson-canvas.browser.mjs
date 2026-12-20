@@ -213,7 +213,8 @@ export async function checkLessonCanvas(page) {
       assert(panel.x < model.x + model.width && panel.x + panel.width > model.x, 'The outline overlays the model area');
       assert.deepEqual(await region.boundingBox(), model, 'Opening the outline leaves the model bounds fixed');
       await lessonOutlineToggle(page).click();
-      await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+      await lessonOutlineToggle(page).and(page.locator('[aria-expanded="false"]')).waitFor();
+      assert(await outline.locator('.catalog-tree').isVisible());
       assert.deepEqual(await region.boundingBox(), model, 'Closing the outline leaves the model bounds fixed');
       assert(await page.evaluate(() => window.lessonCanvasElement === document.querySelector('.lesson-editor > .model-canvas canvas')));
     }

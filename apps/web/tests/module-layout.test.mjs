@@ -23,7 +23,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
     const settings = render('/settings');
     assert.match(settings, /<div class="module-content" data-page="settings"><main class="settings-page"/);
     assert(!settings.includes('class="model-space"'));
-    for (const name of ['home', 'anatomy', 'lessons', 'quiz', 'radiology']) {
+    for (const name of ['home', 'anatomy', 'radiology', 'study']) {
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);
       assert(markup.includes(`data-page="${name}"`));
@@ -32,15 +32,26 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
       const navigation = markup.match(/<nav class="module-nav"[\s\S]*?<\/nav>/)[0];
-      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/radiology', '/lessons', '/quiz']);
+      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/radiology', '/study']);
       assert.equal(render('/' + name + '/'), markup);
       if (name === 'home') {
         assert(markup.includes('Khám phá giải phẫu 3D, soạn bài học và tự kiểm tra kiến thức.'));
-        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/radiology', '/lessons', '/quiz']);
-        assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 4);
-        assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 4);
-        assert.equal((markup.match(/draggable="false"/g) ?? []).length, 7);
+        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/radiology', '/study']);
+        assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 3);
+        assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 3);
+        assert.equal((markup.match(/draggable="false"/g) ?? []).length, 5);
       }
+    }
+    for (const [route, filter] of [['/study', 'all'], ['/lessons', 'lesson'], ['/quiz', 'quiz']]) {
+      const markup = render(route);
+      assert.match(markup, /href="\/study" aria-current="page"/);
+      assert.match(markup, /class="study-library-page"/);
+      assert.match(markup, new RegExp(`data-value="${filter}" aria-pressed="true"`));
+      assert.match(markup, /accept="\.somalesson,\.somaquiz"/);
+      assert(markup.includes('Tạo bài học') && markup.includes('Tạo bộ đề'));
+    }
+    for (const route of ['/lessons/example-lesson', '/quiz/example-quiz/edit']) {
+      assert.match(render(route), /href="\/study" aria-current="page"/);
     }
   } finally {
     if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow;
@@ -56,7 +67,7 @@ test('the production server serves module URLs and keeps missing assets as error
     await writeFile(path.join(directory, 'site.webmanifest'), JSON.stringify({ name: 'Soma' }));
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
-    for (const route of ['/', '/home', '/home/', '/anatomy', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit',
+    for (const route of ['/', '/home', '/home/', '/anatomy', '/study', '/study/', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit',
       '/quiz', '/quiz/example-quiz', '/quiz/example-quiz/edit', '/radiology', '/anatomy/', '/settings']) {
       const response = await fetch(base + route);
       assert.equal(response.status, 200);

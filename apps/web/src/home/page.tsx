@@ -5,8 +5,7 @@ import "./style.css";
 const modules = [
   { id: "anatomy", title: "module.anatomy", description: "home.anatomy.description", image: "/home/anatomy.png" },
   { id: "radiology", title: "module.radiology", description: "home.radiology.description" },
-  { id: "lessons", title: "module.lessons", description: "home.lessons.description", image: "/home/lessons.png" },
-  { id: "quiz", title: "module.quiz", description: "home.quiz.description", image: "/home/quiz.png" },
+  { id: "study", title: "module.study", description: "home.study.description", image: "/home/lessons.png" },
 ] as const;
 
 export function HomePage() {

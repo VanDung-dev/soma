@@ -240,7 +240,7 @@ export async function checkLessonResponsiveLayout(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lessons');
   await observeCamera();
-  await page.locator('.lesson-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
+  await page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
   await selectLessonOutlineSection(page, 'Quan sát');
   assert.deepEqual(await measure('view'), fromEditor, 'The reader uses the same layout and camera frame from either entry point');
 }
@@ -273,13 +273,15 @@ export async function checkLessonEditorLayout(page) {
   };
   const choose = name => selectLessonOutlineSection(page, name);
   await page.getByLabel('Tên bài học').waitFor();
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert(await outline.locator('.catalog-tree').isVisible());
+  assert(await document.getByRole('button', { name: 'Thêm mục', exact: true }).isVisible());
   assert.deepEqual(await document.evaluate(node => [...node.classList].filter(name => name.startsWith('lesson-author-document--'))), ['lesson-author-document--details']);
   assert.equal(await settings.count(), 0);
   assert(await model.isHidden(), 'Lesson details keep the model controls hidden');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   await page.evaluate(() => { window.editorCanvas = document.querySelector('.lesson-editor > .model-canvas canvas'); });
   await choose('Một');
+  assert(await outline.getByRole('button', { name: 'Thêm mục', exact: true }).isVisible(), 'Adding sections remains available with the outline collapsed');
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
   assert.deepEqual(await document.evaluate(node => [...node.classList].filter(name => name.startsWith('lesson-author-document--'))), ['lesson-author-document--step']);
   assert.deepEqual(await page.evaluate(() => ['.lesson-scene-region', '#lesson-author-writing']
@@ -312,7 +314,8 @@ export async function checkLessonEditorLayout(page) {
   assert(await page.evaluate(() => window.editorCanvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
   await lessonBody(page).fill('Đã sửa nội dung Một');
   await choose('Hai');
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await settings.isVisible());
   assert.equal(await lessonBody(page).innerText(), 'Nội dung Hai');
   await openLessonOutline(page);
@@ -337,8 +340,8 @@ export async function checkLessonEditorLayout(page) {
   const reordered = await saveDraft();
   assert.deepEqual(reordered.steps.map(step => step.id), ['step-0', 'step-2', 'step-1']);
   const listed = await page.evaluate(async id => {
-    const { listLessons } = await import('/src/shared/study/source.ts');
-    return (await listLessons()).lessons.find(item => item.id === id);
+    const { listStudyDocuments } = await import('/src/study/shared/source.ts');
+    return (await listStudyDocuments()).documents.find(item => item.id === id);
   }, lesson.id);
   assert(listed);
   assert(listed.steps[0].instruction.vi.includes('Đã sửa nội dung Một'), 'Saved rich text remains readable from the lesson source');
@@ -353,28 +356,33 @@ export async function checkLessonEditorLayout(page) {
   assert.deepEqual(await outlineOrder(), ['step-0', 'step-2', 'step-1'], 'Escape cancels keyboard reordering');
   assert.deepEqual(await saved(), reordered, 'Escape must cancel keyboard reordering');
   await page.keyboard.press('Escape');
-  await outline.locator('.catalog-tree').waitFor({ state: 'hidden' });
+  await lessonOutlineToggle(page).and(page.locator('[aria-expanded="false"]')).waitFor();
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await lessonOutlineToggle(page).evaluate(button => button === button.ownerDocument.activeElement), 'Closing the outline returns focus to its toggle');
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Hai');
   await document.getByRole('button', { name: 'Mục trước', exact: true }).click();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Ba');
   await model.locator('.orientation-axes [data-axis="Y"][data-direction="1"] .orientation-hit-target').click();
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await settings.isVisible());
   assert(await page.evaluate(() => window.editorCanvas === document.querySelector('.lesson-editor > .model-canvas canvas')));
   await page.reload();
   await page.getByLabel('Tên bài học').waitFor();
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert.equal(await settings.count(), 0);
   await choose('Hai');
   await addLessonSection(document);
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await settings.isVisible());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '', 'Adding a step opens a new draft');
   assert.equal(await document.getByRole('tab', { name: 'Câu hỏi', exact: true }).count(), 0);
   await page.getByLabel('Tên mục').fill('Bốn');
   await lessonBody(page).fill('Nội dung Bốn');
   assert.equal(await outline.locator('[data-lesson-step]').count(), 4, 'The added draft appears in the outline');
+  assert.equal(await outline.locator('.lesson-outline-status:visible').count(), 4, 'Every draft section has a compact outline indicator');
+  assert(await outline.locator('.lesson-outline-row[aria-current="true"]').filter({ hasText: 'Bốn' }).locator('.lesson-outline-status').isVisible());
   await saveLessonDraft(page);
   const authored = await savedLesson(page);
   await setReadingProgress(page, authored, authored.steps.find(step => step.title.vi === 'Bốn').id);
@@ -389,7 +397,8 @@ export async function checkLessonEditorLayout(page) {
   await openStudyEditor(page);
   await page.getByLabel('Tên mục').waitFor();
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Hai');
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await settings.isVisible());
   await openStudyReader(page);
   await selectLessonOutlineSection(page, 'Một');
@@ -406,7 +415,8 @@ export async function checkLessonEditorLayout(page) {
   await openLessonOutline(page);
   assert((await outline.locator('.catalog-tree').boundingBox()).height >= 70, 'Mobile outline needs usable space for selecting steps');
   await choose('Một');
-  assert(await outline.locator('.catalog-tree').isHidden());
+  assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
+  assert(await outline.locator('.catalog-tree').isVisible());
   assert(await settings.isVisible());
   await openStudyReader(page);
   await openStudyEditor(page);

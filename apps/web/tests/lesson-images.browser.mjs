@@ -150,7 +150,7 @@ export async function checkLessonImages(page) {
   assert.equal([...files.keys()].filter(path => path.startsWith('images/')).length, 3);
   if (process.env.SOMA_PACKAGE_ARTIFACT) await writeFile(process.env.SOMA_PACKAGE_ARTIFACT, compressed);
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const card = page.locator('.lesson-card').filter({ has: page.getByRole('heading', { name: 'Bài học có ảnh', exact: true }) });
+  const card = page.locator('.study-card[data-kind="lesson"]').filter({ has: page.getByRole('heading', { name: 'Bài học có ảnh', exact: true }) });
   const confirm = page.getByRole('dialog', { name: 'Xác nhận' });
   await card.getByRole('button', { name: 'Xóa', exact: true }).click();
   await confirm.getByRole('button', { name: 'Xóa', exact: true }).click();
@@ -190,7 +190,7 @@ export async function checkLessonImages(page) {
   try {
     const imported = await fresh.newPage();
     await imported.goto('/lessons');
-    await imported.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
+    await imported.getByRole('status').filter({ hasText: 'Chưa có học liệu' }).waitFor();
     await imported.locator('input[type=file]').setInputFiles(upload);
     await imported.getByRole('button', { name: 'Vào học', exact: true }).click();
     await openStudyEditor(imported);

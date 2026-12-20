@@ -14,7 +14,13 @@ export async function checkQuizQuestions(page) {
     const titleFontSize = await page.locator('.quiz-header h1').evaluate(node => parseFloat(getComputedStyle(node).fontSize));
     assert(titleFontSize >= 12 && titleFontSize <= 18, 'Use the compact workspace title size in Quiz');
     assert(await outline.isVisible());
-    assert(await sections.isHidden());
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert(await sections.isVisible());
+    assert(await sections.locator('.quiz-outline-row[aria-current="true"] .quiz-outline-status').isVisible());
+    if (await page.locator('.quiz-editor').count()) {
+      const sectionHeading = sections.locator('.quiz-outline-details + .quiz-outline-section-heading');
+      assert(await button('Thêm mục', sectionHeading).isVisible());
+    }
     const visibleLayout = frame.locator(':scope > .quiz-model, :scope > .quiz-content-panel');
     const bounds = () => visibleLayout.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
     const before = await bounds();
@@ -32,7 +38,8 @@ export async function checkQuizQuestions(page) {
     assert.deepEqual(borders, editing ? ['1px', '0px'] : ['0px', '1px'], 'The selected Quiz section has exactly one border');
     assert.deepEqual(await bounds(), before, 'The outline overlays the Quiz workspace without resizing it');
     await page.keyboard.press('Escape');
-    await sections.waitFor({ state: 'hidden' });
+    await toggle.and(page.locator('[aria-expanded="false"]')).waitFor();
+    assert(await sections.isVisible());
     assert(await toggle.evaluate(node => node === node.ownerDocument.activeElement));
   };
   await page.goto('/home');
@@ -58,10 +65,25 @@ export async function checkQuizQuestions(page) {
   await selectLessonOutlineSection(page, 'Mục kết hợp');
   await page.locator('#lesson-write-body[contenteditable=true]').waitFor();
   assert.equal(await button('Thêm câu hỏi').count(), 0);
-  await page.goto('/quiz');
-  await page.getByRole('heading', { name: 'Thư viện Quiz', exact: true }).waitFor();
+  await page.goto('/study');
+  await page.getByRole('heading', { name: 'Thư viện học tập', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Quiz riêng đã lưu', exact: true }).waitFor();
-  await page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }).waitFor();
+  const sharedTitle = page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true });
+  assert.equal(await sharedTitle.count(), 2, 'All shows the original lesson and its migrated quiz');
+  const filter = page.getByRole('group', { name: 'Loại', exact: true });
+  const search = page.getByRole('searchbox', { name: 'Tìm học liệu' });
+  await search.fill('bai mau da luu');
+  assert.equal(await page.locator('.study-card').count(), 2, 'Search matches both types without Vietnamese accents');
+  await filter.getByRole('button', { name: 'Lessons', exact: true }).click();
+  assert.equal(await page.locator('.study-card[data-kind="lesson"]').count(), 1);
+  assert.equal(await page.locator('.study-card[data-kind="quiz"]').count(), 0);
+  await filter.getByRole('button', { name: 'Quiz', exact: true }).click();
+  assert.equal(await page.locator('.study-card[data-kind="quiz"]').count(), 1);
+  assert.equal(await page.locator('.study-card[data-kind="lesson"]').count(), 0);
+  await search.fill('');
+  await filter.getByRole('button', { name: 'Tất cả', exact: true }).click();
+  assert.equal(await sharedTitle.count(), 2);
+  await page.goto('/quiz');
   await page.reload();
   await page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }).count(), 1);
@@ -87,6 +109,8 @@ export async function checkQuizQuestions(page) {
   await page.waitForURL(/\/quiz\/[a-z0-9]+$/);
   await openStudyEditor(page);
   await page.waitForURL(/\/quiz\/[a-z0-9]+\/edit$/);
+  await page.locator('#quiz-author-outline .catalog-tree').waitFor();
+  assert(await page.locator('#quiz-author-outline .quiz-outline-add').isVisible());
   const editUrl = page.url();
   const id = new URL(editUrl).pathname.split('/')[2];
   const quiz = 'Quiz tạo mới';
@@ -132,14 +156,14 @@ export async function checkQuizQuestions(page) {
   assert(download.suggestedFilename().endsWith('.somaquiz'));
   const bytes = await readFile(await download.path());
   await page.goto('/quiz');
-  const card = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: quiz, exact: true }) });
+  const card = page.locator('.study-card[data-kind="quiz"]').filter({ has: page.getByRole('heading', { name: quiz, exact: true }) });
   await card.waitFor();
   assert.equal(await card.getByRole('button').count(), 3);
   assert(await button('Xuất .somaquiz', card).isVisible());
   await button('Xóa', card).click();
   await button('Xóa', page.getByRole('dialog')).click();
   await card.waitFor({ state: 'detached' });
-  await page.locator('.quiz-library-page input[type=file]').setInputFiles({
+  await page.locator('.study-library-page input[type=file]').setInputFiles({
     name: download.suggestedFilename(), mimeType: 'application/octet-stream', buffer: bytes,
   });
   await page.getByRole('heading', { name: quiz, exact: true }).waitFor();
@@ -158,7 +182,7 @@ export async function checkQuizQuestions(page) {
   await page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }).waitFor();
   assert.equal(await page.getByRole('heading', { name: quiz, exact: true }).count(), 0);
   await page.goto('/quiz');
-  const copied = page.locator('.quiz-card').filter({ has: page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }) });
+  const copied = page.locator('.study-card[data-kind="quiz"]').filter({ has: page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true }) });
   await button('Xóa', copied).click();
   await button('Xóa', page.getByRole('dialog')).click();
   await copied.waitFor({ state: 'detached' });

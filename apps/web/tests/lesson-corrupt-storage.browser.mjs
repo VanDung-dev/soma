@@ -17,7 +17,7 @@ export async function checkLessonCorruptStorage(page) {
   try {
     await page.goto('/lessons');
     await page.getByRole('heading', { name: 'Valid lesson', exact: true }).waitFor();
-    assert.match(await page.locator('.lesson-library-error').textContent(), /1/);
+    assert.match(await page.locator('.study-library-error').textContent(), /1/);
   } finally {
     await page.evaluate(({ id, invalidId }) => {
       localStorage.removeItem('soma.lesson-v1:' + id);

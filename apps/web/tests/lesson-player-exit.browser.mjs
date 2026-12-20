@@ -17,8 +17,8 @@ export async function checkLessonPlayerExit(page) {
       await page.goto('/lessons/' + lesson.id);
       await page.locator('.lesson-player').getByRole('button', { name: 'Thoát', exact: true }).click();
       assert.deepEqual(errors, [], 'Leaving the player must not treat the click event as a lesson');
-      await page.waitForURL(/\/lessons$/);
-      await page.getByRole('searchbox', { name: 'Tìm bài học' }).waitFor();
+      await page.waitForURL(/\/study$/);
+      await page.getByRole('searchbox', { name: 'Tìm học liệu' }).waitFor();
       assert.equal(await page.locator('.lesson-confirm-dialog[open]').count(), 0);
       assert.equal(dialogs.length, 0, 'The reader exits without a discard prompt');
     }

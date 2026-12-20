@@ -21,9 +21,11 @@ export async function checkLessons(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/home');
-  await page.locator('.home-module-lessons').click();
-  await page.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
+  await page.locator('.home-module-study').click();
+  await page.getByRole('status').filter({ hasText: 'Chưa có học liệu' }).waitFor();
   await createLesson(page);
+  await page.locator('#lesson-author-outline .catalog-tree').waitFor();
+  assert(await page.locator('#lesson-author-outline .lesson-outline-add').isVisible());
   const editorUrl = page.url();
   assert.match(editorUrl, /\/lessons\/[a-z0-9]+\/edit$/);
   const created = await savedLesson(page);
@@ -39,6 +41,8 @@ export async function checkLessons(page) {
   const sectionHeading = editorOutline.locator('.lesson-outline-details + .lesson-outline-section-heading');
   await sectionHeading.getByRole('heading', { name: 'Danh sách mục', exact: true }).waitFor();
   await addLessonSection(sectionHeading);
+  assert.equal(await editorOutline.getAttribute('data-expanded'), 'false');
+  assert(await sectionHeading.getByRole('button', { name: 'Thêm mục', exact: true }).isVisible());
   await page.getByLabel('Tên mục').fill('Đọc phần mở đầu');
   assert.equal(await editorOutline.locator('.lesson-block-icon').count(), 0);
   await lessonBody(page).fill('Quan sát phần mô tả.');
@@ -65,12 +69,12 @@ export async function checkLessons(page) {
   await page.reload();
   assert.equal(page.url(), editorUrl.replace(/\/edit$/, ''));
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const savedCard = page.locator('.lesson-card').filter({ hasText: 'Bài kiểm thử' });
+  const savedCard = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Bài kiểm thử' });
   await savedCard.waitFor();
   assert.deepEqual(await timestampsIn(savedCard), []);
-  const librarySearch = page.getByRole('searchbox', { name: 'Tìm bài học' });
+  const librarySearch = page.getByRole('searchbox', { name: 'Tìm học liệu' });
   await librarySearch.fill('khong ton tai');
-  await page.getByRole('status').filter({ hasText: 'Không tìm thấy bài học' }).waitFor();
+  await page.getByRole('status').filter({ hasText: 'Không tìm thấy học liệu' }).waitFor();
   await librarySearch.fill('bai kiem thu');
   assert.equal(await savedCard.getByRole('button').count(), 3);
   const libraryDownload = page.waitForEvent('download');
@@ -138,13 +142,15 @@ export async function checkLessons(page) {
   await part.getByRole('heading').waitFor();
   assert(await part.isVisible(), 'Keep the selected structure visible after restoring the lesson region');
   await scene.getByRole('button', { name: 'Hủy', exact: true }).click();
-  assert(await editorOutline.locator('.catalog-tree').isHidden());
+  assert.equal(await editorOutline.getAttribute('data-expanded'), 'false');
+  assert(await editorOutline.locator('.catalog-tree').isVisible());
   assert(await page.locator('.lesson-management-actions').isVisible());
 
   await page.setViewportSize({ width: 320, height: 700 });
   assert(await page.locator('.lessons-screen').evaluate(element => element.scrollWidth <= element.clientWidth));
   assert((await frame.locator('.lesson-scene-viewport').boundingBox()).height >= 140, 'Mobile authoring must leave room to inspect the model');
-  assert(await editorOutline.locator('.catalog-tree').isHidden());
+  assert.equal(await editorOutline.getAttribute('data-expanded'), 'false');
+  assert(await editorOutline.locator('.catalog-tree').isVisible());
   assert(await page.locator('.lesson-management-actions').isVisible());
   await compose.click();
   await scene.locator('.structure-tree > li').first().waitFor();

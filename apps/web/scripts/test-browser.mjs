@@ -47,7 +47,7 @@ try {
     console.log(name, JSON.stringify(result));
     if (name === 'checkOrientationAxes') console.log('checkOrientationPointer', JSON.stringify(await checkOrientationPointer(page)));
   }
-  await page.goto('/lessons');
+  await page.goto('/study');
   console.log('checkLessonLibrary', JSON.stringify(await page.evaluate(async () =>
     (await import('/tests/lesson-library.browser.mjs')).checkLessonLibrary())));
   await checkLessons(page);

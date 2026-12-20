@@ -141,10 +141,11 @@ export async function checkModuleLayout() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const root = document.getElementById('root');
   const path = location.pathname.replace(/\/+$/, '');
-  const name = path.slice(1) || 'home';
+  const moduleName = path.slice(1) || 'home';
+  const name = ['lessons', 'quiz'].includes(moduleName) ? 'study' : moduleName;
   const documentBounds = document.documentElement;
   assert(documentBounds.scrollWidth === innerWidth && documentBounds.scrollHeight === innerHeight, 'Keep the document inside the viewport');
-  if (!['home', 'anatomy', 'lessons', 'quiz', 'radiology'].includes(name)) {
+  if (!['home', 'anatomy', 'radiology', 'study'].includes(name)) {
     assert(root.childElementCount === 0, 'Keep unknown routes empty');
     return { path, empty: true, viewport: [innerWidth, innerHeight] };
   }
@@ -154,7 +155,7 @@ export async function checkModuleLayout() {
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
   assert(currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Radiology (X-quang)', 'Lessons', 'Quiz']), 'Show every module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Radiology (X-quang)', 'Study']), 'Show every module in navigation');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -195,9 +196,9 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep open panels inside the workspace');
     }
   } else if (name === 'home') {
-    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/radiology', '/lessons', '/quiz']), 'Show every study module on Home');
+    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/radiology', '/study']), 'Show every module on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
-    assert(images.length === 3 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
+    assert(images.length === 2 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
     await Promise.all(images.map(image => image.decode()));
     assert(images.every(image => image.naturalWidth > 0 && image.naturalHeight > 0), 'Load every model preview successfully');
     assert(!space.querySelector('canvas'), 'Use static previews without starting a 3D viewer on Home');

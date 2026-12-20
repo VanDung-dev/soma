@@ -112,7 +112,7 @@ export async function checkLessonReader(page) {
     const study = { ...lesson, id: 'reader-progress-check', modelId: '', steps: [lesson.steps[0], lesson.steps[2], lesson.steps[6]] };
     await student.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), study);
     await student.goto('/lessons');
-    const start = student.locator('.lesson-card').getByRole('button', { name: 'Vào học', exact: true });
+    const start = student.locator('.study-card[data-kind="lesson"]').getByRole('button', { name: 'Vào học', exact: true });
     await start.click();
     const studentDetails = student.locator('.lesson-reader-details');
     const savedProgress = () => student.evaluate(id => localStorage.getItem(`soma.lesson-progress-v1:${id}`), study.id);

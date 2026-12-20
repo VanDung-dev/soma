@@ -47,10 +47,10 @@ export async function checkLessonEditorExperience(page) {
   assert(!details.summary.html);
   assert.match(details.cover, /^images\/[a-f0-9]{64}\.(png|jpg|webp)$/);
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const card = page.locator('.lesson-card').filter({ hasText: 'Thông tin và từng bước' });
+  const card = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Thông tin và từng bước' });
   await card.locator('img').waitFor();
   assert(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
-  assert.deepEqual(await card.locator('.lesson-card-content > :not(.lesson-card-actions)').allTextContents(), ['Thông tin và từng bước']);
+  assert.deepEqual(await card.locator('.study-card-content > :not(.study-card-actions)').allTextContents(), ['Bài học', 'Thông tin và từng bước']);
   assert.equal(await card.locator('.lesson-cover-badge').count(), 0);
   assert.equal(await card.locator('.lesson-school').count(), 0);
   assert.equal(await card.locator('.lesson-school-logo').count(), 0);
@@ -272,13 +272,13 @@ export async function checkLessonEditorExperience(page) {
   try {
     const imported = await fresh.newPage();
     await imported.goto('/lessons');
-    await imported.getByRole('status').filter({ hasText: 'Chưa có bài học' }).waitFor();
+    await imported.getByRole('status').filter({ hasText: 'Chưa có học liệu' }).waitFor();
     await imported.locator('input[type=file]').setInputFiles({ name: 'cover.somalesson', mimeType: 'application/octet-stream', buffer: bytes });
-    const importedCard = imported.locator('.lesson-card');
+    const importedCard = imported.locator('.study-card[data-kind="lesson"]');
     assert(await importedCard.locator('.lesson-cover img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     await importedCard.locator('.lesson-school').getByText(schoolName, { exact: true }).waitFor();
-    assert.deepEqual(await importedCard.locator('.lesson-card-content > :not(.lesson-card-actions)').allTextContents(),
-      ['Thông tin và từng bước', schoolName]);
+    assert.deepEqual(await importedCard.locator('.study-card-content > :not(.study-card-actions)').allTextContents(),
+      ['Bài học', 'Thông tin và từng bước', schoolName]);
     assert(await importedCard.locator('.lesson-school-logo img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     assert.match(await importedCard.locator('.lesson-school-logo .lesson-cover-viewport').evaluate(node => node.style.transform), /scale\(2\)/);
     const cardCover = await importedCard.locator('.lesson-card-media > .lesson-cover').boundingBox();
@@ -306,11 +306,11 @@ export async function checkLessonEditorExperience(page) {
     await imported.getByLabel('Tên mục').waitFor();
     await openStudyReader(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
-    assert.equal(new URL(imported.url()).pathname, '/lessons', 'Reader exit goes to the library');
-    await imported.locator('.lesson-card:has(img)').getByRole('button', { name: 'Vào học', exact: true }).click();
+    assert.equal(new URL(imported.url()).pathname, '/study', 'Reader exit goes to the library');
+    await imported.locator('.study-card[data-kind="lesson"]:has(img)').getByRole('button', { name: 'Vào học', exact: true }).click();
     await openStudyEditor(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
-    assert.equal(new URL(imported.url()).pathname, '/lessons', 'Editor exit goes to the library');
+    assert.equal(new URL(imported.url()).pathname, '/study', 'Editor exit goes to the library');
   } finally { await fresh.close(); }
   await page.evaluate(() => {
     const set = Storage.prototype.setItem;

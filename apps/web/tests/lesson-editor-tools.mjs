@@ -69,9 +69,9 @@ export async function saveLessonDraft(page) {
 }
 
 export const savedLesson = (page, id) => page.evaluate(async id => {
-  const { listLessons } = await import('/src/shared/study/source.ts');
-  const { lessons } = await listLessons();
-  return lessons.find(lesson => lesson.id === (id ?? location.pathname.split('/')[2]));
+  const { listStudyDocuments } = await import('/src/study/shared/source.ts');
+  const { documents } = await listStudyDocuments();
+  return documents.find(lesson => lesson.id === (id ?? location.pathname.split('/')[2]));
 }, id ?? null);
 
 export async function selectLessonModel(page, id) {
