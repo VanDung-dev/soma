@@ -8,24 +8,29 @@
 | `crates/content` | Catalog queries and indexes, model metadata, study drafts and `.somalesson` and `.somaquiz` packages. Exposes the content WASM module. |
 | `crates/renderer` | Geometry, camera, gesture interpretation, animation and transforms. |
 | `crates/wasm` | Browser viewer bindings, WebGL rendering and GPU resources. Uses `renderer`. |
-| `apps/web/src/app.tsx`, `apps/web/src/pages/`, `apps/web/src/settings/` | Routing, workspace layout, desktop window controls and shared preferences. |
-| `apps/web/src/catalog/` | TypeScript catalog adapter, structure search and tree shared by Anatomy and the lesson editor. |
-| `apps/web/src/viewer/` | Shared `StudySession`, `ViewerRuntime`, model loading and viewer controls. |
+| `apps/web/src/app.tsx`, `apps/web/src/pages/` | Application routing, module navigation and desktop window controls. |
+| `apps/web/src/home/`, `apps/web/src/settings/` | Home and settings pages. |
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
+| `apps/web/src/radiology/` | Radiology workspace, scan regions, slice and projection controls. |
 | `apps/web/src/lessons/` | Lesson library, editor, player and reading progress. |
 | `apps/web/src/quiz/` | Quiz library, editor, player and question progress. |
-| `apps/web/src/study/` | Shared project shell, library, editor and reader layout, image processing and draft storage, archive worker, and 3D view for Lessons and Quiz. |
+| `apps/web/src/shared/catalog/` | Catalog adapter, structure search and tree. |
+| `apps/web/src/shared/viewer/` | Shared `StudySession`, `ViewerRuntime`, `useViewerSession`, model assets, loading and viewer controls. |
+| `apps/web/src/shared/study/` | Shared project shell, library, editor and reader layout, image processing and draft storage, archive worker, and 3D view for Lessons and Quiz. |
+| `apps/web/src/shared/ui/` | Workspace layout, panels, controls, dialogs and icons. |
+| `apps/web/src/shared/preferences/` | Settings persistence, language, theme, font size and shortcuts. |
+| `apps/web/src/shared/core.ts`, `apps/web/src/shared/indexed-db.ts`, `apps/web/src/shared/camera-devices.ts` | Shared WASM initialization, browser storage and camera device access. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
 
 ## Runtime
 
-The content and viewer WASM modules initialize independently in `apps/web/src/core.ts`. The browser opens the catalog bundled in content WASM. Tauri passes native catalog JSON to the same adapter. Rust owns the hierarchy, search indexes and source identities.
+The content and viewer WASM modules initialize independently in `apps/web/src/shared/core.ts`. The browser opens the catalog bundled in content WASM. Tauri passes native catalog JSON to the same adapter. Rust owns the hierarchy, search indexes and source identities.
 
 ```text
-Anatomy and lesson editor → Catalog adapter → content WASM → core
-Anatomy, Lessons and Quiz → StudySession → ViewerRuntime → viewer WASM → renderer
+Anatomy, Radiology, Lessons and Quiz → Catalog adapter → content WASM → core
+Anatomy, Radiology, Lessons and Quiz → useViewerSession → StudySession → ViewerRuntime → viewer WASM → renderer
 Camera → MediaPipe worker → HandGestureController → StudySession
 ```
 
@@ -33,7 +38,7 @@ Settings is a separate route. Opening it unmounts the current workspace after an
 
 ## Viewer lifecycle
 
-Each mounted viewer connects a `StudySession` to a `ViewerRuntime` and subscribes to read-only snapshots. TypeScript owns DOM input, viewport measurement, frame scheduling and cleanup. Rust applies focus, authored scenes and overview commands and returns visibility updates. It also handles drag snapshots, snapping and rollback. Anatomy restores its saved hidden structures. Lessons applies the authored scene for the active step.
+Each mounted viewer uses `useViewerSession` to connect a `StudySession` to a `ViewerRuntime` and subscribe to read-only snapshots. The lesson and quiz viewer supplies a session key to retain the authoring session and recreate the reading session when its model set changes. TypeScript owns DOM input, viewport measurement, frame scheduling and cleanup. Rust applies focus, authored scenes and overview commands and returns visibility updates. It also handles drag snapshots, snapping and rollback. Anatomy restores its saved hidden structures. Lessons and Quiz apply the authored scene for the active step.
 
 The Rust catalog plans model loads and validates bundle metadata before the geometry worker processes it. The runtime commits metadata after the viewer accepts the geometry. Web fetches models over HTTP and caches compressed GLBs in IndexedDB. Packaged Tauri reads models from its resources. The lesson editor can also load metadata from combined bundles or individual model files.
 
@@ -45,9 +50,9 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 
 ## Study editor and reader
 
-- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/details-content.tsx) · [Details editor](apps/web/src/study/details-editor.tsx)
-- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/cover-editor.tsx) · [Editor styles](apps/web/src/study/cover-editor.css)
-- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/cover.tsx) · [Shared styles](apps/web/src/study/cover.css)
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/shared/study/details-content.tsx) · [Details editor](apps/web/src/shared/study/details-editor.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/shared/study/cover-editor.tsx) · [Editor styles](apps/web/src/shared/study/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/shared/study/cover.tsx) · [Shared styles](apps/web/src/shared/study/cover.css)
 
 ## Lesson storage and sharing
 
