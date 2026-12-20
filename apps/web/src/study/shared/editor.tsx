@@ -1,7 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import type { StudyEditorProps } from "./project-workspace";
 import { useLessonImages } from "./image-context";
-import type { LessonImages } from "./images";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../shared/catalog/types";
 import { translateMessage, useLanguage } from "../../shared/preferences/i18n";
@@ -14,7 +13,7 @@ import type { EditorSceneHandle, StudyTagAuthoring } from "./editor-scene";
 import { LessonModelSetup } from "./model-setup";
 import { LessonDetails } from "./details-editor";
 import { useLessonCoverUpload } from "./cover-upload";
-import { newLessonId } from "./source";
+import { exportLesson, newLessonId } from "./source";
 import { findLessonSection, lessonSectionAt, lessonSectionTitle } from "./sections";
 import { useLessonSceneVisibleIds } from "./viewer";
 import { LessonOutline } from "./outline-editor";
@@ -40,10 +39,9 @@ export type StudySectionEditor = {
 
 export function StudyEditor<T extends Lesson>({
   variant, catalog, lesson, saved, selected, outlineInitiallyOpen, saving, saveFailed, locale, onLocaleChange, onSelect, onChange,
-  onDraftChange, onStopEditing, onBack, exitRef, exportLesson, renderSection, getTagAuthoring,
+  onDraftChange, onStopEditing, onBack, exitRef, renderSection, getTagAuthoring,
 }: StudyEditorProps<T> & {
   variant: StudyWorkspaceVariant;
-  exportLesson: (lesson: T, language: string, catalog: Catalog, fileImages?: LessonImages) => Promise<void>;
   renderSection: (editor: StudySectionEditor) => ReactNode;
   getTagAuthoring?: (base: StudyTagAuthoring, active: LessonStep, updateActive: StudySectionEditor["updateActive"]) => StudyTagAuthoring;
 }) {

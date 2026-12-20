@@ -1,17 +1,15 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
-import { createPortal } from "react-dom";
 import type { Catalog } from "../../shared/catalog/types";
 import type { StudySession, StudyState } from "../../shared/viewer/session";
 import { useLanguage } from "../../shared/preferences/i18n";
 
-export function StudyStructureTools({ variant, catalog, session, state, ids, detailsHost, partDetails }: {
+export function StudyStructureTools({ variant, catalog, session, state, ids, partDetails }: {
   variant: "lesson" | "quiz";
   catalog: Catalog;
   session: StudySession;
   state: Readonly<StudyState>;
   ids: string[];
-  detailsHost?: HTMLElement | null;
   partDetails?: (id: string) => ReactNode;
 }) {
   const { language, t } = useLanguage();
@@ -44,7 +42,7 @@ export function StudyStructureTools({ variant, catalog, session, state, ids, det
 
   return <div className={`${variant}-structure-tools`}>
     <span className="sr-only" role="status">{title}</span>
-    {card ? detailsHost ? createPortal(card, detailsHost) : card : null}
+    {card}
     {isolated && !part && <button className={`${variant}-button ${variant}-restore-region`} type="button" onClick={restoreRegion}>{t("lessons.restoreRegion")}</button>}
   </div>;
 }

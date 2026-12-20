@@ -5,13 +5,14 @@ import { useLanguage } from "../shared/preferences/i18n";
 import { AlertCard } from "../shared/ui/alert-card";
 import type { Catalog } from "../shared/catalog/types";
 import { emptyLessonText, isLessonDocument, isQuizDocument, lessonText, studyDocumentVariant } from "./shared/contract";
-import type { Lesson } from "./shared/contract";
+import type { Lesson, QuizDocument } from "./shared/contract";
 import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./shared/images";
 import { StudyImportIcon, StudyLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
 import { LessonScreen } from "./shared/screen";
 import type { LessonExitGuard } from "./shared/exit";
 import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./shared/project-workspace";
+import { StudyProjectWorkspace } from "./shared/project-workspace";
 import type { StudyWorkspaceVariant } from "./shared/workspace";
 import { exportLesson, importStudyDocument, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "./shared/source";
 import { studyFileExtensions } from "./shared/file-types";
@@ -20,9 +21,11 @@ import type { OpenStudyFile } from "./shared/native-file";
 import { loadStudyLibrary } from "./library/source";
 import { studyDocumentPath } from "./routes";
 import type { StudyRoute } from "./routes";
-import { LessonWorkspace } from "./lessons/workspace";
-import { QuizWorkspace } from "./quiz/workspace";
-import { exportLesson as exportReadingLesson } from "./lessons/shared/source";
+import { LessonEditor } from "./lessons/editor/editor";
+import { LessonPlayer } from "./lessons/view/player";
+import { QuizEditor } from "./quiz/editor/editor";
+import { QuizPlayer } from "./quiz/view/player";
+import { lessonContentOnly } from "./shared/sections";
 import "./shared/presentation.css";
 import "./lessons/style.css";
 import "./quiz/style.css";
@@ -60,11 +63,11 @@ export function StudyPage(props: StudyPageProps) {
 function StudyWorkspace(props: StudyWorkspaceProps<Lesson>) {
   const { lesson, authoring } = props;
   if (isQuizDocument(lesson)) {
-    return <QuizWorkspace {...props} lesson={lesson} authoring={authoring && {
+    return <StudyProjectWorkspace<QuizDocument> key="quiz" {...props} variant="quiz" Editor={QuizEditor} Player={QuizPlayer} lesson={lesson} authoring={authoring && {
       ...authoring, saved: isQuizDocument(authoring.saved) ? authoring.saved : undefined,
     }} />;
   }
-  return <LessonWorkspace {...props} />;
+  return <StudyProjectWorkspace key="lesson" {...props} variant="lesson" Editor={LessonEditor} Player={LessonPlayer} prepareForReading={lessonContentOnly} />;
 }
 
 function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: StudyPageProps) {
@@ -215,8 +218,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     exportBusy.current = true;
     setExportingId(lesson.id);
     try {
-      const exportFile = isQuizDocument(lesson) ? exportLesson : exportReadingLesson;
-      await exportFile(lesson, language, catalog, activeFile?.images);
+      await exportLesson(lesson, language, catalog, activeFile?.images);
     } catch (cause) {
       console.error("Could not export the study file", cause);
       setExportFailed(true);

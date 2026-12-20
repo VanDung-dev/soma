@@ -1,6 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import * as content from "../../content/content.js";
-import { openIndexedDatabase, transactionComplete } from "../../shared/indexed-db";
+import { indexedRequestResult, openIndexedDatabase, transactionComplete } from "../../shared/indexed-db";
 import { lessonJob } from "./archive";
 import type { LessonImageStage } from "./archive";
 import { LESSON_STORAGE_PREFIX } from "./contract";
@@ -110,11 +110,7 @@ export async function loadLessonImage(id: string, path: string) {
   }
   const db = await database();
   try {
-    return await new Promise<Blob | undefined>((resolve, reject) => {
-      const request = db.transaction("images").objectStore("images").get([id, path]);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    return await indexedRequestResult<Blob | undefined>(db.transaction("images").objectStore("images").get([id, path]));
   } finally { db.close(); }
 }
 
@@ -151,6 +147,11 @@ export function checkImageCollection(images: LessonImages) {
   content.validate_lesson_images([...images].map(([path, blob]) => [path, blob.size]));
 }
 
+export function readLessonImageBytes(entries: Iterable<[string, Blob]>) {
+  return Promise.all(Array.from(entries, async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> =>
+    [path, new Uint8Array(await blob.arrayBuffer())]));
+}
+
 export async function prepareImportedLesson<T extends Lesson>(lesson: T, previous: Lesson | undefined, stored: LessonImages, incoming: LessonImages) {
   const json = JSON.stringify(lesson);
   const sizes: [string, number][] = [...stored].map(([path, blob]) => [path, blob.size]);
@@ -160,9 +161,7 @@ export async function prepareImportedLesson<T extends Lesson>(lesson: T, previou
   }
   const referenced = previous && lessonImagePaths(previous);
   const existing = [...stored].filter(([path]) => referenced?.has(path));
-  const readImageBytes = (entries: Iterable<[string, Blob]>) => Promise.all(Array.from(entries, async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> =>
-    [path, new Uint8Array(await blob.arrayBuffer())]));
-  const [existingBytes, incomingBytes] = await Promise.all([readImageBytes(existing), readImageBytes(incoming)]);
+  const [existingBytes, incomingBytes] = await Promise.all([readLessonImageBytes(existing), readLessonImageBytes(incoming)]);
   const result = await lessonJob({ operation: "prepare-import", json, stored: sizes, existing: existingBytes, incoming: incomingBytes });
   return {
     importedLesson: JSON.parse(result.json!) as T,

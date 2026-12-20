@@ -1,11 +1,15 @@
 import type { ModelBundlePlan } from "../catalog/types";
-import { openIndexedDatabase, transactionComplete } from "../indexed-db";
+import { indexedRequestResult, openIndexedDatabase, transactionComplete } from "../indexed-db";
 
 type Files = Record<string, Blob>;
 type StoredArchive = { version: string; files: Files };
 export type ModelArchive = Pick<ModelBundlePlan, "path" | "sha256">;
 
 const opened = new Map<string, { version: string; files: Promise<Files> }>();
+
+export function openModelCache() {
+  return openIndexedDatabase("anatomy-models-v1", 1, db => db.createObjectStore("models"));
+}
 
 function archiveFiles(bytes: ArrayBuffer) {
   const worker = new Worker(new URL("./model-archive-worker.ts", import.meta.url), { type: "module" });
@@ -23,13 +27,9 @@ async function openArchive(bundle: ModelArchive, download: () => Promise<Respons
   try {
     try {
       if (globalThis.indexedDB && bundle.sha256) {
-        const db = await openIndexedDatabase("anatomy-models-v1", 1, db => db.createObjectStore("models"));
+        const db = await openModelCache();
         cache = db;
-        const saved = await new Promise<StoredArchive | undefined>((resolve, reject) => {
-          const request = db.transaction("models").objectStore("models").get(cacheKey);
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
+        const saved = await indexedRequestResult<StoredArchive | undefined>(db.transaction("models").objectStore("models").get(cacheKey));
         if (saved?.version === bundle.sha256 && saved.files?.["z-anatomy.json"] instanceof Blob
           && Object.keys(saved.files).length === 10 && Object.values(saved.files).every(file => file instanceof Blob)) {
           return saved.files;

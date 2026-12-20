@@ -8,7 +8,6 @@ import type { StudySectionEditor } from "../../shared/editor";
 import type { StudyTagAuthoring } from "../../shared/editor-scene";
 import type { StudyEditorProps } from "../../shared/project-workspace";
 import { LessonAnswerControl } from "../shared/answer-control";
-import { exportLesson } from "../../shared/source";
 import { LessonQuestionEditor } from "./question-editor";
 
 function QuizTagControls({ questions, tagQuestion, tagLanguage, onSelect, onQuestionChange }: {
@@ -78,5 +77,5 @@ export function QuizEditor(props: StudyEditorProps<QuizDocument>) {
     </>;
   }
 
-  return <StudyEditor {...props} variant="quiz" exportLesson={exportLesson} renderSection={renderQuizSection} getTagAuthoring={getTagAuthoring} />;
+  return <StudyEditor {...props} variant="quiz" renderSection={renderQuizSection} getTagAuthoring={getTagAuthoring} />;
 }

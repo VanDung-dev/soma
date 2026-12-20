@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { openIndexedDatabase, transactionComplete } from "../../shared/indexed-db";
+import { indexedRequestResult, openIndexedDatabase, transactionComplete } from "../../shared/indexed-db";
 
 let pendingWrite = Promise.resolve();
 
@@ -12,11 +12,7 @@ export async function loadAnatomyHiddenIds() {
   if (isTauri()) return invoke<string[] | null>("load_anatomy_hidden_ids");
   const db = await database();
   try {
-    return await new Promise<string[] | null>((resolve, reject) => {
-      const request = db.transaction("state").objectStore("state").get("hiddenIds");
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(request.error);
-    });
+    return await indexedRequestResult<string[] | null>(db.transaction("state").objectStore("state").get("hiddenIds")) ?? null;
   } finally { db.close(); }
 }
 

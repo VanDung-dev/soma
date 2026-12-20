@@ -4,7 +4,6 @@ import type { Lesson } from "../../shared/contract";
 import { StudyEditor } from "../../shared/editor";
 import type { StudySectionEditor } from "../../shared/editor";
 import type { StudyEditorProps } from "../../shared/project-workspace";
-import { exportLesson } from "../shared/source";
 import { LessonModelTagList } from "./model-tag-list";
 
 const RichEditor = lazy(() => import("./rich-editor"));
@@ -27,5 +26,5 @@ function LessonSectionEditor({
 }
 
 export function LessonEditor(props: StudyEditorProps<Lesson>) {
-  return <StudyEditor {...props} variant="lesson" exportLesson={exportLesson} renderSection={section => <LessonSectionEditor {...section} />} />;
+  return <StudyEditor {...props} variant="lesson" renderSection={section => <LessonSectionEditor {...section} />} />;
 }

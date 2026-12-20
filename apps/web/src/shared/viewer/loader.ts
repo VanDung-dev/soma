@@ -1,7 +1,8 @@
 import type { Catalog, ModelBundlePlan } from "../catalog/types";
 import type { PreparedModelMetadata } from "../../content/content";
 import type { PreparedGeometry } from "./contracts";
-import { openIndexedDatabase, transactionComplete } from "../indexed-db";
+import { indexedRequestResult, transactionComplete } from "../indexed-db";
+import { openModelCache } from "./model-archive";
 import { fetchModelArchiveMember, fetchModelAsset, usesBundledModels } from "./model-assets";
 
 type StoredModel = { version: string; bytes: ArrayBuffer | Blob; decoded?: boolean };
@@ -39,7 +40,7 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
     const archived = bundle.path.endsWith(".tar.br");
     try {
       if (!archived && !usesBundledModels && globalThis.indexedDB && bundle.sha256) {
-        cache = await openIndexedDatabase("anatomy-models-v1", 1, db => db.createObjectStore("models"));
+        cache = await openModelCache();
       }
     } catch {}
     signal.throwIfAborted();
@@ -56,11 +57,7 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
     let cachedDecoded = false;
     if (cache) {
       try {
-        const saved = await new Promise<StoredModel | undefined>((resolve, reject) => {
-          const request = cache!.transaction("models").objectStore("models").get(bundle.path);
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
+        const saved = await indexedRequestResult<StoredModel | undefined>(cache.transaction("models").objectStore("models").get(bundle.path));
         if (saved?.version === bundle.sha256) {
           cachedBytes = saved.bytes instanceof Blob ? await saved.bytes.arrayBuffer() : saved.bytes;
           cachedDecoded = saved.decoded === true;

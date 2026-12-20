@@ -5,9 +5,10 @@ import { lessonJob } from "./archive";
 import { lesson_draft_matches, lesson_draft_paths, next_lesson_revision, prepare_browser_lesson_draft, restore_lesson_draft, validate_lesson_file } from "../../content/content.js";
 import { getCatalog, getContent } from "../../shared/core";
 import type { Catalog } from "../../shared/catalog/types";
-import { loadBrowserLessonContent, loadLessonImages, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent } from "./images";
+import { loadBrowserLessonContent, loadLessonImages, readLessonImageBytes, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent } from "./images";
 import type { LessonImages } from "./images";
 import { lessonImagePaths } from "./rich-text";
+import { lessonContentOnly } from "./sections";
 
 type BrowserDraft = {
   metadata: string;
@@ -140,11 +141,12 @@ export async function packStudyDocument(lesson: Lesson, language: string, catalo
   const paths = lessonImagePaths(lesson);
   const images = fileImages ? [...fileImages].filter(([path]) => paths.has(path)) : [...await loadLessonImages(lesson.id, paths)];
   return lessonJob({ operation: "export", json: JSON.stringify(lesson), language, modelIds,
-    images: await Promise.all(images.map(async ([path, blob]): Promise<[string, Uint8Array<ArrayBuffer>]> => [path, new Uint8Array(await blob.arrayBuffer())])) });
+    images: await readLessonImageBytes(images) });
 }
 
 export async function exportLesson(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
-  const result = await packStudyDocument(lesson, language, catalog, fileImages);
+  const exportedLesson = isQuizDocument(lesson) ? lesson : lessonContentOnly(lesson);
+  const result = await packStudyDocument(exportedLesson, language, catalog, fileImages);
   if (isTauri()) return invoke<void>("export_lesson_file", result.bytes!, {
     headers: { "soma-lesson-filename": encodeURIComponent(result.name!) },
   });
