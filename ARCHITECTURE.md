@@ -12,11 +12,13 @@
 | `apps/web/src/home/`, `apps/web/src/settings/` | Home and settings pages. |
 | `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
 | `apps/web/src/radiology/` | Radiology workspace, scan regions, slice and projection controls. |
-| `apps/web/src/lessons/` | Lesson library, editor, player and reading progress. |
-| `apps/web/src/quiz/` | Quiz library, editor, player and question progress. |
+| `apps/web/src/study/` | Unified Study page and routing for both document types. |
+| `apps/web/src/study/library/` | Combined library, search, document-type filters and import controls. |
+| `apps/web/src/study/lessons/` | Lesson editor, player and reading progress. |
+| `apps/web/src/study/quiz/` | Quiz editor, player and question progress. |
+| `apps/web/src/study/shared/` | Shared editor and reader layout, image processing, draft storage, archive worker, and 3D view for Lessons and Quiz. |
 | `apps/web/src/shared/catalog/` | Catalog adapter, structure search and tree. |
 | `apps/web/src/shared/viewer/` | Shared `StudySession`, `ViewerRuntime`, `useViewerSession`, model assets, loading and viewer controls. |
-| `apps/web/src/shared/study/` | Shared project shell, library, editor and reader layout, image processing and draft storage, archive worker, and 3D view for Lessons and Quiz. |
 | `apps/web/src/shared/ui/` | Workspace layout, panels, controls, dialogs and icons. |
 | `apps/web/src/shared/preferences/` | Settings persistence, language, theme, font size and shortcuts. |
 | `apps/web/src/shared/core.ts`, `apps/web/src/shared/indexed-db.ts`, `apps/web/src/shared/camera-devices.ts` | Shared WASM initialization, browser storage and camera device access. |
@@ -50,9 +52,10 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 
 ## Study editor and reader
 
-- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/shared/study/details-content.tsx) · [Details editor](apps/web/src/shared/study/details-editor.tsx)
-- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/shared/study/cover-editor.tsx) · [Editor styles](apps/web/src/shared/study/cover-editor.css)
-- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/shared/study/cover.tsx) · [Shared styles](apps/web/src/shared/study/cover.css)
+- The `/study` library shows both document types. The All, Lessons and Quiz filters combine with the same search. The library loads saved documents once and identifies their type from the document contract. Existing `/lessons` and `/quiz` links open the corresponding library filter. Existing document view and edit URLs remain valid.
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/shared/details-content.tsx) · [Details editor](apps/web/src/study/shared/details-editor.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/shared/cover-editor.tsx) · [Editor styles](apps/web/src/study/shared/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/shared/cover.tsx) · [Shared styles](apps/web/src/study/shared/cover.css)
 
 ## Lesson storage and sharing
 

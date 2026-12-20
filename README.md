@@ -30,7 +30,7 @@ Web and desktop development share port 5173. Development and production builds c
 
 ## Source layout
 
-The web app lives in `apps/web/src/`. The four study features are organized in `anatomy/`, `radiology/`, `lessons/`, and `quiz/`. Shared catalog, viewer, study document, UI, and preference logic lives in `shared/`. [Module ownership](ARCHITECTURE.md#ownership) · [Study editor and reader](ARCHITECTURE.md#study-editor-and-reader)
+The web app lives in `apps/web/src/`. Anatomy, Radiology and Study are its three main features. Study combines Lessons and Quiz in a searchable and filterable library, with separate editors and readers. Shared catalog, viewer, UI, and preference logic lives in `shared/`. [Module ownership](ARCHITECTURE.md#ownership) · [Study editor and reader](ARCHITECTURE.md#study-editor-and-reader)
 
 ## Checks
 
