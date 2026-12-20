@@ -74,7 +74,7 @@ export async function checkModuleNavigation() {
           assert(host.querySelector('.module-nav [aria-current="page"]').pathname === '/' + page, 'Update the active navigation link');
           assert(document.title === 'Soma — ' + host.querySelector('.module-nav [aria-current="page"]').textContent, 'Update the window title');
         };
-        for (const page of ['anatomy']) {
+        for (const page of ['anatomy', 'radiology']) {
           assert(click(host.querySelector(`.home-module-${page} strong`)) === desktop, 'Intercept Home cards only on desktop, including nested targets');
           check(desktop ? page : 'home');
           if (desktop) {
@@ -127,7 +127,7 @@ export async function checkModuleNavigation() {
       }
     }
     await Promise.resolve();
-    assert(catalogCalls === 2, 'Load the native catalog on each of the two Anatomy visits');
+    assert(catalogCalls === 3, 'Load the native catalog when entering Anatomy or Radiology');
     return { desktopInPlace: true, stableFrame: true, webLinksPreserved: true, keyboardFocus: true, linkExceptions: true,
       sourceDocuments: true, nativeEditorOpens: true };
   } finally {
@@ -153,8 +153,8 @@ export async function checkModuleLayout() {
   assert(root.querySelectorAll('.model-space').length === 1, 'The shared layout must own the only workspace');
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
-  assert(name === 'radiology' ? currentNavigation.getAttribute('aria-disabled') === 'true' : currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a, .module-nav-disabled')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show all modules while disabling unavailable ones');
+  assert(currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show every module in navigation');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -195,9 +195,9 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep open panels inside the workspace');
     }
   } else if (name === 'home') {
-    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz']), 'Show only available modules on Home');
+    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz', '/radiology']), 'Show every study module on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
-    assert(images.length === 3, 'Keep every module preview visible');
+    assert(images.length === 3 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
     await Promise.all(images.map(image => image.decode()));
     assert(images.every(image => image.naturalWidth > 0 && image.naturalHeight > 0), 'Load every model preview successfully');
     assert(!space.querySelector('canvas'), 'Use static previews without starting a 3D viewer on Home');
@@ -207,7 +207,148 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep Home links visible inside the workspace');
     }
   } else if (name === 'radiology') {
-    assert(space.querySelector('h1')?.textContent === 'Radiology (X-quang)', 'Render the locked Radiology placeholder');
+    const workspace = space.querySelector('.radiology-workspace');
+    assert(workspace?.querySelector('h1')?.textContent === 'Lát cắt ngang · Đầu' && !space.querySelector('.radiology-library'), 'Open the head scan region directly');
+    const scanPanel = workspace.querySelector('#radiology-scan-panel');
+    const regionsPanel = workspace.querySelector('#radiology-tools-panel');
+    const toolsPanel = scanPanel.querySelector('.radiology-scan-tools');
+    const range = workspace.querySelector('.radiology-position input[type="range"]');
+    const image = workspace.querySelector('.radiology-scan canvas');
+    assert(range && image && !workspace.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
+    async function waitForSlice() {
+      let observer, timeout;
+      try {
+        await new Promise((resolve, reject) => {
+          const ready = () => {
+            if (space.querySelector('.model-error')) reject(Error('Radiology model failed to load'));
+            else if (!range.disabled) resolve();
+          };
+          observer = new MutationObserver(ready);
+          observer.observe(space, { attributes: true, childList: true, subtree: true });
+          timeout = setTimeout(() => reject(Error('Radiology model loading timed out')), 30000);
+          ready();
+        });
+      } finally {
+        observer?.disconnect();
+        clearTimeout(timeout);
+      }
+    }
+    await waitForSlice();
+    const model = workspace.querySelector('.model-canvas');
+    const modelBounds = model.getBoundingClientRect();
+    assert(Math.abs(modelBounds.width - inner.width) < 1 && Math.abs(modelBounds.height - inner.height) < 1, 'Fill the workspace with the model canvas');
+    const pixels = image.toDataURL();
+    const markerToggle = toolsPanel.querySelector('#radiology-markers[role="switch"]');
+    const markerCount = scanPanel.querySelectorAll('.radiology-pin').length;
+    const structureCount = regionsPanel.querySelectorAll('.radiology-structures li').length;
+    assert(markerToggle.checked && markerCount > 0, 'Show numbered markers initially');
+    flushSync(() => markerToggle.click());
+    assert(!markerToggle.checked && !scanPanel.querySelector('.radiology-pin'), 'Hide the numbered image markers');
+    assert(image.toDataURL() === pixels && regionsPanel.querySelectorAll('.radiology-structures li').length === structureCount, 'Retain the image and structure list while markers are hidden');
+    flushSync(() => markerToggle.click());
+    assert(markerToggle.checked && scanPanel.querySelectorAll('.radiology-pin').length === markerCount, 'Restore numbered image markers');
+    const pin = space.querySelector('.radiology-pin');
+    assert(pin, 'Expose selectable structures intersecting the head scan');
+    const label = pin.getAttribute('aria-label');
+    const list = workspace.querySelector('.radiology-structure-list');
+    if (matchMedia('(min-width: 1141px)').matches) {
+      const regionsBounds = regionsPanel.getBoundingClientRect();
+      const scanBounds = scanPanel.getBoundingClientRect();
+      const frameBounds = workspace.querySelector('.radiology-focus-frame').getBoundingClientRect();
+      const regionList = regionsPanel.querySelector('.radiology-region-list');
+      assert(regionsPanel.contains(list) && regionList.getBoundingClientRect().bottom <= list.getBoundingClientRect().top, 'Place scan regions above anatomical structures on the left');
+      assert(regionsBounds.right <= frameBounds.left && frameBounds.right <= scanBounds.left, 'Reserve the center between the two panels for the model');
+      assert(Math.abs(scanBounds.width - 2 * regionsBounds.width) <= 2, 'Allocate twice the panel width to the scan');
+      assert(image.getBoundingClientRect().bottom <= toolsPanel.getBoundingClientRect().top, 'Place scan controls below the image');
+      const position = range.closest('.radiology-position').getBoundingClientRect();
+      assert(position.left >= frameBounds.left && position.right <= frameBounds.right && Math.abs(position.bottom - frameBounds.bottom) < 1, 'Place the slice position at the bottom of the model viewport');
+    }
+    const listTop = list.getBoundingClientRect().top;
+    const scanHeight = scanPanel.getBoundingClientRect().height;
+    const clip = workspace.querySelector('#radiology-clip');
+    const focus = workspace.querySelector('#radiology-focus');
+    assert(clip.checked && focus.disabled, 'Start with the live head section and wait for a selection before highlighting');
+    flushSync(() => pin.click());
+    assert(space.querySelector('.radiology-structures button[aria-pressed="true"]')?.textContent.includes(label), 'Synchronize a simulated pin with its structure row');
+    assert(list.getBoundingClientRect().top === listTop, 'Keep structure information in place when selecting a pin');
+    flushSync(() => focus.click());
+    assert(clip.checked && focus.checked, 'Enable cutting and highlighting together');
+    flushSync(() => space.querySelector('.radiology-structures button[aria-pressed="true"]').click());
+    assert(!space.querySelector('.radiology-pin[aria-pressed="true"]'), 'Clear the selection from the structure row');
+    assert(clip.checked && focus.disabled && !focus.checked, 'Clear highlight with the selection while retaining the cut');
+    assert(pixels === image.toDataURL(), 'Restore the grayscale capture');
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '60');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(space.querySelector('.radiology-position output').textContent === '60%' && pixels !== image.toDataURL(), 'Redraw the simulated section as the slider moves');
+    assert(scanPanel.getBoundingClientRect().height === scanHeight, 'Keep the scan panel height as slice contents change');
+    flushSync(() => clip.click());
+    const toggle = workspace.querySelector('[aria-controls="radiology-scan-panel"]');
+    markerToggle.focus();
+    flushSync(() => markerToggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert(scanPanel.hidden && document.activeElement === toggle, 'Close the scan panel and return focus to its toggle');
+    flushSync(() => toggle.click());
+    assert(!scanPanel.hidden && range.value === '60', 'Reopen the scan panel with the current position');
+    const options = [...regionsPanel.querySelectorAll('.radiology-region-option')];
+    assert(options.map(option => option.dataset.region).join(',') === 'head,neck,thorax,abdomen,pelvis,right-upper-limb,left-upper-limb,right-lower-limb,left-lower-limb', 'Offer the nine spatial scan regions without isolated organs');
+    assert(!toolsPanel.querySelector('input[type="search"]'), 'Keep the scan controls independent from the anatomy catalog');
+    const selectRegion = id => {
+      flushSync(() => regionsPanel.querySelector(`[data-region="${id}"]`).click());
+      assert(regionsPanel.querySelector(`[data-region="${id}"]`).getAttribute('aria-pressed') === 'true', 'Select the spatial scan region');
+      assert(scanPanel.querySelector('canvas') === image && workspace.querySelector('.model-canvas') === model && !range.disabled, 'Recut the resident body without replacing the scan canvas or viewer');
+    };
+    selectRegion('thorax');
+    assert(workspace.querySelector('h1').textContent.includes('Ngực') && range.value === '50' && !clip.checked && focus.disabled, 'Move to the chest field of view');
+    assert(list.textContent.includes('Left ventricle') && list.textContent.includes('lung') && list.textContent.includes('rib'), 'Include the heart, lungs and skeletal structures in the same thoracic slice');
+    selectRegion('head');
+    assert(workspace.querySelector('h1').textContent === 'Lát cắt ngang · Đầu' && image.toDataURL() === pixels, 'Return to the original head field of view');
+    const plane = toolsPanel.querySelector('[aria-labelledby="radiology-plane-label"]');
+    const technique = toolsPanel.querySelector('[aria-labelledby="radiology-technique-label"]');
+    const currentImage = scanPanel.querySelector('canvas');
+    const selectedOption = control => control.querySelector('button[aria-pressed="true"]')?.dataset.value;
+    const selectOption = (control, value) => {
+      flushSync(() => control.querySelector(`button[data-value="${value}"]`).click());
+      assert(selectedOption(control) === value, 'Highlight the chosen scan option');
+    };
+    assert(plane?.querySelectorAll('button').length === 3 && technique?.querySelectorAll('button').length === 5, 'Offer the anatomical planes and imaging techniques as direct buttons');
+    const axialImage = currentImage.toDataURL();
+    selectOption(plane, 'coronal');
+    const coronalImage = currentImage.toDataURL();
+    assert(coronalImage !== axialImage && !workspace.querySelector('.radiology-position .viewer-range-endpoints'), 'Render the coronal section without endpoint labels');
+    selectOption(plane, 'sagittal');
+    assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trước', 'Render sagittal sections in their anatomical orientation');
+    selectOption(plane, 'axial');
+    assert(currentImage.toDataURL() === axialImage, 'Recover the original axial section');
+    selectOption(technique, 'mri');
+    assert(currentImage.toDataURL() !== axialImage, 'Display MRI contrast for the same section');
+    selectOption(technique, 'radiograph');
+    const fullProjection = currentImage.toDataURL();
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '70');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(currentImage.toDataURL() === fullProjection, 'Keep an unclipped projection of the entire target as the guide moves');
+    flushSync(() => clip.click());
+    assert(currentImage.toDataURL() !== fullProjection, 'Project the remaining geometry when clipping is enabled');
+    flushSync(() => clip.click());
+    selectOption(technique, 'mammogram');
+    assert(currentImage.toDataURL() !== fullProjection, 'Use a separate soft-tissue projection for mammography');
+    selectOption(technique, 'angiography');
+    assert(scanPanel.querySelector('.radiology-pin'), 'Find vascular intersections in the full head region during angiography');
+    selectOption(technique, 'ct');
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(range, '50');
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    assert(currentImage.toDataURL() === axialImage, 'Restore the original CT capture after switching techniques');
+    selectOption(plane, 'coronal');
+    selectOption(technique, 'mri');
+    selectRegion('thorax');
+    assert(selectedOption(plane) === 'coronal' && selectedOption(technique) === 'mri', 'Keep the chosen plane and technique when changing scan regions');
+    selectOption(plane, 'axial');
+    selectOption(technique, 'ct');
+    selectRegion('head');
   } else {
     assert(space.querySelector('.lessons-screen'), 'Render the library within the workspace');
   }

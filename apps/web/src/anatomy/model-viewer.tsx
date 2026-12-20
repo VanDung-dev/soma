@@ -1,11 +1,10 @@
-import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Catalog } from "../catalog/types";
 import { StructureTree } from "../catalog/structure-tree";
 import { StructureSearch, useStructureSearch } from "../catalog/structure-search";
 import { useCameraKeys } from "../viewer/use-camera-keys";
 import { MenuBar } from "./menu-bar";
 import { ViewerOrientation } from "../viewer/orientation-axes";
-import type { OrientationAxesHandle } from "../viewer/orientation-axes";
 import { ExplodeControls } from "../viewer/explode-controls";
 import { HandCameraControls } from "./hand-camera-controls";
 import { CameraDevicesContext, useCameraDevices } from "./camera-devices";
@@ -13,26 +12,23 @@ import { WikipediaReader } from "./wikipedia-reader";
 import { OpenStaxLink, OpenStaxReading } from "./openstax-reference";
 import { useLanguage } from "../i18n";
 import { LineIcon } from "../icons";
-import { canReadStructure, StudySession } from "../viewer/session";
-import { ViewerRuntime } from "../viewer/runtime";
+import { canReadStructure } from "../viewer/session";
+import { useViewerSession } from "../viewer/use-viewer-session";
 import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../viewer/viewer-status";
 import type { ViewerHold } from "../viewer/contracts";
-import { desktopPanelQuery, measureViewport } from "./layout";
-import { useGraphicsSettings } from "../pages/use-graphics-settings";
+import { measureViewport } from "./layout";
+import { useWorkspacePanels } from "../pages/use-workspace-panels";
 import { SidebarToggle } from "../pages/workspace-layout";
 import { shortcutAction } from "../shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./study/storage";
 
 export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const { language, t } = useLanguage();
-  const [graphics] = useGraphicsSettings();
-  const [fps, setFps] = useState(0);
+  const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
-  const [panel, setPanel] = useState<"catalog" | "information" | null>(null);
+  const { compactPanel: panel, setCompactPanel: setPanel, collapsedPanels, togglePanel, isOpen } = useWorkspacePanels<"catalog" | "information">(null);
   const [query, setQuery] = useState("");
-  const [collapsedPanels, setCollapsedPanels] = useState({ catalog: false, information: false });
-  const [desktopPanels, setDesktopPanels] = useState(() => window.matchMedia(desktopPanelQuery).matches);
   const [handCameraEnabled, setHandCameraEnabled] = useState(false);
   const [handCameraActive, setHandCameraActive] = useState(false);
   const sharedCameras = useContext(CameraDevicesContext);
@@ -46,11 +42,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const catalogPanel = useRef<HTMLElement>(null);
   const informationPanel = useRef<HTMLElement>(null);
   const hud = useRef<HTMLDivElement>(null);
-  const orientation = useRef<OrientationAxesHandle>(null);
   const orientationHud = useRef<HTMLDivElement>(null);
-  const runtime = useRef<ViewerRuntime | null>(null);
-  const session = useMemo(() => new StudySession(catalog), [catalog]);
-  const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const restoredVisibility = useRef(false);
   const { structureIds, building, error, loadedSystems, selected, readingId, targetId,
     visibleIds, readerExpanded, explosionAmount, movingId, separatedIds, reveal, canGoBack, canGoForward } = state;
@@ -62,16 +54,9 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
     menu: menuBar.current!, catalog: catalogPanel.current!, information: informationPanel.current!, hud: hud.current! });
 
   useEffect(() => {
-    const media = window.matchMedia(desktopPanelQuery);
-    const update = () => setDesktopPanels(media.matches);
-    media.addEventListener("change", update);
-    update();
-    return () => media.removeEventListener("change", update);
-  }, []);
-  useEffect(() => {
     let active = true;
     let hiddenIds: string[] | null = null;
-    const viewer = new ViewerRuntime(host.current!, { viewport: focusViewport, frameOverviewToWindow: true,
+    const viewer = connect(host.current!, { viewport: focusViewport, frameOverviewToWindow: true,
       onState: patch => {
         session.updateViewer(patch);
         if (!restoredVisibility.current && patch.structureIds?.length) {
@@ -81,9 +66,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
       }, onPick: id => {
         session.pick(id, { retargetExplosion: false });
         viewer.focusExplodedSelection();
-      }, onHide: ids => session.changeVisibility(ids, false), onFps: setFps, onHold: setHold, onSnap: setSnapTarget,
-      onOrientation: axes => orientation.current?.update(axes) });
-    runtime.current = viewer; session.connect(viewer);
+      }, onHide: ids => session.changeVisibility(ids, false), onHold: setHold, onSnap: setSnapTarget });
     void loadAnatomyHiddenIds().catch(error => {
       console.error("Could not load Anatomy visibility", error);
       return null;
@@ -92,29 +75,25 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
       hiddenIds = saved;
       await viewer.start(catalog);
     });
-    return () => { active = false; session.disconnect(viewer); viewer.dispose(); if (runtime.current === viewer) runtime.current = null; };
-  }, [session]);
+    return () => { active = false; disconnect(viewer); };
+  }, [session, connect, disconnect]);
   useEffect(() => {
     if (!restoredVisibility.current) return;
     const hiddenIds = state.structureIds.filter(id => !state.visibleIds.has(id)).sort();
     void saveAnatomyHiddenIds(hiddenIds).catch(error => console.error("Could not save Anatomy visibility", error));
   }, [state.structureIds, state.visibleIds]);
-  useEffect(() => {
-    runtime.current?.setGraphics(graphics);
-  }, [graphics, session]);
   const performAction = useCallback((action: ReturnType<typeof shortcutAction>) => {
     if (!action) return;
     const current = session.getSnapshot();
     if (action === "catalog" || action === "information") {
-      if (desktopPanels) setCollapsedPanels(current => ({ ...current, [action]: !current[action] }));
-      else setPanel(current => current === action ? null : action);
+      togglePanel(action);
     }
     else if (!current.building && !current.error) {
       if (action === "back") session.back();
       else if (action === "forward") session.forward();
       else if (action === "restore" && (current.movingId || current.separatedIds.size)) session.restoreStructure("");
     }
-  }, [session, desktopPanels]);
+  }, [session, togglePanel]);
   useEffect(() => {
     const keyDown = (event: KeyboardEvent) => {
       const action = shortcutAction(event);
@@ -176,7 +155,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const otherHeading = selectedPart ? selectedPart.names[otherLanguage] : target ? target.names[otherLanguage] : "";
   const readerToggleLabel = t(readerExpanded ? "information.collapse" : "information.expand");
   const panelToggle = (target: "catalog" | "information", name: string) => {
-    const expanded = desktopPanels ? !collapsedPanels[target] : panel === target;
+    const expanded = isOpen(target);
     return <SidebarToggle expanded={expanded} controls={target === "catalog" ? catalogId : informationId}
       name={name} shortcut={target} onToggle={() => performAction(target)} />;
   };
@@ -186,7 +165,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
         catalogToggle={panelToggle("catalog", t("catalog.heading"))} informationToggle={panelToggle("information", t("information.panel.label"))}
         cameraEnabled={handCameraEnabled} cameraActive={handCameraActive || cameras.accessActive} onCameraChange={setHandCameraEnabled}
         cameraAccessPending={cameras.requesting} onBack={session.back} onForward={session.forward} />
-      <aside id={catalogId} ref={catalogPanel} className="catalog-panel" data-open={panel === "catalog"} data-collapsed={collapsedPanels.catalog} aria-label={t("catalog.navigation.label")}>
+      <aside id={catalogId} ref={catalogPanel} className="catalog-panel" data-open={panel === "catalog"} data-collapsed={collapsedPanels.has("catalog")} aria-label={t("catalog.navigation.label")}>
         <div className="catalog-heading"><h2>{t("catalog.heading")}</h2><span>{t("catalog.systemCount", { count: catalog.groupCount })}</span></div>
         <div className="tree-actions">
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, true)}>{t("catalog.showAll")}</button>
@@ -225,7 +204,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
           </div>
         </section>
       </main>
-      <aside id={informationId} ref={informationPanel} className={`information-panel${readerExpanded ? " reader-expanded" : ""}`} data-open={panel === "information"} data-collapsed={collapsedPanels.information} aria-label={t("information.panel.label")}>
+      <aside id={informationId} ref={informationPanel} className={`information-panel${readerExpanded ? " reader-expanded" : ""}`} data-open={panel === "information"} data-collapsed={collapsedPanels.has("information")} aria-label={t("information.panel.label")}>
         <button type="button" className="panel-edge-toggle information-width-toggle" aria-expanded={readerExpanded} aria-controls={informationId}
           aria-label={readerToggleLabel} title={readerToggleLabel} onClick={session.toggleReader}>
           <LineIcon name="chevron-wide-right" size={24} />

@@ -45,6 +45,18 @@ impl Bounds {
             max: self.max.max(other.max),
         }
     }
+
+    pub fn intersection(self, other: Self) -> Option<Self> {
+        let min = self.min.max(other.min);
+        let max = self.max.min(other.max);
+        min.cmple(max).all().then_some(Self { min, max })
+    }
+
+    pub fn projected_range(self, direction: Vec3) -> [f32; 2] {
+        let center = self.center().dot(direction);
+        let extent = ((self.max - self.min) * 0.5).dot(direction.abs());
+        [center - extent, center + extent]
+    }
 }
 
 #[derive(Deserialize, Serialize)]

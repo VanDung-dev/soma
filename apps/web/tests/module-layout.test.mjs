@@ -27,25 +27,19 @@ test('Home and module routes share one workspace and navigation returns to Home'
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);
       assert(markup.includes(`data-page="${name}"`));
-      if (name !== 'radiology') assert(markup.includes(`href="/${name}" aria-current="page"`));
-      else {
-        assert(markup.includes('aria-disabled="true" aria-current="page">Radiology (X-quang)</span>'));
-        assert(markup.includes('Mục X-quang đang tạm khóa.'));
-      }
+      assert(markup.includes(`href="/${name}" aria-current="page"`));
+      if (name === 'radiology') assert(markup.includes('Lát cắt ngang · Đầu') && markup.includes('class="workspace-shell radiology-workspace"') && !markup.includes('radiology-library'));
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
       const navigation = markup.match(/<nav class="module-nav"[\s\S]*?<\/nav>/)[0];
-      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/lessons', '/quiz']);
-      assert(navigation.includes('aria-disabled="true"') && navigation.includes('Radiology (X-quang)</span>'));
+      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/lessons', '/quiz', '/radiology']);
       assert.equal(render('/' + name + '/'), markup);
       if (name === 'home') {
         assert(markup.includes('Khám phá giải phẫu 3D, soạn bài học và tự kiểm tra kiến thức.'));
-        assert.equal((markup.match(/Chưa có nội dung\./g) ?? []).length, 1);
-        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/lessons', '/quiz']);
+        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/lessons', '/quiz', '/radiology']);
         assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 4);
         assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 4);
         assert.equal((markup.match(/draggable="false"/g) ?? []).length, 7);
-        assert(markup.includes('class="home-module home-module-radiology" aria-disabled="true"'));
       }
     }
   } finally {

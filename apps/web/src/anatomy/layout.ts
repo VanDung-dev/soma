@@ -1,7 +1,6 @@
 import type { Viewport } from "../viewer/contracts";
 import { normalizeViewport } from "../viewer/layout";
-
-export const desktopPanelQuery = "(min-width: 1141px)";
+import { desktopPanelQuery } from "../pages/use-workspace-panels";
 
 export function measureViewport(elements: {
   host: HTMLElement; frame: HTMLElement; menu: HTMLElement; catalog: HTMLElement; information: HTMLElement; hud: HTMLElement;

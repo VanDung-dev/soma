@@ -1,4 +1,5 @@
 mod api;
+mod axial;
 mod camera;
 mod commands;
 mod draw;
@@ -36,6 +37,7 @@ pub struct AnatomyViewer {
     pub(crate) gpu: Resources,
     pub(crate) scene: Scene,
     pub(crate) camera: Camera,
+    axial: Option<axial::AxialCapture>,
     pub(crate) background_camera: Option<Camera>,
     pub(crate) exploding: bool,
     pub(crate) explosion_camera: Option<Camera>,
@@ -141,6 +143,7 @@ impl AnatomyViewer {
             gpu,
             scene,
             camera,
+            axial: None,
             background_camera: None,
             exploding: false,
             explosion_camera: None,

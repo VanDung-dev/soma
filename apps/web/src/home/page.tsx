@@ -3,10 +3,10 @@ import { LineIcon } from "../icons";
 import "./style.css";
 
 const modules = [
-  { id: "anatomy", title: "module.anatomy", description: "home.anatomy.description" },
-  { id: "lessons", title: "module.lessons", description: "home.lessons.description" },
-  { id: "quiz", title: "module.quiz", description: "home.quiz.description" },
-  { id: "radiology", title: "module.radiology", description: "home.pending" },
+  { id: "anatomy", title: "module.anatomy", description: "home.anatomy.description", image: "/home/anatomy.png" },
+  { id: "lessons", title: "module.lessons", description: "home.lessons.description", image: "/home/lessons.png" },
+  { id: "quiz", title: "module.quiz", description: "home.quiz.description", image: "/home/quiz.png" },
+  { id: "radiology", title: "module.radiology", description: "home.radiology.description" },
 ] as const;
 
 export function HomePage() {
@@ -19,22 +19,19 @@ export function HomePage() {
         <p>{t("home.description")}</p>
       </header>
       <nav className="home-modules" aria-label={t("home.modules.label")}>
-        {modules.map(module => {
-          const available = module.id !== "radiology";
-          const Card = available ? "a" : "div";
-          return <Card key={module.id} className={`home-module home-module-${module.id}`} href={available ? `/${module.id}` : undefined} aria-disabled={available ? undefined : true} draggable={false}>
+        {modules.map(module =>
+          <a key={module.id} className={`home-module home-module-${module.id}`} href={`/${module.id}`} draggable={false}>
             <div className="home-module-art" aria-hidden="true">
-              {available ? <img src={`/home/${module.id}.png`} alt="" width={640} height={640} decoding="async" draggable={false} />
-                : <LineIcon name="camera" size={24} />}
+              {module.id === "radiology" ? <LineIcon name="camera" size={24} />
+                : <img src={module.image} alt="" width={640} height={640} decoding="async" draggable={false} />}
             </div>
             <div className="home-module-copy">
               <strong>{t(module.title)}</strong>
               <span>{t(module.description)}</span>
             </div>
-            {available ? <span className="home-module-arrow"><LineIcon name="arrow-small-right" size={18} /></span>
-              : <span className="home-module-lock">{t("module.locked")}</span>}
-          </Card>;
-        })}
+            <span className="home-module-arrow"><LineIcon name="arrow-small-right" size={18} /></span>
+          </a>,
+        )}
       </nav>
       <p className="home-credit"><a href="/home/ATTRIBUTION.md" target="_blank" rel="noreferrer">{t("home.imageCredit")}</a></p>
     </div>

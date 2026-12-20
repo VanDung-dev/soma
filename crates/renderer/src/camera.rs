@@ -134,21 +134,38 @@ impl Camera {
         Ok(())
     }
     pub fn layout(bounds: Bounds, aspect: f32, frame: [f32; 4]) -> Result<Self, String> {
+        Self::layout_oriented(bounds, aspect, frame, 0.0, 0.0)
+    }
+
+    pub fn layout_oriented(
+        bounds: Bounds,
+        aspect: f32,
+        frame: [f32; 4],
+        yaw: f32,
+        pitch: f32,
+    ) -> Result<Self, String> {
         if !aspect.is_finite() || aspect <= 0.0 {
             return Err("Invalid layout aspect ratio".into());
+        }
+        if !yaw.is_finite() || !pitch.is_finite() || pitch.abs() > std::f32::consts::FRAC_PI_2 {
+            return Err("Invalid layout orientation".into());
         }
         let mut camera = Self::new(bounds);
         camera.aspect = aspect;
         camera.focus(bounds, frame)?;
+        camera.yaw = yaw;
+        camera.pitch = pitch;
         let fov = 38_f32.to_radians();
         let half_size = (bounds.max - bounds.min) * 0.5;
-        let distance = (half_size.x / ((fov * 0.5).tan() * aspect * frame[2]))
-            .max(half_size.y / ((fov * 0.5).tan() * frame[3]));
-        camera.distance = half_size.z + distance * 1.12;
+        let basis = camera.light_basis();
+        let horizontal = half_size.dot(basis.x_axis.abs());
+        let vertical = half_size.dot(basis.y_axis.abs());
+        let depth = half_size.dot(basis.z_axis.abs());
+        let distance = (horizontal / ((fov * 0.5).tan() * aspect * frame[2]))
+            .max(vertical / ((fov * 0.5).tan() * frame[3]));
+        camera.distance = depth + distance * 1.12;
         // Leave room to pan and zoom after fitting a narrow viewport.
         camera.radius = camera.radius.max(camera.distance / 4.0);
-        camera.yaw = 0.0;
-        camera.pitch = 0.0;
         camera.align_viewport();
         Ok(camera)
     }

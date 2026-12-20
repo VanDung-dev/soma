@@ -93,6 +93,9 @@ impl AnatomyViewer {
         {
             return Ok(());
         }
+        if let Some(axial) = &mut self.axial {
+            axial.collect(&packed, &vertices, &indices, &known)?;
+        }
         let vao = self.gpu.upload(vertices, indices)?;
         let first = self.scene.parts.len();
         if first == 0 {

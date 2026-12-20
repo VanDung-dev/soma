@@ -77,6 +77,7 @@ impl AnatomyViewer {
             gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
         }
         self.draw_pass(picking, false);
+        self.draw_axial_plane(picking);
         if !picking && (!self.scene.selected.is_empty() || !self.selection.is_empty()) {
             self.draw_outline();
         }
@@ -161,6 +162,7 @@ impl AnatomyViewer {
         gl.depth_mask(true);
         gl.clear(Gl::COLOR_BUFFER_BIT | Gl::DEPTH_BUFFER_BIT);
         gl.use_program(self.gpu.program.as_ref());
+        self.apply_axial_clip();
         gl.uniform3f(Some(&u.part_offset), 0.0, 0.0, 0.0);
         gl.uniform_matrix4fv_with_f32_array(
             Some(&u.projection),
@@ -171,7 +173,11 @@ impl AnatomyViewer {
         gl.uniform1i(Some(&u.picking), 1);
         gl.uniform3f(Some(&u.pick_color), 1.0, 1.0, 1.0);
         let opaque_layout = self.exploding && self.explosion.amount() == 1.0;
+        let focus_id = self.axial_focus_id();
+        let dimmed =
+            |index: usize| focus_id.is_some_and(|id| self.scene.parts[index].source_id != id);
         for mask in [false, true] {
+            gl.use_program(self.gpu.program.as_ref());
             gl.depth_mask(!mask);
             gl.color_mask(mask, mask, mask, mask);
             for (i, part) in self.scene.parts.iter().enumerate() {
@@ -184,6 +190,7 @@ impl AnatomyViewer {
                     } else {
                         (!part.visible && !self.reconstruction.fading_out(i))
                             || (part.blend && !opaque_layout)
+                            || dimmed(i)
                     }
                 {
                     continue;
@@ -212,6 +219,7 @@ impl AnatomyViewer {
                 gl.bind_vertex_array(Some(&self.gpu.vaos[vao]));
                 gl.draw_elements_with_i32(Gl::TRIANGLES, count, Gl::UNSIGNED_INT, offset);
             }
+            self.draw_axial_outline();
         }
         gl.bind_framebuffer(Gl::FRAMEBUFFER, None);
         gl.disable(Gl::DEPTH_TEST);
@@ -279,6 +287,7 @@ impl AnatomyViewer {
             self.draw_sphere();
         }
         gl.use_program(self.gpu.program.as_ref());
+        self.apply_axial_clip();
         gl.uniform3f(Some(&u.part_offset), 0.0, 0.0, 0.0);
         let light_basis = self.camera.light_basis();
         gl.uniform_matrix3fv_with_f32_array(
@@ -329,6 +338,9 @@ impl AnatomyViewer {
         let eye = self.camera.eye();
         gl.uniform3f(Some(&u.eye), eye.x, eye.y, eye.z);
         gl.uniform1i(Some(&u.picking), i32::from(picking));
+        let focus_id = self.axial_focus_id();
+        let dimmed = |i: usize| focus_id.is_some_and(|id| self.scene.parts[i].source_id != id);
+        let blended = |i: usize| dimmed(i) || (self.scene.parts[i].blend && !opaque_layout);
         let mut order: Vec<_> = self
             .scene
             .parts
@@ -336,7 +348,7 @@ impl AnatomyViewer {
             .enumerate()
             .filter(|(i, p)| {
                 (p.visible || (!picking && self.reconstruction.fading_out(*i)))
-                    && (!shadow_pass || !p.blend || opaque_layout)
+                    && (!shadow_pass || !blended(*i))
                     && self.reconstruction.opacity(*i) > 0.0
             })
             .map(|(i, _)| i)
@@ -345,8 +357,8 @@ impl AnatomyViewer {
             order.sort_by(|&a_index, &b_index| {
                 let a = &self.scene.parts[a_index];
                 let b = &self.scene.parts[b_index];
-                a.blend.cmp(&b.blend).then_with(|| {
-                    if a.blend {
+                blended(a_index).cmp(&blended(b_index)).then_with(|| {
+                    if blended(a_index) {
                         let a_center = a
                             .bounds
                             .translated(self.part_offset(a_index).into())
@@ -373,7 +385,7 @@ impl AnatomyViewer {
                 gl.enable(Gl::CULL_FACE);
                 gl.cull_face(Gl::BACK);
             }
-            if p.blend && !opaque_layout && !picking {
+            if blended(i) && !picking {
                 gl.enable(Gl::BLEND);
                 gl.blend_func_separate(
                     Gl::SRC_ALPHA,
@@ -392,6 +404,12 @@ impl AnatomyViewer {
                 color[3] += (1.0 - color[3]) * separation;
             }
             gl.uniform4fv_with_f32_array(Some(&u.color), &color);
+            let opacity = if dimmed(i) {
+                super::axial::AXIAL_CONTEXT_OPACITY
+            } else {
+                1.0
+            };
+            gl.uniform1f(Some(&u.material_opacity), opacity);
             gl.uniform1f(Some(&u.roughness), p.roughness);
             gl.uniform1f(Some(&u.metallic), p.metallic);
             gl.uniform1f(Some(&u.specular), p.specular);
@@ -405,13 +423,8 @@ impl AnatomyViewer {
                         || p.source_id == self.connection_target,
                 ),
             );
-            let index = i + 1;
-            gl.uniform3f(
-                Some(&u.pick_color),
-                (index & 255) as f32 / 255.0,
-                ((index >> 8) & 255) as f32 / 255.0,
-                ((index >> 16) & 255) as f32 / 255.0,
-            );
+            let [r, g, b] = super::util::part_pick_rgb(i).map(|byte| f32::from(byte) / 255.0);
+            gl.uniform3f(Some(&u.pick_color), r, g, b);
             gl.uniform1f(Some(&u.reveal), self.reconstruction.opacity(i));
             gl.uniform3fv_with_f32_array(Some(&u.part_offset), &self.part_offset(i));
             let (vao, count, offset) = self.draws[i];

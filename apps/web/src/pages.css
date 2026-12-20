@@ -10,10 +10,8 @@
 .module-settings { width: 28px; justify-content: center; border-radius: 50%; }
 :is(.module-nav > a, .module-update-link) { padding: 0 10px; border-radius: var(--inner-radius); }
 .module-update-link { color: var(--accent); white-space: nowrap; }
-.module-nav > .module-nav-disabled { min-height: 28px; height: 28px; display: inline-flex; align-items: center; padding: 0 10px; border-radius: var(--inner-radius); color: var(--muted-dark); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 12px; opacity: .58; cursor: not-allowed; }
 :is(.module-nav > a, .module-settings, .module-update-link):hover { background: var(--control-hover); box-shadow: inset 0 0 0 1px var(--line-hover); }
 :is(.module-nav > a, .module-settings)[aria-current="page"] { color: var(--accent); background: var(--selected-bg); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 650; }
-.module-nav > .module-nav-disabled[aria-current="page"] { box-shadow: inset 0 0 0 1px var(--line-hover); font-weight: 650; }
 .window-controls { display: flex; align-self: stretch; flex: none; margin-left: 4px; }
 .window-control { width: 46px; min-height: 40px; height: 100%; display: grid; place-items: center; padding: 0; border: 0; border-radius: 0; color: var(--text); background: transparent; }
 .window-control:hover { background: var(--control-hover); }

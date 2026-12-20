@@ -1,4 +1,23 @@
 .workspace-shell { --panel-edge-toggle-width: 20px; position: relative; isolation: isolate; height: 100%; min-height: 0; overflow: hidden; }
+:is(.study-shell, .radiology-workspace) {
+  --workspace-panel-width: calc(300px + var(--workspace-panel-growth));
+  --workspace-compact-right-limit: calc(100% - var(--panel-inset) - max(var(--panel-inset), var(--panel-edge-toggle-width)));
+  --workspace-left-width: min(var(--workspace-panel-width), calc(100% - 2 * var(--panel-inset)));
+  --workspace-right-width: min(var(--workspace-panel-width), var(--workspace-compact-right-limit));
+}
+@media (min-width: 1141px) {
+  :is(.study-shell, .radiology-workspace) {
+    --workspace-left-width: 23.4375%;
+    --workspace-right-width: 23.4375%;
+  }
+  @supports (width: round(nearest, 46.875%, 1px)) {
+    :is(.study-shell, .radiology-workspace) {
+      --workspace-panels-width: round(nearest, 46.875%, 1px);
+      --workspace-left-width: round(down, var(--workspace-panels-width) / 2, 1px);
+      --workspace-right-width: calc(var(--workspace-panels-width) - var(--workspace-left-width));
+    }
+  }
+}
 .app-menu-bar { position: absolute; z-index: 6; inset: var(--panel-inset) var(--panel-inset) auto; height: var(--menu-height); display: grid; grid-template-columns: 180px minmax(0, 1fr) 180px; align-items: center; gap: var(--panel-gap); padding: 3px 9px; border: 1px solid var(--line); border-radius: var(--panel-radius); background: var(--panel-bg); }
 .app-menu-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font: 20px/1.2 var(--font-ui); text-align: center; white-space: nowrap; }
 .app-menu-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }

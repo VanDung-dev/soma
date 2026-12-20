@@ -5,6 +5,11 @@ pub(crate) fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
 }
 
+pub(super) fn part_pick_rgb(index: usize) -> [u8; 3] {
+    let [r, g, b, _] = ((index + 1) as u32).to_le_bytes();
+    [r, g, b]
+}
+
 pub(crate) fn read<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {
     if let Some(json) = value.as_string() {
         serde_json::from_str(&json).map_err(js_error)
