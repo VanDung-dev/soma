@@ -196,14 +196,14 @@ impl Edge {
 fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4], limits: &[[f32; 3]]) -> Vec<[Vec2; 3]> {
     let mut edges: Vec<_> = contours
         .iter()
-        .filter_map(|&[a, b]| {
-            (a.y != b.y).then(|| {
-                if a.y < b.y {
-                    Edge { bottom: a, top: b }
-                } else {
-                    Edge { bottom: b, top: a }
-                }
-            })
+        .copied()
+        .filter(|[a, b]| a.y != b.y)
+        .map(|[a, b]| {
+            if a.y < b.y {
+                Edge { bottom: a, top: b }
+            } else {
+                Edge { bottom: b, top: a }
+            }
         })
         .collect();
     edges.sort_by(|a, b| a.bottom.y.total_cmp(&b.bottom.y));
@@ -224,7 +224,7 @@ fn tessellate(contours: &[[Vec2; 2]], region: [f32; 4], limits: &[[f32; 3]]) -> 
             active.push(edges[next]);
             next += 1;
         }
-        if active.len() % 2 != 0 || top <= region[1] || bottom >= region[3] {
+        if !active.len().is_multiple_of(2) || top <= region[1] || bottom >= region[3] {
             continue;
         }
         active.sort_by(|a, b| {
