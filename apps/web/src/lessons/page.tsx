@@ -1,14 +1,15 @@
-import type { Lesson } from "../study/contract";
-import { newStudyDraft, StudyProjectPage } from "../study/project-page";
-import type { StudyPageRoute } from "../study/project-page";
-import { loadQuizLibrary } from "../study/quiz-migration";
+import type { Lesson } from "../shared/study/contract";
+import { newStudyDraft, StudyProjectPage } from "../shared/study/project-page";
+import type { StudyPageRoute } from "../shared/study/project-page";
+import { loadQuizLibrary } from "../shared/study/quiz-migration";
 import { lessonEditPath, lessonViewPath } from "./routes";
-import { exportLesson, importLesson, listLessons } from "./shared/source";
+import { listLessons } from "../shared/study/source";
+import { exportLesson, importLesson } from "./shared/source";
 import { LessonWorkspace } from "./workspace";
-import "../study/presentation.css";
+import "../shared/study/presentation.css";
 import "./style.css";
-import "../study/rich-content.css";
-import "../study/library.css";
+import "../shared/study/rich-content.css";
+import "../shared/study/library.css";
 
 const paths = { library: "/lessons", edit: lessonEditPath, view: lessonViewPath };
 

@@ -32,11 +32,11 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
       const navigation = markup.match(/<nav class="module-nav"[\s\S]*?<\/nav>/)[0];
-      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/lessons', '/quiz', '/radiology']);
+      assert.deepEqual([...navigation.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['/home', '/anatomy', '/radiology', '/lessons', '/quiz']);
       assert.equal(render('/' + name + '/'), markup);
       if (name === 'home') {
         assert(markup.includes('Khám phá giải phẫu 3D, soạn bài học và tự kiểm tra kiến thức.'));
-        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/lessons', '/quiz', '/radiology']);
+        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/radiology', '/lessons', '/quiz']);
         assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 4);
         assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 4);
         assert.equal((markup.match(/draggable="false"/g) ?? []).length, 7);

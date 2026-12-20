@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
 import type { Ref } from "react";
-import { useLanguage } from "../../i18n";
-import type { LessonQuestionDisplay } from "../shared/contract";
-import type { LessonLocale } from "../../study/locale";
-import { lessonText, selectLessonAnswer } from "../shared/contract";
+import { useLanguage } from "../../shared/preferences/i18n";
+import type { LessonQuestionDisplay } from "../../shared/study/contract";
+import type { LessonLocale } from "../../shared/study/locale";
+import { lessonText, selectLessonAnswer } from "../../shared/study/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
-import { lessonHtml } from "../../study/rich-text";
+import { lessonHtml } from "../../shared/study/rich-text";
 const noImages = new Map<string, string>();
 
 type Selections = ReadonlyMap<string, readonly string[]>;

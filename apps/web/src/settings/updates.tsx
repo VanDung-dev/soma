@@ -1,8 +1,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useLanguage } from "../i18n";
-import { AlertCard } from "../pages/alert-card";
-import { SettingsOptions, SettingsRow, SettingsSwitch } from "./controls";
+import { useLanguage } from "../shared/preferences/i18n";
+import { AlertCard } from "../shared/ui/alert-card";
+import { SettingsOptions, SettingsRow, SettingsSwitch } from "../shared/ui/controls";
 
 type UpdatePreferences = { includePrerelease: boolean; checkOnStartup: boolean };
 type UpdateSettings = UpdatePreferences & { currentVersion: string; supported: boolean };

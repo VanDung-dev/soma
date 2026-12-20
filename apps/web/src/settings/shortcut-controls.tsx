@@ -1,10 +1,10 @@
 import { useState, type KeyboardEvent } from "react";
-import { cameraControlGroups } from "../viewer/camera-controls";
-import { useLanguage } from "../i18n";
+import { cameraControlGroups } from "../shared/viewer/camera-controls";
+import { useLanguage } from "../shared/preferences/i18n";
 import {
   appShortcuts, bindingFromEvent, removeShortcut, resetShortcuts, setShortcut, shortcutLabel,
   useShortcutBindings, type AppShortcut, type Shortcut,
-} from "../shortcuts";
+} from "../shared/preferences/shortcuts";
 
 const appActions = Object.keys(appShortcuts) as AppShortcut[];
 

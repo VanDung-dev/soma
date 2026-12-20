@@ -1,6 +1,6 @@
-import { getCatalog } from '../src/core.ts';
-import { StudySession } from '../src/viewer/session.ts';
-import { ViewerRuntime } from '../src/viewer/runtime.ts';
+import { getCatalog } from '../src/shared/core.ts';
+import { StudySession } from '../src/shared/viewer/session.ts';
+import { ViewerRuntime } from '../src/shared/viewer/runtime.ts';
 
 // Run in Vite: (await import('/tests/viewer-runtime.browser.mjs')).checkViewerRuntime()
 export async function checkViewerRuntime() {

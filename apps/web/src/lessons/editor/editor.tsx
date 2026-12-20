@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
-import { translateMessage, useLanguage } from "../../i18n";
-import type { Lesson } from "../../study/contract";
-import { StudyEditor } from "../../study/editor";
-import type { StudySectionEditor } from "../../study/editor";
-import type { StudyEditorProps } from "../../study/project-workspace";
+import { translateMessage, useLanguage } from "../../shared/preferences/i18n";
+import type { Lesson } from "../../shared/study/contract";
+import { StudyEditor } from "../../shared/study/editor";
+import type { StudySectionEditor } from "../../shared/study/editor";
+import type { StudyEditorProps } from "../../shared/study/project-workspace";
 import { exportLesson } from "../shared/source";
 import { LessonModelTagList } from "./model-tag-list";
 

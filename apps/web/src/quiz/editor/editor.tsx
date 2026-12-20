@@ -1,15 +1,14 @@
 import { useEffect, useId, useState } from "react";
-import { translateMessage, useLanguage } from "../../i18n";
-import type { Language } from "../../i18n";
-import { SettingsOptions } from "../../settings/controls";
-import type { LessonQuestion } from "../../study/contract";
-import { StudyEditor } from "../../study/editor";
-import type { StudySectionEditor } from "../../study/editor";
-import type { StudyTagAuthoring } from "../../study/editor-scene";
-import type { StudyEditorProps } from "../../study/project-workspace";
+import { translateMessage, useLanguage } from "../../shared/preferences/i18n";
+import type { Language } from "../../shared/preferences/i18n";
+import { SettingsOptions } from "../../shared/ui/controls";
+import type { LessonQuestion, QuizDocument } from "../../shared/study/contract";
+import { StudyEditor } from "../../shared/study/editor";
+import type { StudySectionEditor } from "../../shared/study/editor";
+import type { StudyTagAuthoring } from "../../shared/study/editor-scene";
+import type { StudyEditorProps } from "../../shared/study/project-workspace";
 import { LessonAnswerControl } from "../shared/answer-control";
-import type { Lesson } from "../shared/contract";
-import { exportLesson } from "../shared/source";
+import { exportLesson } from "../../shared/study/source";
 import { LessonQuestionEditor } from "./question-editor";
 
 function QuizTagControls({ questions, tagQuestion, tagLanguage, onSelect, onQuestionChange }: {
@@ -38,7 +37,7 @@ function QuizTagControls({ questions, tagQuestion, tagLanguage, onSelect, onQues
   </div>;
 }
 
-export function LessonEditor(props: StudyEditorProps<Lesson>) {
+export function QuizEditor(props: StudyEditorProps<QuizDocument>) {
   const { t } = useLanguage();
   const [tagQuestionId, setTagQuestionId] = useState<string>();
   useEffect(() => { setTagQuestionId(undefined); }, [props.selected]);

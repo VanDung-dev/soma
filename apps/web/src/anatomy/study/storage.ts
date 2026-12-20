@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { openIndexedDatabase, transactionComplete } from "../../indexed-db";
+import { openIndexedDatabase, transactionComplete } from "../../shared/indexed-db";
 
 let pendingWrite = Promise.resolve();
 

@@ -1,7 +1,7 @@
-import type { Catalog } from "../catalog/types";
-import { useLanguage } from "../i18n";
+import type { Catalog } from "../shared/catalog/types";
+import { useLanguage } from "../shared/preferences/i18n";
 import { ModelViewer } from "./model-viewer";
-import { WorkspaceLayout } from "../pages/workspace-layout";
+import { WorkspaceLayout } from "../shared/ui/workspace-layout";
 
 export function StudyApp({ catalog }: { catalog: Catalog }) {
   const { t } = useLanguage();

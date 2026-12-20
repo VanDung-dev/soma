@@ -20,7 +20,7 @@ export async function checkLessonModelRemoval(page) {
   assert.equal(await page.locator('.lesson-editor .model-error').count(), 0, 'Both model roots should load before removal');
   await selectLessonOutlineSection(page, 'Bones');
   await page.evaluate(async () => {
-    const { getWasm } = await import('/src/core.ts');
+    const { getWasm } = await import('/src/shared/core.ts');
     const { AnatomyViewer } = await getWasm();
     const append = AnatomyViewer.prototype.appendPreparedKeepingScene;
     const canvas = document.querySelector('.lesson-editor > .model-canvas canvas');

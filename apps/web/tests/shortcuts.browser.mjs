@@ -1,6 +1,6 @@
 import { wikipediaPage } from '../scripts/wikipedia-page.mjs';
 import frameTemplate from '../scripts/wikipedia-frame.html?raw';
-import { frameShortcuts } from '../src/shortcuts.ts';
+import { frameShortcuts } from '../src/shared/preferences/shortcuts.ts';
 import { closeSettings, openSettings, waitForSettings } from './settings.fixture.mjs';
 
 export async function checkAppShortcuts() {

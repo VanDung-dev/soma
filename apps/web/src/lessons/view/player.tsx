@@ -1,9 +1,9 @@
-import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../study/reader";
-import type { StudyPlayerProps } from "../../study/project-workspace";
-import type { Lesson } from "../../study/contract";
-import { lessonSectionDisplay } from "../../study/contract";
-import { lessonHtml } from "../../study/rich-text";
-import { useLessonImages } from "../../study/image-context";
+import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../shared/study/reader";
+import type { StudyPlayerProps } from "../../shared/study/project-workspace";
+import type { Lesson } from "../../shared/study/contract";
+import { lessonSectionDisplay } from "../../shared/study/contract";
+import { lessonHtml } from "../../shared/study/rich-text";
+import { useLessonImages } from "../../shared/study/image-context";
 import { useLessonProgress } from "./progress";
 
 export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<Lesson>) {

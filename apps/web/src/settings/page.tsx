@@ -1,16 +1,16 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { CameraDevicesContext } from "../anatomy/camera-devices";
-import { useLanguage } from "../i18n";
-import { useTheme } from "../theme";
-import { SettingsOptions, SettingsRow } from "./controls";
+import { CameraDevicesContext } from "../shared/camera-devices";
+import { useLanguage } from "../shared/preferences/i18n";
+import { useTheme } from "../shared/preferences/theme";
+import { SettingsOptions, SettingsRow } from "../shared/ui/controls";
 import { ControlsGuide } from "./guide";
 import { ShortcutControls } from "./shortcut-controls";
 import { GraphicsControls } from "./graphics-controls";
 import { UpdateControls, type useDesktopUpdates } from "./updates";
-import { type useFontSize } from "./font-size";
-import { retrySettingsWrites, settingsSaveStatus, subscribeSettingsSave } from "./storage";
-import { useGraphicsSettings } from "../pages/use-graphics-settings";
+import { type useFontSize } from "../shared/preferences/font-size";
+import { retrySettingsWrites, settingsSaveStatus, subscribeSettingsSave } from "../shared/preferences/storage";
+import { useGraphicsSettings } from "../shared/viewer/use-graphics-settings";
 import "./style.css";
 
 const sections = {

@@ -1,11 +1,11 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { useCatalog } from "../catalog/use-catalog";
-import { translateMessage, useLanguage, type MessageKey } from "../i18n";
-import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../pages/workspace-layout";
-import { useWorkspacePanels } from "../pages/use-workspace-panels";
-import { SettingsOptions, SettingsSwitch } from "../settings/controls";
-import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../viewer/contracts";
-import { ViewerRangeControl } from "../viewer/range-control";
+import { useCatalog } from "../shared/catalog/use-catalog";
+import { translateMessage, useLanguage, type MessageKey } from "../shared/preferences/i18n";
+import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../shared/ui/workspace-layout";
+import { useWorkspacePanels } from "../shared/ui/use-workspace-panels";
+import { SettingsOptions, SettingsSwitch } from "../shared/ui/controls";
+import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../shared/viewer/contracts";
+import { ViewerRangeControl } from "../shared/viewer/range-control";
 import { RadiologyModel, type RadiologyControls } from "./model";
 import { initialRadiologyRegion, radiologyRegions, type RadiologyRegion } from "./regions";
 import "./style.css";

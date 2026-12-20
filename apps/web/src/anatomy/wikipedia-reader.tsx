@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { anatomy_names, wikipedia_reference } from "../content/content";
-import { useLanguage } from "../i18n";
+import { useLanguage } from "../shared/preferences/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { frameShortcuts, useShortcutBindings } from "../shortcuts";
+import { frameShortcuts, useShortcutBindings } from "../shared/preferences/shortcuts";
 
 export function wikipediaReference(name: string) {
   const article = wikipedia_reference(name) as { url: string } | undefined;

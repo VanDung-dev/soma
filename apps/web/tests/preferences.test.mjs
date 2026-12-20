@@ -6,8 +6,8 @@ test('language and theme initialization tolerate unavailable browser storage', a
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
   try {
-    const { getInitialLanguage } = await server.ssrLoadModule('/src/i18n.tsx');
-    const { getInitialTheme } = await server.ssrLoadModule('/src/theme.tsx');
+    const { getInitialLanguage } = await server.ssrLoadModule('/src/shared/preferences/i18n.tsx');
+    const { getInitialTheme } = await server.ssrLoadModule('/src/shared/preferences/theme.tsx');
     for (const value of [null, 'invalid', 'en', 'vi', 'light', 'dark', 'auto']) {
       Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: { getItem: () => value } } });
       assert.equal(getInitialLanguage(), value === 'en' ? 'en' : 'vi');
@@ -50,7 +50,7 @@ test('desktop settings keep the live value and retry a failed save', async t => 
         stored[args.name] = args.value;
       } },
     } });
-    const storage = await server.ssrLoadModule('/src/settings/storage.ts');
+    const storage = await server.ssrLoadModule('/src/shared/preferences/storage.ts');
     await storage.loadSettings();
     assert.equal(storage.readSetting('language'), 'en');
     storage.writeSetting('theme', 'dark');

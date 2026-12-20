@@ -1,5 +1,5 @@
-import { useCatalog } from "../catalog/use-catalog";
-import { useLanguage } from "../i18n";
+import { useCatalog } from "../shared/catalog/use-catalog";
+import { useLanguage } from "../shared/preferences/i18n";
 import { StudyApp } from "./study-app";
 import "./style.css";
 

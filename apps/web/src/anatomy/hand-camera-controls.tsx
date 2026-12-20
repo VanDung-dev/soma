@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useLanguage } from "../i18n";
-import { AlertCard } from "../pages/alert-card";
+import { useLanguage } from "../shared/preferences/i18n";
+import { AlertCard } from "../shared/ui/alert-card";
 import { HandInteractionOverlay } from "./hand-interaction-overlay";
 import { measureHandImage, measureHandRegion, type HandImageBounds } from "./hand-camera/layout";
 import { startHandCamera, type HandCameraError, type HandFeedback } from "./hand-camera/camera";
-import type { CameraCommand } from "../viewer/contracts";
+import type { CameraCommand } from "../shared/viewer/contracts";
 
 export function HandCameraControls({ enabled, disabled, cameraDisabled = false, deviceId = "", onCameraStarted, onCameraActiveChange, onControl, sceneHost, interactionFrame,
   obstacles, onEnabledChange }: {

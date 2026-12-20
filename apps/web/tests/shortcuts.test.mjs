@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 test('app shortcuts match platform modifiers and preserve editing, composition and native clipboard', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { appShortcuts, shortcutAction, shortcutLabel, isMacPlatform } = await server.ssrLoadModule('/src/shortcuts.ts');
+    const { appShortcuts, shortcutAction, shortcutLabel, isMacPlatform } = await server.ssrLoadModule('/src/shared/preferences/shortcuts.ts');
     const event = patch => ({ key: '', code: '', target: null, ctrlKey: false, metaKey: false, altKey: false,
       shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, ...patch });
     assert(isMacPlatform('MacIntel')); assert(!isMacPlatform('Win32')); assert(!isMacPlatform('Linux x86_64'));

@@ -1,6 +1,6 @@
-import { getCatalog, getWasm } from '../src/core.ts';
-import { StudySession } from '../src/viewer/session.ts';
-import { ViewerRuntime } from '../src/viewer/runtime.ts';
+import { getCatalog, getWasm } from '../src/shared/core.ts';
+import { StudySession } from '../src/shared/viewer/session.ts';
+import { ViewerRuntime } from '../src/shared/viewer/runtime.ts';
 
 export async function checkRestoration() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };

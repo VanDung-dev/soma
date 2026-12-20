@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { lesson_playback, update_lesson_progress } from "../../content/content.js";
-import { useStudyProgress } from "../../study/progress";
-import type { StudyPlayback, StudyProgressAction } from "../../study/progress";
-import type { LessonQuestionDisplay, LessonStep } from "../shared/contract";
+import { useStudyProgress } from "../../shared/study/progress";
+import type { StudyPlayback, StudyProgressAction } from "../../shared/study/progress";
+import type { LessonQuestionDisplay, LessonStep } from "../../shared/study/contract";
 
 type ProgressAction = StudyProgressAction
   | { kind: "check_answers"; stepId: string; answers: { questionId: string; answerIds: readonly string[]; choiceIds: readonly string[] }[] }

@@ -14,7 +14,7 @@ test('Tauri dev reads expanded model files through the native loader', async () 
   const controller = new AbortController();
   let nativeCalls = 0, reads = 0;
   try {
-    const { fetchModelArchiveMember, usesBundledModels } = await server.ssrLoadModule('/src/model-assets.ts');
+    const { fetchModelArchiveMember, usesBundledModels } = await server.ssrLoadModule('/src/shared/viewer/model-assets.ts');
     assert.equal(usesBundledModels, false);
     globalThis.isTauri = true;
     globalThis.window = { __TAURI_INTERNALS__: {
@@ -52,7 +52,7 @@ test('lesson structure setup loads combined and legacy metadata through the Rust
   const original = { fetch: globalThis.fetch, Worker: globalThis.Worker, indexedDB: globalThis.indexedDB };
   const catalogs = [];
   try {
-    const { loadModelMetadata } = await server.ssrLoadModule('/src/model-assets.ts');
+    const { loadModelMetadata } = await server.ssrLoadModule('/src/shared/viewer/model-assets.ts');
     const readJson = async path => JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8'));
     const source = await readJson('../../../content/catalog.json');
     const { bundle } = await import('./model.fixture.mjs');

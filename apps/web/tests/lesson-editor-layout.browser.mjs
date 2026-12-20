@@ -31,7 +31,7 @@ export async function checkLessonResponsiveLayout(page) {
     localStorage.setItem('soma.lesson-progress-v1:' + lesson.id, JSON.stringify({ read: ['observe'], answers: {} }));
   }, lesson);
   const observeCamera = () => page.evaluate(async () => {
-    const { getWasm } = await import('/src/core.ts');
+    const { getWasm } = await import('/src/shared/core.ts');
     const { AnatomyViewer } = await getWasm();
     const reframe = AnatomyViewer.prototype.reframe;
     AnatomyViewer.prototype.reframe = function (...frame) {
@@ -337,7 +337,7 @@ export async function checkLessonEditorLayout(page) {
   const reordered = await saveDraft();
   assert.deepEqual(reordered.steps.map(step => step.id), ['step-0', 'step-2', 'step-1']);
   const listed = await page.evaluate(async id => {
-    const { listLessons } = await import('/src/lessons/shared/source.ts');
+    const { listLessons } = await import('/src/shared/study/source.ts');
     return (await listLessons()).lessons.find(item => item.id === id);
   }, lesson.id);
   assert(listed);

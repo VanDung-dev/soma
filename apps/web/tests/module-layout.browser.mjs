@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 
 export async function checkModuleNavigation() {
   const { App } = await import('/src/app.tsx');
-  const { getContent } = await import('/src/core.ts');
+  const { getContent } = await import('/src/shared/core.ts');
   const catalog = (await getContent()).get_catalog();
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const originalTauri = Object.getOwnPropertyDescriptor(window, 'isTauri');
@@ -154,7 +154,7 @@ export async function checkModuleLayout() {
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
   assert(currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Lessons', 'Quiz', 'Radiology (X-quang)']), 'Show every module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Radiology (X-quang)', 'Lessons', 'Quiz']), 'Show every module in navigation');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -195,7 +195,7 @@ export async function checkModuleLayout() {
       assert(bounds.left >= inner.left && bounds.top >= inner.top && bounds.right <= inner.right && bounds.bottom <= inner.bottom, 'Keep open panels inside the workspace');
     }
   } else if (name === 'home') {
-    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/lessons', '/quiz', '/radiology']), 'Show every study module on Home');
+    assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/radiology', '/lessons', '/quiz']), 'Show every study module on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
     assert(images.length === 3 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
     await Promise.all(images.map(image => image.decode()));

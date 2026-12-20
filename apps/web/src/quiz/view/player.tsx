@@ -1,15 +1,15 @@
-import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../study/reader";
-import type { StudyPlayerProps } from "../../study/project-workspace";
+import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../shared/study/reader";
+import type { StudyPlayerProps } from "../../shared/study/project-workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLanguage } from "../../i18n";
-import type { Lesson } from "../shared/contract";
-import { lessonQuestionDisplay, lessonSectionDisplay } from "../shared/contract";
+import { useLanguage } from "../../shared/preferences/i18n";
+import type { QuizDocument } from "../../shared/study/contract";
+import { lessonQuestionDisplay, lessonSectionDisplay } from "../../shared/study/contract";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
-import { useLessonImages } from "../../study/image-context";
+import { useLessonImages } from "../../shared/study/image-context";
 import { useLessonProgress } from "./progress";
-import { sectionModelTags } from "../../study/model-tags";
+import { sectionModelTags } from "../../shared/study/model-tags";
 
-export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<Lesson>) {
+export function QuizPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<QuizDocument>) {
   const { t } = useLanguage();
   const project = useStudyReaderProject(lesson, catalog);
   const { locale, issues } = project;

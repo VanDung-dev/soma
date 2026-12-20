@@ -1,5 +1,5 @@
-import { getWasm } from '../src/core.ts';
-import { appShortcuts } from '../src/shortcuts.ts';
+import { getWasm } from '../src/shared/core.ts';
+import { appShortcuts } from '../src/shared/preferences/shortcuts.ts';
 import { closeSettings, openSettings } from './settings.fixture.mjs';
 
 // Run in Vite: (await import('/tests/controls.browser.mjs')).checkControls()

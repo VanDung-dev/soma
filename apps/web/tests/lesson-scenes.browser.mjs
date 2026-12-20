@@ -77,7 +77,7 @@ export async function checkLessonScenes(page) {
   const beforeLearning = await saved();
   await setReadingProgress(page, beforeLearning, beforeLearning.steps[0].id);
   await page.evaluate(async () => {
-    const { AnatomyViewer } = await (await import('/src/core.ts')).getWasm();
+    const { AnatomyViewer } = await (await import('/src/shared/core.ts')).getWasm();
     const applyScene = AnatomyViewer.prototype.apply_study_scene;
     AnatomyViewer.prototype.apply_study_scene = function (...args) {
       window.lessonScenesViewer = this;

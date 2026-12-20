@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes } from "react";
-import { LineIcon } from "../../icons";
+import { LineIcon } from "../../shared/ui/icons";
 
 export function LessonAnswerControl({ multiple, checked, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "checked"> & {
   multiple: boolean;

@@ -1,9 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { App } from "./app";
-import { getInitialLanguage } from "./i18n";
-import { getEffectiveTheme, getInitialTheme } from "./theme";
-import { loadSettings } from "./settings/storage";
-import { initializeShortcuts } from "./shortcuts";
+import { getInitialLanguage } from "./shared/preferences/i18n";
+import { getEffectiveTheme, getInitialTheme } from "./shared/preferences/theme";
+import { loadSettings } from "./shared/preferences/storage";
+import { initializeShortcuts } from "./shared/preferences/shortcuts";
 import "./style.css";
 import "./pages.css";
 import "./fixed-ui-scale.css";

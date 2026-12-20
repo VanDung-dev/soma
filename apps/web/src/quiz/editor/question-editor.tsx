@@ -1,11 +1,11 @@
-import type { Language, MessageKey, MessageValues } from "../../i18n";
-import { translateMessage } from "../../i18n";
-import type { LessonQuestion } from "../shared/contract";
-import { lessonQuestionDisplay, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../shared/contract";
+import type { Language, MessageKey, MessageValues } from "../../shared/preferences/i18n";
+import { translateMessage } from "../../shared/preferences/i18n";
+import type { LessonQuestion } from "../../shared/study/contract";
+import { lessonQuestionDisplay, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../../shared/study/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
-import { newLessonId } from "../shared/source";
-import { useLessonConfirm } from "../../study/confirm";
-import type { SceneView } from "../../viewer/contracts";
+import { newLessonId } from "../../shared/study/source";
+import { useLessonConfirm } from "../../shared/study/confirm";
+import type { SceneView } from "../../shared/viewer/contracts";
 
 function newLessonQuestion(): LessonQuestion {
   return { id: newLessonId(), prompt: { vi: "", en: "" }, explanation: { vi: "", en: "" }, answerId: "",

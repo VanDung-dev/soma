@@ -1,4 +1,4 @@
-import { getCatalog, getWasm } from '../src/core.ts';
+import { getCatalog, getWasm } from '../src/shared/core.ts';
 
 export async function checkInventorySwitch() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };

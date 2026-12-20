@@ -1,11 +1,9 @@
-import type { Catalog } from "../../catalog/types";
-import { isLessonDocument } from "../../study/contract";
-import type { Lesson } from "../../study/contract";
-import { exportLesson as exportStudyLesson, importStudyDocument } from "../../study/source";
+import type { Catalog } from "../../shared/catalog/types";
+import { isLessonDocument } from "../../shared/study/contract";
+import type { Lesson } from "../../shared/study/contract";
+import { exportLesson as exportStudyLesson, importStudyDocument } from "../../shared/study/source";
 import { lessonContentOnly } from "./content-only";
-import type { LessonImages } from "../../study/images";
-
-export { listLessons } from "../../study/source";
+import type { LessonImages } from "../../shared/study/images";
 
 export function importLesson(file: File) {
   return importStudyDocument<Lesson>(file, isLessonDocument, "Lesson");

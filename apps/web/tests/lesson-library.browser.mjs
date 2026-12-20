@@ -15,7 +15,7 @@ export async function checkLessonLibrary() {
   const key = 'soma.lesson-v1:' + id;
   const lesson = { id, version: 1, author: 'Nguyễn An', title: { vi: 'Kiểm tra kéo thả', en: 'Drop import check' },
     summary: { vi: 'Bài kiểm tra thư viện', en: '' }, modelId: '', steps: [] };
-  const { prepareImportedLesson } = await import('../src/study/images.ts');
+  const { prepareImportedLesson } = await import('../src/shared/study/images.ts');
   const from = `images/${'a'.repeat(64)}.png`, to = `images/${'b'.repeat(64)}.webp`;
   const image = await (await fetch('/home/anatomy.png')).blob();
   const { importedLesson: rewritten, additions } = await prepareImportedLesson({ ...lesson, cover: from, author: from,

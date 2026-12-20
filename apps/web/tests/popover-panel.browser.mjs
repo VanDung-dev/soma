@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import { PopoverPanel } from '../src/popover-panel.tsx';
+import { PopoverPanel } from '../src/shared/ui/popover-panel.tsx';
 
 export async function checkPopoverPanels() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };

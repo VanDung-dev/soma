@@ -1,4 +1,4 @@
-import { getWasm } from '../src/core.ts';
+import { getWasm } from '../src/shared/core.ts';
 
 export async function monitorViewerResize() {
   const { AnatomyViewer } = await getWasm(), proto = AnatomyViewer.prototype;

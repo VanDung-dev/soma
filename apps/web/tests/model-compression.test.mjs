@@ -19,7 +19,7 @@ test('Brotli rejects an invalid block switch', () => {
 });
 
 test('model storage serves a compressed TAR with nine GLBs and keeps attribution accessible', async () => {
-  const directory = new URL('../public/models/z-anatomy/', import.meta.url);
+  const directory = new URL('../public/models/z-anatomy', import.meta.url);
   const storedBytes = modelBytes();
   const files = await readdir(directory);
   assert.deepEqual(files.filter(file => /\.(?:br|json|glb|md)$/.test(file)).sort(), ['ATTRIBUTION.md', 'z-anatomy.tar.br']);

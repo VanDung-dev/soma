@@ -1,9 +1,9 @@
-import type { Lesson } from "./shared/contract";
-import { StudyProjectWorkspace } from "../study/project-workspace";
-import type { StudyWorkspaceProps } from "../study/project-workspace";
-import { LessonEditor } from "./editor/editor";
-import { LessonPlayer } from "./view/player";
+import type { QuizDocument } from "../shared/study/contract";
+import { StudyProjectWorkspace } from "../shared/study/project-workspace";
+import type { StudyWorkspaceProps } from "../shared/study/project-workspace";
+import { QuizEditor } from "./editor/editor";
+import { QuizPlayer } from "./view/player";
 
-export function LessonWorkspace(props: StudyWorkspaceProps<Lesson>) {
-  return <StudyProjectWorkspace {...props} variant="quiz" Editor={LessonEditor} Player={LessonPlayer} />;
+export function QuizWorkspace(props: StudyWorkspaceProps<QuizDocument>) {
+  return <StudyProjectWorkspace {...props} variant="quiz" Editor={QuizEditor} Player={QuizPlayer} />;
 }

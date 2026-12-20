@@ -1,6 +1,6 @@
-import { lessonSceneStep } from "../../study/contract";
-import type { Lesson, LessonStep } from "../../study/contract";
-import { applySavedScene } from "../../study/saved-scene";
+import { lessonSceneStep } from "../../shared/study/contract";
+import type { Lesson, LessonStep } from "../../shared/study/contract";
+import { applySavedScene } from "../../shared/study/saved-scene";
 
 export function lessonContentOnly(lesson: Lesson): Lesson {
   const hasQuestions = (step: LessonStep) => step.questions !== undefined || !!step.questionRef

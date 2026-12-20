@@ -4,11 +4,11 @@ import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useLanguage } from "../i18n";
-import { LineIcon } from "../icons";
-import { shortcutAriaLabel, shortcutLabel, useShortcutBindings } from "../shortcuts";
+import { useLanguage } from "../shared/preferences/i18n";
+import { LineIcon } from "../shared/ui/icons";
+import { shortcutAriaLabel, shortcutLabel, useShortcutBindings } from "../shared/preferences/shortcuts";
 import type { pageAtPath } from "./routes";
-import "./workspace.css";
+import "../shared/ui/workspace.css";
 
 export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   children: ReactNode; page: ReturnType<typeof pageAtPath>; onClick?: MouseEventHandler<HTMLDivElement>;
@@ -81,9 +81,9 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
       <nav className="module-nav" aria-label={t("app.navigation.label")}>
         <a href="/home" aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
         <a href="/anatomy" aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
+        <a href="/radiology" aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
         <a href="/lessons" aria-current={page === "lessons" ? "page" : undefined}>{t("module.lessons")}</a>
         <a href="/quiz" aria-current={page === "quiz" ? "page" : undefined}>{t("module.quiz")}</a>
-        <a href="/radiology" aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
       </nav>
       <div className="module-preferences">
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates">

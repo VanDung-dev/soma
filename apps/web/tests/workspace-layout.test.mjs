@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 test('workspace menus retain feature slots and expose accessible sidebar state in either layout', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { WorkspaceLayout, WorkspaceMenu, SidebarToggle } = await server.ssrLoadModule('/src/pages/workspace-layout.tsx');
+    const { WorkspaceLayout, WorkspaceMenu, SidebarToggle } = await server.ssrLoadModule('/src/shared/ui/workspace-layout.tsx');
     for (const layout of ['overlay', 'inline']) for (const expanded of [false, true]) {
       const markup = renderToStaticMarkup(h(WorkspaceLayout, { className: 'consumer-workspace' },
         h(WorkspaceMenu, { layout,
@@ -33,8 +33,8 @@ test('settings render as a page and guides respect manipulation and camera capab
   try {
     const { SettingsPage } = await server.ssrLoadModule('/src/settings/page.tsx');
     const { GraphicsControls } = await server.ssrLoadModule('/src/settings/graphics-controls.tsx');
-    const { defaultGraphics } = await server.ssrLoadModule('/src/viewer/graphics.ts');
-    const { translateMessage } = await server.ssrLoadModule('/src/i18n.tsx');
+    const { defaultGraphics } = await server.ssrLoadModule('/src/shared/viewer/graphics.ts');
+    const { translateMessage } = await server.ssrLoadModule('/src/shared/preferences/i18n.tsx');
     const t = key => translateMessage(key, 'vi');
     const fontSize = { fontSize: '12', setFontSize() {}, failed: false };
     const settings = renderToStaticMarkup(h(SettingsPage, { fontSize }));

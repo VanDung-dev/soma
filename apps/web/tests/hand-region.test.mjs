@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 test('focus frames remain inside the canvas when the lesson workspace scrolls', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { viewportInFrame } = await server.ssrLoadModule('/src/viewer/layout.ts');
+    const { viewportInFrame } = await server.ssrLoadModule('/src/shared/viewer/layout.ts');
     const box = (left, top, width, height) => ({ getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }) });
     const host = box(100, 50, 1000, 800);
     assert.deepEqual(viewportInFrame(host, box(300, 100, 600, 600)), [0.2, 0.0625, 0.6, 0.75]);
