@@ -1,4 +1,4 @@
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 
 export function ControlsGuide() {
   const { t } = useLanguage();

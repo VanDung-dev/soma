@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { AlertCard } from "../shared/ui/alert-card";
 import { HandInteractionOverlay } from "./hand-interaction-overlay";
 import { measureHandImage, measureHandRegion, type HandImageBounds } from "./hand-camera/layout";

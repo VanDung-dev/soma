@@ -1,3 +1,6 @@
+import type { CameraCommand } from "../camera-command";
+export type { CameraCommand } from "../camera-command";
+
 export type Viewport = [number, number, number, number];
 export type PreparedGeometry = [Float32Array, Uint32Array, string];
 export type ViewerHold = { x: number; y: number; action: "hide" | "move" };
@@ -27,12 +30,6 @@ export type AxialCommand = { kind: "finish" } | { kind: "position"; position: nu
 export type VisibilityUpdate = { change: "replace" | "show" | "hide"; ids: string[] };
 
 export type ViewerStatus = "loading" | "preparing" | "finishing" | "loadError" | "processError" | "renderError" | "contextLost";
-
-export type CameraCommand =
-  | { kind: "pan" | "rotate"; x: number; y: number }
-  | { kind: "zoom"; factor: number }
-  | { kind: "orient"; axis: "X" | "Y" | "Z"; direction: -1 | 1 }
-  | { kind: "reset" };
 
 export interface ViewerState {
   building: boolean;

@@ -1,9 +1,9 @@
 import { lazy, Suspense } from "react";
-import { translateMessage, useLanguage } from "../../../shared/preferences/i18n";
+import { translateMessage, useLanguage } from "../../../shared/i18n";
 import type { Lesson } from "../../shared/contract";
-import { StudyEditor } from "../../shared/editor";
-import type { StudySectionEditor } from "../../shared/editor";
-import type { StudyEditorProps } from "../../shared/project-workspace";
+import { StudyEditor } from "../../shared/workspace/editor";
+import type { StudySectionEditor } from "../../shared/workspace/editor";
+import type { StudyEditorProps } from "../../shared/workspace/project-workspace";
 import { LessonModelTagList } from "./model-tag-list";
 
 const RichEditor = lazy(() => import("./rich-editor"));

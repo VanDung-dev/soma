@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { lesson_playback, update_lesson_progress } from "../../../content/content.js";
-import { useStudyProgress } from "../../shared/progress";
-import type { StudyPlayback, StudyProgressAction } from "../../shared/progress";
+import { useStudyProgress } from "../../shared/workspace/progress";
+import type { StudyPlayback, StudyProgressAction } from "../../shared/workspace/progress";
 import type { LessonQuestionDisplay, LessonStep } from "../../shared/contract";
 
 type ProgressAction = StudyProgressAction

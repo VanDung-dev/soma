@@ -2,7 +2,7 @@ import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } 
 import type { Catalog } from "../shared/catalog/types";
 import { StructureTree } from "../shared/catalog/structure-tree";
 import { StructureSearch, useStructureSearch } from "../shared/catalog/structure-search";
-import { useCameraKeys } from "../shared/viewer/use-camera-keys";
+import { useCameraKeys } from "../shared/keyboard/use-camera-keys";
 import { MenuBar } from "./menu-bar";
 import { ViewerOrientation } from "../shared/viewer/orientation-axes";
 import { ExplodeControls } from "../shared/viewer/explode-controls";
@@ -10,7 +10,7 @@ import { HandCameraControls } from "./hand-camera-controls";
 import { CameraDevicesContext, useCameraDevices } from "../shared/camera-devices";
 import { WikipediaReader } from "./wikipedia-reader";
 import { OpenStaxLink, OpenStaxReading } from "./openstax-reference";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { LineIcon } from "../shared/ui/icons";
 import { canReadStructure } from "../shared/viewer/session";
 import { useViewerSession } from "../shared/viewer/use-viewer-session";
@@ -19,7 +19,7 @@ import type { ViewerHold } from "../shared/viewer/contracts";
 import { measureViewport } from "./layout";
 import { useWorkspacePanels } from "../shared/ui/use-workspace-panels";
 import { SidebarToggle } from "../shared/ui/workspace-layout";
-import { shortcutAction } from "../shared/preferences/shortcuts";
+import { shortcutAction } from "../shared/keyboard/shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./study/storage";
 
 export function ModelViewer({ catalog }: { catalog: Catalog }) {

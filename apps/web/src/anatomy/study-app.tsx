@@ -1,5 +1,5 @@
 import type { Catalog } from "../shared/catalog/types";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { ModelViewer } from "./model-viewer";
 import { WorkspaceLayout } from "../shared/ui/workspace-layout";
 

@@ -1,8 +1,8 @@
-import type { StudyWorkspaceVariant } from "./shared/workspace";
+import type { StudyDocumentKind } from "./shared/contract";
 
-export type StudyFilter = "all" | StudyWorkspaceVariant;
+export type StudyFilter = "all" | StudyDocumentKind;
 export type StudyRoute = { id?: undefined; filter: StudyFilter } |
-  { id: string; variant: StudyWorkspaceVariant; editing: boolean };
+  { id: string; variant: StudyDocumentKind; editing: boolean };
 
 export function studyRouteAtPath(path: string): StudyRoute | undefined {
   switch (path.replace(/\/+$/, "")) {
@@ -16,6 +16,6 @@ export function studyRouteAtPath(path: string): StudyRoute | undefined {
   return { id: match[2]!, variant, editing: !!match[3] };
 }
 
-export function studyDocumentPath(variant: StudyWorkspaceVariant, id: string, editing = false) {
+export function studyDocumentPath(variant: StudyDocumentKind, id: string, editing = false) {
   return `/${variant === "quiz" ? "quiz" : "lessons"}/${id}${editing ? "/edit" : ""}`;
 }

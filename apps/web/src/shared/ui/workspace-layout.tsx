@@ -1,8 +1,8 @@
 import type { HTMLAttributes, ReactNode, Ref } from "react";
-import { useLanguage, type MessageKey } from "../preferences/i18n";
+import { useLanguage, type MessageKey } from "../i18n";
 import { LineIcon } from "./icons";
-import { shortcutLabel, useShortcutBindings } from "../preferences/shortcuts";
-import type { AppShortcut } from "../preferences/shortcuts";
+import { shortcutLabels, useShortcutBindings } from "../keyboard/shortcuts";
+import type { AppShortcut } from "../keyboard/shortcuts";
 import "./workspace.css";
 
 export function WorkspaceLayout({ className = "", ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -37,8 +37,9 @@ export function SidebarToggle({ ref, id, controls, expanded, name, shortcut, onT
   const { t } = useLanguage();
   useShortcutBindings();
   const label = t(expanded ? "panels.hide" : "panels.show", { name });
+  const key = shortcut && shortcutLabels(shortcut).label;
   return <button ref={ref} id={id} type="button" className="controls-info sidebar-toggle" aria-expanded={expanded} aria-controls={controls}
-    aria-label={label} title={shortcut ? `${label}${shortcutLabel(shortcut) ? ` (${shortcutLabel(shortcut)})` : ""}` : label} onClick={onToggle}>
+    aria-label={label} title={key ? `${label} (${key})` : label} onClick={onToggle}>
     <LineIcon name="sidebar" size={18} />
   </button>;
 }

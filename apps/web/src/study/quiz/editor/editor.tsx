@@ -1,12 +1,12 @@
 import { useEffect, useId, useState } from "react";
-import { translateMessage, useLanguage } from "../../../shared/preferences/i18n";
-import type { Language } from "../../../shared/preferences/i18n";
+import { translateMessage, useLanguage } from "../../../shared/i18n";
+import type { Language } from "../../../shared/i18n";
 import { SettingsOptions } from "../../../shared/ui/controls";
 import type { LessonQuestion, QuizDocument } from "../../shared/contract";
-import { StudyEditor } from "../../shared/editor";
-import type { StudySectionEditor } from "../../shared/editor";
-import type { StudyTagAuthoring } from "../../shared/editor-scene";
-import type { StudyEditorProps } from "../../shared/project-workspace";
+import { StudyEditor } from "../../shared/workspace/editor";
+import type { StudySectionEditor } from "../../shared/workspace/editor";
+import type { StudyTagAuthoring } from "../../shared/viewer/editor-scene";
+import type { StudyEditorProps } from "../../shared/workspace/project-workspace";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { LessonQuestionEditor } from "./question-editor";
 

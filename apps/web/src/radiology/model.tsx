@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from "react";
 import type { Catalog } from "../shared/catalog/types";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import type { AxialCommand, AxialSnapshot } from "../shared/viewer/contracts";
 import { viewportInFrame } from "../shared/viewer/layout";
 import { ViewerOrientation } from "../shared/viewer/orientation-axes";
 import { useViewerSession } from "../shared/viewer/use-viewer-session";
-import { useCameraKeys } from "../shared/viewer/use-camera-keys";
+import { useCameraKeys } from "../shared/keyboard/use-camera-keys";
 import { ViewerStatusNotice } from "../shared/viewer/viewer-status";
 import { initialRadiologyRegion } from "./regions";
 

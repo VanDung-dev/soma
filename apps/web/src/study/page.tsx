@@ -1,23 +1,20 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
 import { getContent } from "../shared/core";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { AlertCard } from "../shared/ui/alert-card";
 import type { Catalog } from "../shared/catalog/types";
-import { emptyLessonText, isLessonDocument, isQuizDocument, lessonText, studyDocumentVariant } from "./shared/contract";
-import type { Lesson, QuizDocument } from "./shared/contract";
-import { loadLessonImages, prepareImportedLesson, retainLessonImages, storeLessonImages } from "./shared/images";
+import { emptyLessonText, isLessonDocument, isQuizDocument, lessonText, newLessonId, nextLessonRevision, studyDocumentVariant, studyFileExtensions } from "./shared/contract";
+import type { Lesson, QuizDocument, StudyDocumentKind } from "./shared/contract";
 import { StudyImportIcon, StudyLibrary } from "./library/library";
-import { LessonConfirmProvider, useLessonConfirm } from "./shared/confirm";
-import { LessonScreen } from "./shared/screen";
-import type { LessonExitGuard } from "./shared/exit";
-import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./shared/project-workspace";
-import { StudyProjectWorkspace } from "./shared/project-workspace";
-import type { StudyWorkspaceVariant } from "./shared/workspace";
-import { exportLesson, importStudyDocument, newLessonId, nextLessonRevision, removeLesson, saveLesson } from "./shared/source";
-import { studyFileExtensions } from "./shared/file-types";
-import { saveStudyFile } from "./shared/native-file";
-import type { OpenStudyFile } from "./shared/native-file";
+import { LessonConfirmProvider, useLessonConfirm } from "./shared/workspace/confirm";
+import { LessonScreen } from "./shared/workspace/screen";
+import type { LessonExitGuard } from "./shared/workspace/exit";
+import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./shared/workspace/project-workspace";
+import { StudyProjectWorkspace } from "./shared/workspace/project-workspace";
+import { exportLesson, importStudyDocument, removeLesson, saveImportedLesson, saveLesson } from "./shared/storage/source";
+import { saveStudyFile } from "./shared/storage/native-file";
+import type { OpenStudyFile } from "./shared/storage/native-file";
 import { loadStudyLibrary } from "./library/source";
 import { studyDocumentPath } from "./routes";
 import type { StudyRoute } from "./routes";
@@ -26,7 +23,7 @@ import { LessonPlayer } from "./lessons/view/player";
 import { QuizEditor } from "./quiz/editor/editor";
 import { QuizPlayer } from "./quiz/view/player";
 import { lessonContentOnly } from "./shared/sections";
-import "./shared/presentation.css";
+import "./shared/workspace/presentation.css";
 import "./lessons/style.css";
 import "./quiz/style.css";
 import "./shared/rich-content.css";
@@ -51,7 +48,7 @@ const pageMessages = {
   },
 } as const;
 
-function newStudyDraft(variant: StudyWorkspaceVariant): Lesson {
+function newStudyDraft(variant: StudyDocumentKind): Lesson {
   const draft = { id: newLessonId(), version: 1, title: emptyLessonText, summary: emptyLessonText, modelId: "", steps: [] };
   return variant === "quiz" ? { ...draft, kind: "quiz" } : draft;
 }
@@ -158,7 +155,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     }
   }
 
-  async function create(variant: StudyWorkspaceVariant) {
+  async function create(variant: StudyDocumentKind) {
     if (saveBusy.current || importBusy.current) return;
     const next = newStudyDraft(variant);
     if (await update(next)) navigate(studyDocumentPath(variant, next.id));
@@ -174,15 +171,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
       const previous = documents.find(item => item.id === lesson.id);
       if (previous && studyDocumentVariant(previous) !== studyDocumentVariant(lesson)) throw new Error("Study document type conflicts with an existing document");
       if (previous && !await confirm(t("lessons.confirmReplace", { name: lessonText(previous.title, language) || t(pageMessages[studyDocumentVariant(previous)].untitled) }), t("lessons.replace"))) return;
-      const storedImages = await loadLessonImages(lesson.id);
-      const previousPaths = new Set(storedImages.keys());
-      const { importedLesson, additions } = await prepareImportedLesson(lesson, previous, storedImages, images);
-      if (additions.size) await storeLessonImages(lesson.id, additions);
-      try { await saveLesson(importedLesson, previous); }
-      catch (error) {
-        await retainLessonImages(lesson.id, previousPaths, previous).catch(cleanupError => console.error("Lesson import rollback failed", cleanupError));
-        throw error;
-      }
+      const importedLesson = await saveImportedLesson(lesson, images, previous);
       setDocuments(current => previous ? current.map(item => item.id === importedLesson.id ? importedLesson : item) : [...current, importedLesson]);
       if (isLessonDocument(importedLesson) && importedLesson.steps.some(step => step.questions?.length || step.questionRef)) {
         try { applyLibrary(await loadStudyLibrary()); }

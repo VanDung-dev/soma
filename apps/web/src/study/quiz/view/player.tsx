@@ -1,13 +1,13 @@
-import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../shared/reader";
-import type { StudyPlayerProps } from "../../shared/project-workspace";
+import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../shared/workspace/reader";
+import type { StudyPlayerProps } from "../../shared/workspace/project-workspace";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLanguage } from "../../../shared/preferences/i18n";
+import { useLanguage } from "../../../shared/i18n";
 import type { QuizDocument } from "../../shared/contract";
 import { lessonQuestionDisplay, lessonSectionDisplay } from "../../shared/contract";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
-import { useLessonImages } from "../../shared/image-context";
+import { useLessonImages } from "../../shared/media/image-context";
 import { useLessonProgress } from "./progress";
-import { sectionModelTags } from "../../shared/model-tags";
+import { sectionModelTags } from "../../shared/viewer/model-tags";
 
 export function QuizPlayer({ lesson, progressId = lesson.id, catalog, onBack, onEdit, exporting, onExport }: StudyPlayerProps<QuizDocument>) {
   const { t } = useLanguage();

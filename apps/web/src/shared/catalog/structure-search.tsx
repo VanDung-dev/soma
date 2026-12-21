@@ -1,6 +1,6 @@
 import { memo, useMemo } from "react";
 import type { Catalog } from "./types";
-import { useLanguage } from "../preferences/i18n";
+import { useLanguage } from "../i18n";
 import "./structure.css";
 
 export function useStructureSearch(catalog: Catalog, query: string, enabled: boolean) {

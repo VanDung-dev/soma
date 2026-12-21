@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { RefObject } from "react";
 import type { Catalog } from "../../../shared/catalog/types";
-import { useLanguage } from "../../../shared/preferences/i18n";
-import type { Language } from "../../../shared/preferences/i18n";
+import { useLanguage } from "../../../shared/i18n";
+import type { Language } from "../../../shared/i18n";
 import type { ModelTag } from "../../shared/contract";
-import { useStudyModelMetadata } from "../../shared/model-metadata";
-import { modelTagName } from "../../shared/model-tags";
+import { useStudyModelMetadata } from "../../shared/viewer/model-metadata";
+import { modelTagName } from "../../shared/viewer/model-tags";
 
 export function LessonModelTagList({ catalog, tags, language, onChange, fallbackFocus }: {
   catalog: Catalog;

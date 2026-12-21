@@ -1,8 +1,7 @@
 import { useId, useState } from "react";
 import type { Ref } from "react";
-import { useLanguage } from "../../../shared/preferences/i18n";
-import type { LessonQuestionDisplay } from "../../shared/contract";
-import type { LessonLocale } from "../../shared/locale";
+import { useLanguage } from "../../../shared/i18n";
+import type { LessonQuestionDisplay, LessonLocale } from "../../shared/contract";
 import { lessonText, selectLessonAnswer } from "../../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { lessonHtml } from "../../shared/rich-text";

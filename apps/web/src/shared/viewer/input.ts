@@ -1,5 +1,5 @@
 import type { AnatomyViewer } from "../../wasm/wasm";
-import { cameraShortcutAction, shortcutAction } from "../preferences/shortcuts";
+import { cameraShortcutAction, shortcutAction } from "../keyboard/shortcuts";
 import type { ViewerHold } from "./contracts";
 
 export type DragEnd = "drop" | "release" | "cancel";

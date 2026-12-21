@@ -1,6 +1,6 @@
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { LineIcon } from "../shared/ui/icons";
-import { shortcutLabel, useShortcutBindings } from "../shared/preferences/shortcuts";
+import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
 import { WorkspaceMenu } from "../shared/ui/workspace-layout";
 import type { ReactNode, RefObject } from "react";
 
@@ -21,14 +21,16 @@ export function MenuBar({ ref, disabled, canGoBack, canGoForward, onBack, onForw
 }) {
   const { t } = useLanguage();
   useShortcutBindings();
+  const backShortcut = shortcutLabels("back").label;
+  const forwardShortcut = shortcutLabels("forward").label;
   return <WorkspaceMenu ref={ref} navigation={<>
       {catalogToggle}
       <button className="controls-info history-back" disabled={disabled || !canGoBack} onClick={onBack}
-        aria-label={t("app.back")} title={`${t("app.back")}${shortcutLabel("back") ? ` (${shortcutLabel("back")})` : ""}`}>
+        aria-label={t("app.back")} title={`${t("app.back")}${backShortcut ? ` (${backShortcut})` : ""}`}>
         <LineIcon name="arrow-small-left" size={14} />
       </button>
       <button className="controls-info history-forward" disabled={disabled || !canGoForward} onClick={onForward}
-        aria-label={t("app.forward")} title={`${t("app.forward")}${shortcutLabel("forward") ? ` (${shortcutLabel("forward")})` : ""}`}>
+        aria-label={t("app.forward")} title={`${t("app.forward")}${forwardShortcut ? ` (${forwardShortcut})` : ""}`}>
         <LineIcon name="arrow-small-right" size={14} />
       </button>
       <button type="button" className="hand-camera-toggle" role="switch" aria-checked={cameraEnabled}

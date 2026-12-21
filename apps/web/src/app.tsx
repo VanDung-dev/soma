@@ -1,14 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { LanguageProvider, useLanguage } from "./shared/preferences/i18n";
+import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
 import { StudyPage } from "./study/page";
 import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
 import { studyDocumentVariant } from "./study/shared/contract";
-import { useLessonHostExit } from "./study/shared/exit";
-import type { LessonExitGuard } from "./study/shared/exit";
-import { closeStudyFile, readStudyFile } from "./study/shared/native-file";
-import type { OpenStudyFile, StudyFileRequest } from "./study/shared/native-file";
+import { useLessonHostExit } from "./study/shared/workspace/exit";
+import type { LessonExitGuard } from "./study/shared/workspace/exit";
+import { closeStudyFile, readStudyFile } from "./study/shared/storage/native-file";
+import type { OpenStudyFile, StudyFileRequest } from "./study/shared/storage/native-file";
 import { AnatomyPage } from "./anatomy/page";
 import { RadiologyPage } from "./radiology/page";
 import "./shared/viewer/style.css";
@@ -22,7 +22,7 @@ import { useFontSize } from "./shared/preferences/font-size";
 import { useDesktopUpdates } from "./settings/updates";
 import { GraphicsSettingsContext, useGraphicsSettings } from "./shared/viewer/use-graphics-settings";
 import { CameraDevicesContext, useCameraDevices } from "./shared/camera-devices";
-import { shortcutAction } from "./shared/preferences/shortcuts";
+import { shortcutAction } from "./shared/keyboard/shortcuts";
 
 const pages = { home: HomePage, anatomy: AnatomyPage, radiology: RadiologyPage };
 

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Catalog, FolderView } from "./types";
-import { useLanguage } from "../preferences/i18n";
+import { useLanguage } from "../i18n";
 import { LineIcon } from "../ui/icons";
 import "./structure.css";
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Catalog } from "./types";
-import { getCatalog } from "../core";
+import { getCatalog } from "./load";
 
 export function useCatalog(errorMessage: string, { logAfterUnmount = false } = {}) {
   const [catalog, setCatalog] = useState<Catalog>();

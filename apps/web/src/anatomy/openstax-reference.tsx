@@ -1,5 +1,5 @@
 import type { OpenStaxReference } from "../shared/catalog/types";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 
 export function OpenStaxReading({ reference, compact = false }: { reference?: OpenStaxReference; compact?: boolean }) {
   if (!reference) return null;

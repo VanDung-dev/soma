@@ -36,8 +36,12 @@ export class Catalog {
     return this.data.edit_lesson_scene_visibility(modelIds, targetId, visibleIds, edit);
   }
   clearMetadata() { this.data.clear_metadata(); }
-  modelMetadataPaths(): string[] { return this.data.model_metadata_paths(); }
-  ingestModelMetadataFiles(files: Record<string, string>) { this.data.ingest_model_metadata_files(files); }
+  async loadMetadata(read: (path: string) => Promise<string>, signal: AbortSignal) {
+    signal.throwIfAborted();
+    const files = await Promise.all(this.data.model_metadata_paths().map(async (path: string) => [path, await read(path)] as const));
+    signal.throwIfAborted();
+    this.data.ingest_model_metadata_files(Object.fromEntries(files));
+  }
   modelLoadPlan(requested?: readonly string[], loaded: readonly string[] = []): ModelLoadPlan {
     return this.data.model_load_plan(requested, loaded);
   }
@@ -46,7 +50,10 @@ export class Catalog {
   }
   ingestModelMetadata(metadata: PreparedModelMetadata) { this.data.ingest_model_metadata(metadata); }
   ingestMetadata(root: StudyTarget, json: string): string[] { return this.data.ingest_metadata(root.id, json); }
-  finish() { this.data.finish(); }
+  finish(): string[] {
+    this.data.finish();
+    return this.data.identities();
+  }
   identities(): string[] { return this.data.identities(); }
   detail(id: string): StructureDetail | undefined { return this.data.detail(id); }
   openstaxReference(id: string): OpenStaxReference | undefined { return this.data.openstax_reference(id); }

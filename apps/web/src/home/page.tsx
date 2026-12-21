@@ -1,4 +1,4 @@
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { LineIcon } from "../shared/ui/icons";
 import "./style.css";
 

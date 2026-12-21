@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { useSyncExternalStore } from "react";
 
 const settingsKeys = {
   language: "human-atlas-language",
@@ -53,9 +54,13 @@ export function settingsSaveStatus(): "idle" | "retrying" | "failed" {
   return retrying ? "retrying" : "idle";
 }
 
-export function subscribeSettingsSave(listener: () => void) {
+function subscribeSettingsSave(listener: () => void) {
   saveListeners.add(listener);
   return () => { saveListeners.delete(listener); };
+}
+
+export function useSettingsSaveStatus() {
+  return useSyncExternalStore(subscribeSettingsSave, settingsSaveStatus, () => "idle");
 }
 
 function queueDesktopWrite(name: Setting, value: SettingWrite["value"]) {

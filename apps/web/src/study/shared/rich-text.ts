@@ -1,8 +1,8 @@
 import DOMPurify from "dompurify";
 import type { Lesson, LessonText } from "./contract";
-import type { Language } from "../../shared/preferences/i18n";
+import type { Language } from "../../shared/i18n";
 import { is_lesson_image_path, lesson_image_paths } from "../../content/content.js";
-import { lessonTextLanguage } from "./locale.ts";
+import { lessonTextLanguage } from "./contract.ts";
 
 const lessonElements = "div span p br strong b em i u s strike del ins sub sup mark code pre h1 h2 h3 h4 h5 h6 ul ol li blockquote a table caption colgroup col thead tbody tfoot tr th td hr img figure figcaption iframe video audio source".split(" ");
 export const lessonImageAlignment = { left: "lesson-image-left", right: "lesson-image-right", center: "lesson-image-center" };

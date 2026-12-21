@@ -3,7 +3,7 @@ import { getWasm } from "../core";
 import type { AnatomyViewer } from "../../wasm/wasm";
 import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
 import { bindViewerInput, type DragEnd } from "./input";
-import { loadModels } from "./loader";
+import { loadModels } from "./models/loader";
 import { defaultGraphics, qualityLevels, renderScales } from "./graphics";
 import type { GraphicsSettings } from "./graphics";
 
@@ -143,8 +143,7 @@ export class ViewerRuntime implements StudyViewer {
       this.viewer!.configure_explosion(plan.explosionGroups);
       if (this.options.background) this.viewer!.set_visibility([]);
       if (this.failed) throw new Error("Model rendering failed");
-      catalog.finish();
-      this.structureIds = catalog.identities();
+      this.structureIds = catalog.finish();
       this.loading = false; this.animating = animate;
       this.options.onState({ structureIds: this.structureIds, building: animate, status: "finishing" });
       this.scheduleRender();
@@ -206,8 +205,7 @@ export class ViewerRuntime implements StudyViewer {
           }
           catalog.ingestModelMetadata(metadata);
           for (const id of bundle.rootIds) this.loadedModelIds.add(id);
-          catalog.finish();
-          this.structureIds = catalog.identities();
+          this.structureIds = catalog.finish();
           this.clearSceneInteraction();
         }
       }

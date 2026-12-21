@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Ref } from "react";
-import { useLanguage } from "../preferences/i18n";
+import { useLanguage } from "../i18n";
 import type { CameraCommand } from "./contracts";
 
 export type OrientationAxesHandle = { update: (axes: Float32Array) => void };

@@ -1,10 +1,10 @@
 import { emptyLessonText, isLessonDocument, lessonSceneStep } from "../shared/contract";
 import type { Lesson, LessonStep, QuizDocument } from "../shared/contract";
-import { loadLessonImages, storeLessonImages } from "../shared/images";
+import { loadLessonImages, storeLessonImages } from "../shared/storage/images";
 import { listLegacyQuizzes } from "./legacy-quiz-store";
 import { lessonImagePaths } from "../shared/rich-text";
-import { applySavedScene } from "../shared/saved-scene";
-import { listStudyDocuments, saveLesson } from "../shared/source";
+import { applySavedScene } from "../shared/sections";
+import { listStudyDocuments, saveLesson } from "../shared/storage/source";
 
 const migratedPrefix = "soma.quiz-migration-v1:";
 

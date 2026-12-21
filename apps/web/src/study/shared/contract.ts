@@ -1,7 +1,6 @@
 import * as content from "../../content/content.js";
-import type { Language } from "../../shared/preferences/i18n";
+import type { Language } from "../../shared/i18n";
 import type { SceneView } from "../../shared/viewer/contracts";
-import { lessonTextLanguage } from "./locale.ts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
 
@@ -26,9 +25,22 @@ type StepContent = { id: string; title: LessonText; instruction: LessonText; sho
 export type LessonScene = { modelIds?: string[]; targetId: string; visibleIds?: string[]; view?: SceneView };
 export type LessonStep = StepContent & ({ kind: "text" } | LessonScene & { kind: "observe" });
 export type LessonImageCrop = { zoom: number; x: number; y: number };
+export type StudyDocumentKind = "lesson" | "quiz";
+export type LessonLocale = { language: Language; fallback: boolean };
+
+export function lessonDisplayLocale(language: Language): LessonLocale {
+  return { language, fallback: true };
+}
+
+export function studyFileExtension(variant: StudyDocumentKind) {
+  return variant === "quiz" ? ".somaquiz" : ".somalesson";
+}
+
+export const studyFileExtensions = [studyFileExtension("lesson"), studyFileExtension("quiz")];
+
 export type Lesson = {
   id: string;
-  kind?: "lesson" | "quiz";
+  kind?: StudyDocumentKind;
   version: number;
   createdAt?: number;
   updatedAt?: number;
@@ -50,6 +62,14 @@ export type Lesson = {
 };
 export type QuizDocument = Lesson & { kind: "quiz" };
 
+export function nextLessonRevision(version: number, previous: Lesson | undefined, now: number): Pick<Lesson, "version" | "createdAt" | "updatedAt"> {
+  return content.next_lesson_revision(version, previous, now);
+}
+
+export function newLessonId() {
+  return Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, "0")).join("");
+}
+
 export function isLessonDocument(value: unknown) {
   return !(value && typeof value === "object" && "kind" in value && value.kind !== "lesson");
 }
@@ -58,7 +78,7 @@ export function isQuizDocument(value: unknown): value is { kind: "quiz" } {
   return !!value && typeof value === "object" && "kind" in value && value.kind === "quiz";
 }
 
-export function studyDocumentVariant(lesson: Lesson): "lesson" | "quiz" {
+export function studyDocumentVariant(lesson: Lesson): StudyDocumentKind {
   return isQuizDocument(lesson) ? "quiz" : "lesson";
 }
 
@@ -72,6 +92,10 @@ export class LessonValidationError extends Error {
     this.reason = reason;
     this.step = step;
   }
+}
+
+export function lessonTextLanguage(value: LessonText, language: Language, fallback: boolean): Language {
+  return fallback && !value[language].trim() ? (language === "vi" ? "en" : "vi") : language;
 }
 
 export function lessonText(value: LessonText, language: Language, fallback = true) {

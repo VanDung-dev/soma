@@ -1,6 +1,6 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { useCatalog } from "../shared/catalog/use-catalog";
-import { translateMessage, useLanguage, type MessageKey } from "../shared/preferences/i18n";
+import { translateMessage, useLanguage, type MessageKey } from "../shared/i18n";
 import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../shared/ui/workspace-layout";
 import { useWorkspacePanels } from "../shared/ui/use-workspace-panels";
 import { SettingsOptions, SettingsSwitch } from "../shared/ui/controls";

@@ -1,7 +1,7 @@
-import { useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { CameraDevicesContext } from "../shared/camera-devices";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { useTheme } from "../shared/preferences/theme";
 import { SettingsOptions, SettingsRow } from "../shared/ui/controls";
 import { ControlsGuide } from "./guide";
@@ -9,7 +9,7 @@ import { ShortcutControls } from "./shortcut-controls";
 import { GraphicsControls } from "./graphics-controls";
 import { UpdateControls, type useDesktopUpdates } from "./updates";
 import { type useFontSize } from "../shared/preferences/font-size";
-import { retrySettingsWrites, settingsSaveStatus, subscribeSettingsSave } from "../shared/preferences/storage";
+import { retrySettingsWrites, useSettingsSaveStatus } from "../shared/preferences/storage";
 import { useGraphicsSettings } from "../shared/viewer/use-graphics-settings";
 import "./style.css";
 
@@ -74,7 +74,7 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
   const { theme, setTheme } = useTheme();
   const [graphics, setGraphics] = useGraphicsSettings();
   const cameras = useContext(CameraDevicesContext);
-  const saveStatus = useSyncExternalStore(subscribeSettingsSave, settingsSaveStatus, () => "idle");
+  const saveStatus = useSettingsSaveStatus();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus({ preventScroll: true }); }, [section]);
   const hasCameraAccess = cameras && !cameras.error && cameras.devices.length > 0 && cameras.devices.every(device => !!device.label);

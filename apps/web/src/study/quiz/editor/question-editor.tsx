@@ -1,10 +1,9 @@
-import type { Language, MessageKey, MessageValues } from "../../../shared/preferences/i18n";
-import { translateMessage } from "../../../shared/preferences/i18n";
+import type { Language, MessageKey, MessageValues } from "../../../shared/i18n";
+import { translateMessage } from "../../../shared/i18n";
 import type { LessonQuestion } from "../../shared/contract";
-import { lessonQuestionDisplay, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../../shared/contract";
+import { lessonQuestionDisplay, newLessonId, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
-import { newLessonId } from "../../shared/source";
-import { useLessonConfirm } from "../../shared/confirm";
+import { useLessonConfirm } from "../../shared/workspace/confirm";
 import type { SceneView } from "../../../shared/viewer/contracts";
 
 function newLessonQuestion(): LessonQuestion {

@@ -1,5 +1,5 @@
-import { useLanguage } from "../preferences/i18n";
-import type { MessageKey } from "../preferences/i18n";
+import { useLanguage } from "../i18n";
+import type { MessageKey } from "../i18n";
 import type { StudyState } from "./session";
 import type { ViewerHold, ViewerStatus } from "./contracts";
 

@@ -9,8 +9,14 @@ export function getInitialTheme(): Theme {
   return theme === "light" || theme === "dark" ? theme : "auto";
 }
 
-export function getEffectiveTheme(theme: Theme): "light" | "dark" {
+function getEffectiveTheme(theme: Theme): "light" | "dark" {
   return theme === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : theme === "dark" ? "dark" : "light";
+}
+
+export function applyTheme(theme = getInitialTheme()) {
+  const effective = getEffectiveTheme(theme);
+  document.documentElement.dataset.theme = effective;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", effective === "dark" ? "#292b2a" : "#f5f2ec");
 }
 
 const ThemeContext = createContext<{ theme: Theme; setTheme: (theme: Theme) => void }>({
@@ -26,15 +32,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const applyTheme = () => {
-      const effectiveTheme = getEffectiveTheme(theme);
-      document.documentElement.dataset.theme = effectiveTheme;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", effectiveTheme === "dark" ? "#292b2a" : "#f5f2ec");
-    };
-    applyTheme();
+    const updateTheme = () => applyTheme(theme);
+    updateTheme();
     if (theme === "auto") {
-      mediaQuery.addEventListener("change", applyTheme);
-      return () => mediaQuery.removeEventListener("change", applyTheme);
+      mediaQuery.addEventListener("change", updateTheme);
+      return () => mediaQuery.removeEventListener("change", updateTheme);
     }
   }, [theme]);
   const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme]);

@@ -1,15 +1,12 @@
-import type { StudyWorkspaceVariant } from "../shared/workspace";
+import type { StudyDocumentKind, Lesson } from "../shared/contract";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Ref } from "react";
-import { useLanguage } from "../../shared/preferences/i18n";
+import { useLanguage } from "../../shared/i18n";
 import { LineIcon } from "../../shared/ui/icons";
 import { AlertCard } from "../../shared/ui/alert-card";
 import { SettingsOptions } from "../../shared/ui/controls";
-import { LessonCoverMedia } from "../shared/cover";
-import type { Lesson } from "../shared/contract";
-import { lessonText, studyDocumentVariant } from "../shared/contract";
-import { lessonDisplayLocale } from "../shared/locale";
-import { studyFileExtension, studyFileExtensions } from "../shared/file-types";
+import { LessonCoverMedia } from "../shared/media/cover";
+import { lessonText, studyDocumentVariant, lessonDisplayLocale, studyFileExtension, studyFileExtensions } from "../shared/contract";
 import { lessonPlainText } from "../shared/rich-text";
 import type { StudyFilter } from "../routes";
 
@@ -38,7 +35,7 @@ export function StudyLibrary({ initialFilter, documents, loading, saving, import
   initialFilter: StudyFilter;
   documents: Lesson[]; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
   dragging: boolean; onDraggingChange: (dragging: boolean) => void;
-  onCreate: (variant: StudyWorkspaceVariant) => void; onImport: (file: File) => Promise<Lesson | undefined>; onStart: (lesson: Lesson) => void;
+  onCreate: (variant: StudyDocumentKind) => void; onImport: (file: File) => Promise<Lesson | undefined>; onStart: (lesson: Lesson) => void;
   exportingId?: string; onExport: (lesson: Lesson) => void;
   onRemove: (lesson: Lesson) => void;
 }) {

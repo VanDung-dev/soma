@@ -1,4 +1,4 @@
-import { useLanguage } from "../preferences/i18n";
+import { useLanguage } from "../i18n";
 import { ViewerRangeControl } from "./range-control";
 
 const explodeDetents = [30, 60, 100] as const;

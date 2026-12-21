@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import type { GraphicsSettings } from "../shared/viewer/graphics";
 import { SettingsOptions, SettingsSwitch } from "../shared/ui/controls";
 

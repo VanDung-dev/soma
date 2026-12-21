@@ -4,9 +4,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useLanguage } from "../shared/preferences/i18n";
+import { useLanguage } from "../shared/i18n";
 import { LineIcon } from "../shared/ui/icons";
-import { shortcutAriaLabel, shortcutLabel, useShortcutBindings } from "../shared/preferences/shortcuts";
+import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
 import type { pageAtPath } from "./routes";
 import "../shared/ui/workspace.css";
 
@@ -20,6 +20,7 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   const windows = tauri && /Windows/.test(navigator.userAgent);
   const { t } = useLanguage();
   useShortcutBindings();
+  const settingsShortcut = shortcutLabels("settings");
   const settingsLink = useRef<HTMLAnchorElement>(null);
   const previousPage = useRef(page);
   const title = t(page === "settings" ? "app.settings" : page ? `module.${page}` : "app.notFound");
@@ -89,8 +90,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
           {t("settings.updates.notice")}
         </a>}
         <a ref={settingsLink} className="module-settings" href="/settings" aria-current={page === "settings" ? "page" : undefined}
-          aria-label={t("app.settings")} aria-keyshortcuts={shortcutAriaLabel("settings")}
-          title={`${t("app.settings")}${shortcutLabel("settings") ? ` (${shortcutLabel("settings")})` : ""}`}>
+          aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
+          title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
           <LineIcon name="cog" size={16} />
         </a>
       </div>
