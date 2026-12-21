@@ -16,11 +16,12 @@
 | `apps/web/src/study/library/` | Combined library, search, document-type filters and import controls. |
 | `apps/web/src/study/lessons/` | Lesson editor, player and reading progress. |
 | `apps/web/src/study/quiz/` | Quiz editor, player and question progress. |
-| `apps/web/src/study/shared/` | Shared editor and reader layout, image processing, draft storage, archive worker, and 3D view for Lessons and Quiz. |
+| `apps/web/src/study/shared/` | Document contracts and shared section and rich-text logic. Its `workspace/`, `media/`, `storage/`, and `viewer/` modules own the shared editor and reader, image controls, draft storage and archive worker, and 3D viewer respectively. |
 | `apps/web/src/shared/catalog/` | Catalog adapter, structure search and tree. |
-| `apps/web/src/shared/viewer/` | Shared `StudySession`, `ViewerRuntime`, `useViewerSession`, model assets, loading and viewer controls. |
+| `apps/web/src/shared/viewer/` | Shared `StudySession`, `ViewerRuntime`, `useViewerSession`, and viewer controls. Model assets, caches and loading workers live in `models/`. |
 | `apps/web/src/shared/ui/` | Workspace layout, panels, controls, dialogs and icons. |
-| `apps/web/src/shared/preferences/` | Settings persistence, language, theme, font size and shortcuts. |
+| `apps/web/src/shared/preferences/` | Settings persistence, theme and font size. |
+| `apps/web/src/shared/i18n.tsx`, `apps/web/src/shared/keyboard/` | Language and translation, keyboard shortcuts and camera key handling. |
 | `apps/web/src/shared/core.ts`, `apps/web/src/shared/indexed-db.ts`, `apps/web/src/shared/camera-devices.ts` | Shared WASM initialization, browser storage and camera device access. |
 | `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
@@ -53,9 +54,9 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 ## Study editor and reader
 
 - The `/study` library shows both document types. The All, Lessons and Quiz filters combine with the same search. The library loads saved documents once and identifies their type from the document contract. Existing `/lessons` and `/quiz` links open the corresponding library filter. Existing document view and edit URLs remain valid.
-- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/shared/details-content.tsx) · [Details editor](apps/web/src/study/shared/details-editor.tsx)
-- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/shared/cover-editor.tsx) · [Editor styles](apps/web/src/study/shared/cover-editor.css)
-- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/shared/cover.tsx) · [Shared styles](apps/web/src/study/shared/cover.css)
+- `LessonDetailsContent` defines the media and field order for Edit, Preview and View. `LessonDetails` supplies the editable image controls and passes field changes back to the draft through `onChange`. [Shared details](apps/web/src/study/shared/workspace/details-content.tsx) · [Details editor](apps/web/src/study/shared/workspace/details-editor.tsx)
+- `LessonImageEditor` shares file selection, drag and drop, replacement and cropping between the 21:9 cover and the square school logo. `LessonEditor` adds both images through the shared lesson image provider and stages their paths and crops in the draft. [Image editor](apps/web/src/study/shared/media/cover-editor.tsx) · [Editor styles](apps/web/src/study/shared/media/cover-editor.css)
+- Preview, View and the library use `LessonCoverMedia` to render the cover and logo with their saved crops. The editor supplies its image controls to the same media layout. [Cover rendering](apps/web/src/study/shared/media/cover.tsx) · [Shared styles](apps/web/src/study/shared/media/cover.css)
 
 ## Lesson storage and sharing
 
