@@ -1,4 +1,4 @@
-import { getCatalog } from '../src/shared/core.ts';
+import { getCatalog } from '../src/shared/catalog/load.ts';
 import { StudySession } from '../src/shared/viewer/session.ts';
 import { ViewerRuntime } from '../src/shared/viewer/runtime.ts';
 

@@ -6,7 +6,7 @@ test('language and theme initialization tolerate unavailable browser storage', a
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const original = Object.getOwnPropertyDescriptor(globalThis, 'window');
   try {
-    const { getInitialLanguage } = await server.ssrLoadModule('/src/shared/preferences/i18n.tsx');
+    const { getInitialLanguage } = await server.ssrLoadModule('/src/shared/i18n.tsx');
     const { getInitialTheme } = await server.ssrLoadModule('/src/shared/preferences/theme.tsx');
     for (const value of [null, 'invalid', 'en', 'vi', 'light', 'dark', 'auto']) {
       Object.defineProperty(globalThis, 'window', { configurable: true, value: { localStorage: { getItem: () => value } } });

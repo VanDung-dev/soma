@@ -1,4 +1,5 @@
-import { getCatalog, getContent, getWasm } from '../src/shared/core.ts';
+import { getCatalog } from '../src/shared/catalog/load.ts';
+import { getContent, getWasm } from '../src/shared/core.ts';
 
 export async function checkExplosionEntry() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };

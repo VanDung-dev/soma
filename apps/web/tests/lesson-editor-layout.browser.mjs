@@ -340,7 +340,7 @@ export async function checkLessonEditorLayout(page) {
   const reordered = await saveDraft();
   assert.deepEqual(reordered.steps.map(step => step.id), ['step-0', 'step-2', 'step-1']);
   const listed = await page.evaluate(async id => {
-    const { listStudyDocuments } = await import('/src/study/shared/source.ts');
+    const { listStudyDocuments } = await import('/src/study/shared/storage/source.ts');
     return (await listStudyDocuments()).documents.find(item => item.id === id);
   }, lesson.id);
   assert(listed);

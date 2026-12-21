@@ -22,7 +22,7 @@ test('Study loads both document kinds once and shares their library and filters'
   try {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
     await initCatalogWasm(server);
-    const { listStudyDocuments } = await server.ssrLoadModule('/src/study/shared/source.ts');
+    const { listStudyDocuments } = await server.ssrLoadModule('/src/study/shared/storage/source.ts');
     const { documents, invalidKeys } = await listStudyDocuments();
     assert.deepEqual(documents, [lesson, quiz]);
     assert.deepEqual(invalidKeys, ['soma.lesson-v1:broken']);

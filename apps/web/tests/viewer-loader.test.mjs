@@ -10,7 +10,7 @@ test('archive is opened once and each load prepares only its requested systems',
   const requests = [], prepared = [];
   let extractions = 0, catalog;
   try {
-    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/loader.ts');
+    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/models/loader.ts');
     const wasm = await initCatalogWasm(server);
     const { Catalog } = await server.ssrLoadModule('/src/shared/catalog/index.ts');
     catalog = new Catalog(new wasm.CatalogData());
@@ -62,7 +62,7 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
   let workerFailure = false, badMetadata = false;
   let catalog;
   try {
-    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/loader.ts');
+    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/models/loader.ts');
     const wasm = await initCatalogWasm(server);
     const { Catalog } = await server.ssrLoadModule('/src/shared/catalog/index.ts');
     catalog = new Catalog(new wasm.CatalogData());
@@ -144,7 +144,7 @@ test('model cache reuses decoded GLBs, migrates compressed records and tolerates
   const preparations = [];
   let version = 'first', modelRequests = 0, storageFails = false, decodedWriteFails = false;
   try {
-    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/loader.ts');
+    const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/models/loader.ts');
     const database = {
       createObjectStore() {}, close() {},
       transaction() {

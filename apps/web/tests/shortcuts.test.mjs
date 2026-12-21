@@ -5,14 +5,15 @@ import { createServer } from 'vite';
 test('app shortcuts match platform modifiers and preserve editing, composition and native clipboard', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { appShortcuts, shortcutAction, shortcutLabel, isMacPlatform } = await server.ssrLoadModule('/src/shared/preferences/shortcuts.ts');
+    const { appShortcuts, editShortcut, shortcutAction, shortcutLabels, isMacPlatform } = await server.ssrLoadModule('/src/shared/keyboard/shortcuts.ts');
     const event = patch => ({ key: '', code: '', target: null, ctrlKey: false, metaKey: false, altKey: false,
       shiftKey: false, repeat: false, isComposing: false, defaultPrevented: false, ...patch });
     assert(isMacPlatform('MacIntel')); assert(!isMacPlatform('Win32')); assert(!isMacPlatform('Linux x86_64'));
-    assert.equal(shortcutLabel('back', true), '⌘['); assert.equal(shortcutLabel('forward', false), 'Ctrl+]');
-    assert.equal(shortcutLabel('restore', true), 'T');
-    assert.equal(shortcutLabel('settings', true), '⌘,'); assert.equal(shortcutLabel('settings', false), 'Ctrl+,');
-    assert.equal(shortcutLabel('catalog', true), '⇧⌘S'); assert.equal(shortcutLabel('information', false), 'Shift+Ctrl+.');
+    assert.equal(shortcutLabels('back', true).label, '⌘['); assert.equal(shortcutLabels('forward', false).label, 'Ctrl+]');
+    assert.equal(shortcutLabels('restore', true).label, 'T');
+    assert.equal(shortcutLabels('settings', true).label, '⌘,'); assert.equal(shortcutLabels('settings', false).label, 'Ctrl+,');
+    assert.equal(shortcutLabels('catalog', true).label, '⇧⌘S'); assert.equal(shortcutLabels('information', false).label, 'Shift+Ctrl+.');
+    assert.equal(shortcutLabels('catalog', true).aria, 'Meta+Shift+s');
     assert(!Object.hasOwn(appShortcuts, 'find'), 'Search must not advertise a keyboard shortcut');
     for (const mac of [false, true]) {
       const command = mac ? { metaKey: true } : { ctrlKey: true };
@@ -46,5 +47,13 @@ test('app shortcuts match platform modifiers and preserve editing, composition a
         assert.equal(shortcutAction(event({ key, target, ...modifiers }), mac), action === 'settings' ? action : undefined);
       }
     }
+    assert.equal(editShortcut({ kind: 'bind', action: 'restore', event: event({ key: 'w' }) }), 'conflict');
+    assert.equal(editShortcut({ kind: 'bind', action: 'restore', event: event({ key: 'b', altKey: true }) }), 'invalid');
+    assert.equal(editShortcut({ kind: 'bind', action: 'restore', event: event({ key: 'b' }) }), undefined);
+    assert.equal(shortcutAction(event({ key: 'b' }), false), 'restore');
+    editShortcut({ kind: 'remove', action: 'restore' });
+    assert.equal(shortcutLabels('restore').label, undefined);
+    editShortcut({ kind: 'reset' });
+    assert.equal(shortcutAction(event({ key: 't' }), false), 'restore');
   } finally { await server.close(); }
 });

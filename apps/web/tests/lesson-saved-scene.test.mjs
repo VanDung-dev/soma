@@ -7,7 +7,7 @@ test('restoring a saved scene preserves the current section content and question
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
     await initCatalogWasm(server);
-    const { restoreSavedScene } = await server.ssrLoadModule('/src/study/shared/saved-scene.ts');
+    const { restoreSavedScene } = await server.ssrLoadModule('/src/study/shared/sections.ts');
     const { lessonSnapshotFields, removeLessonChoice } = await server.ssrLoadModule('/src/study/shared/contract.ts');
     const current = { id: 'step', kind: 'observe', title: { vi: 'Đã sửa', en: '' }, instruction: { vi: '', en: '' },
       targetId: 'changed', modelIds: ['changed'], visibleIds: ['changed'], view: { explosion: 75 }, questions: [{ id: 'quiz', choices: [{ id: 'a' }, { id: 'b' }], answerId: 'a' }] };

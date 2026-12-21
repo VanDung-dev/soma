@@ -34,7 +34,7 @@ test('settings render as a page and guides respect manipulation and camera capab
     const { SettingsPage } = await server.ssrLoadModule('/src/settings/page.tsx');
     const { GraphicsControls } = await server.ssrLoadModule('/src/settings/graphics-controls.tsx');
     const { defaultGraphics } = await server.ssrLoadModule('/src/shared/viewer/graphics.ts');
-    const { translateMessage } = await server.ssrLoadModule('/src/shared/preferences/i18n.tsx');
+    const { translateMessage } = await server.ssrLoadModule('/src/shared/i18n.tsx');
     const t = key => translateMessage(key, 'vi');
     const fontSize = { fontSize: '12', setFontSize() {}, failed: false };
     const settings = renderToStaticMarkup(h(SettingsPage, { fontSize }));

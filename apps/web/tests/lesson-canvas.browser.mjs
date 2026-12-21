@@ -142,7 +142,7 @@ export async function checkLessonCanvas(page) {
     assert(await canvasHost.locator('.model-selection-box').isHidden());
 
     await page.evaluate(async () => {
-      const { getCatalog } = await import('/src/shared/core.ts');
+      const { getCatalog } = await import('/src/shared/catalog/load.ts');
       const catalog = await getCatalog();
       try { window.lessonCanvasPart = catalog.members('collection:cc46df69f8495544')[0]; }
       finally { catalog.free(); }

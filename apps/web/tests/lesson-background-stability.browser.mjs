@@ -61,8 +61,9 @@ export async function checkLessonBackgroundStability(page) {
   await page.goto('/home');
   const result = await page.evaluate(async () => {
     const { readLessonFocus } = await import('/tests/lesson-background-stability.browser.mjs');
-    const { getWasm, getCatalog } = await import('/src/shared/core.ts');
-    const { loadModels } = await import('/src/shared/viewer/loader.ts');
+    const { getCatalog } = await import('/src/shared/catalog/load.ts');
+    const { getWasm } = await import('/src/shared/core.ts');
+    const { loadModels } = await import('/src/shared/viewer/models/loader.ts');
     const wasm = await getWasm(), catalog = await getCatalog();
     const assert = (ok, message) => { if (!ok) throw Error(message); };
     const create = () => {
