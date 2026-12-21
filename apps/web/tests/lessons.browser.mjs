@@ -72,7 +72,7 @@ export async function checkLessons(page) {
   const savedCard = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Bài kiểm thử' });
   await savedCard.waitFor();
   assert.deepEqual(await timestampsIn(savedCard), []);
-  const librarySearch = page.getByRole('searchbox', { name: 'Tìm học liệu' });
+  const librarySearch = page.getByRole('searchbox', { name: 'Tìm kiếm' });
   await librarySearch.fill('khong ton tai');
   await page.getByRole('status').filter({ hasText: 'Không tìm thấy học liệu' }).waitFor();
   await librarySearch.fill('bai kiem thu');

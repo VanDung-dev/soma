@@ -1,24 +1,24 @@
 import type { ReactNode } from "react";
 
-export function SettingsRow({ label, labelId, htmlFor, title, className, children }: {
-  label: ReactNode; labelId?: string; htmlFor?: string; title?: string; className?: string; children: ReactNode;
+export function SettingsRow({ label, labelId, htmlFor, title, className, hideLabel, children }: {
+  label: ReactNode; labelId?: string; htmlFor?: string; title?: string; className?: string; hideLabel?: boolean; children: ReactNode;
 }) {
   return <div className={className ? `settings-row ${className}` : "settings-row"}>
-    {htmlFor ? <label id={labelId} htmlFor={htmlFor} title={title}>{label}</label>
-      : <span id={labelId} className="graphics-options-label" title={title}>{label}</span>}
+    {!hideLabel && (htmlFor ? <label id={labelId} htmlFor={htmlFor} title={title}>{label}</label>
+      : <span id={labelId} className="graphics-options-label" title={title}>{label}</span>)}
     {children}
   </div>;
 }
 
-export function SettingsOptions<T extends string | number>({ id, label, labelId = `${id}-label`, title, value, options, buttons, buttonClassName, disabled, onChange }: {
+export function SettingsOptions<T extends string | number>({ id, label, labelId = `${id}-label`, title, value, options, buttons, buttonClassName, disabled, hideLabel, onChange }: {
   id: string; label: string; labelId?: string; title?: string; value: T;
   options: readonly (readonly [value: T, text: string, language?: string])[];
-  buttons: boolean; buttonClassName?: string; disabled?: boolean; onChange: (value: T) => void;
+  buttons: boolean; buttonClassName?: string; disabled?: boolean; hideLabel?: boolean; onChange: (value: T) => void;
 }) {
   const buttonClass = buttonClassName ? `settings-option ${buttonClassName}` : "settings-option";
   return <SettingsRow label={label} labelId={buttons ? labelId : undefined} htmlFor={buttons ? undefined : id}
-    title={title} className={buttons ? "graphics-options-row" : undefined}>
-    {buttons ? <div className="graphics-options" role="group" aria-labelledby={labelId}>
+    title={title} className={buttons ? "graphics-options-row" : undefined} hideLabel={buttons && hideLabel}>
+    {buttons ? <div className="graphics-options" role="group" aria-labelledby={hideLabel ? undefined : labelId} aria-label={hideLabel ? label : undefined}>
       {options.map(([option, text, language]) => <button key={option} type="button" className={buttonClass}
         data-value={option} lang={language} aria-pressed={value === option} disabled={disabled}
         onClick={() => { if (option !== value) onChange(option); }}>{text}</button>)}

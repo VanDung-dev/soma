@@ -22,7 +22,6 @@
 .study-library-count { display: flex; align-items: baseline; gap: 12px; }
 .study-library-count h2 { margin: 0; font: 650 18px/1.4 var(--font-ui); }
 .study-library-count > span { color: var(--muted); font-size: 12px; }
-.study-library-filter .graphics-options-label { padding: 0; font-size: 12px; }
 .study-library-search { display: flex; align-items: center; gap: 10px; width: min(100%, 320px); min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); color: var(--muted); background: var(--surface); }
 .study-library-search > svg { flex-shrink: 0; }
 .study-library-search:has(input:focus-visible) { background-color: var(--selected-bg); }
@@ -37,7 +36,9 @@
 .study-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 12px; width: 100%; max-width: 390px; min-width: 0; padding: var(--panel-padding); border-radius: var(--panel-radius); background: var(--panel-bg); box-shadow: inset 0 0 0 1px var(--line-strong); overflow-wrap: anywhere; }
 .study-card:hover { box-shadow: inset 0 0 0 1px var(--line-hover); }
 .study-card-content { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.study-card-type { color: var(--muted); font-size: 12px; }
+.study-card-type, .study-card-language { position: absolute; inset-block-start: 8px; z-index: 1; display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border: 1px solid var(--line-strong); border-radius: var(--row-radius); color: var(--text); background: rgba(var(--panel-rgb), .88); backdrop-filter: blur(8px); font: 650 11px/1.2 var(--font-ui); white-space: nowrap; }
+.study-card-type { inset-inline-start: 8px; }
+.study-card-language { inset-inline-end: 8px; }
 .study-card-content h3 { display: -webkit-box; margin: 0; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font: 600 20px/1.35 var(--font-ui); }
 .study-card-content > .lesson-school { font-size: 12px; }
 .study-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-top: 16px; margin-top: auto; border-top: 1px solid var(--line); }

@@ -71,7 +71,7 @@ export async function checkQuizQuestions(page) {
   const sharedTitle = page.getByRole('heading', { name: 'Bài mẫu đã lưu', exact: true });
   assert.equal(await sharedTitle.count(), 2, 'All shows the original lesson and its migrated quiz');
   const filter = page.getByRole('group', { name: 'Loại', exact: true });
-  const search = page.getByRole('searchbox', { name: 'Tìm học liệu' });
+  const search = page.getByRole('searchbox', { name: 'Tìm kiếm' });
   await search.fill('bai mau da luu');
   assert.equal(await page.locator('.study-card').count(), 2, 'Search matches both types without Vietnamese accents');
   await filter.getByRole('button', { name: 'Lessons', exact: true }).click();
@@ -105,7 +105,7 @@ export async function checkQuizQuestions(page) {
   await page.getByRole('heading', { name: 'Đã hoàn thành bộ đề', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('soma.lesson-v1:lesson-combined')), legacy);
   await page.goto('/quiz');
-  await button('Tạo bộ đề').click();
+  await button('Tạo Quiz').click();
   await page.waitForURL(/\/quiz\/[a-z0-9]+$/);
   await openStudyEditor(page);
   await page.waitForURL(/\/quiz\/[a-z0-9]+\/edit$/);

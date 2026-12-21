@@ -6,7 +6,7 @@ import { LineIcon } from "../../shared/ui/icons";
 import { AlertCard } from "../../shared/ui/alert-card";
 import { SettingsOptions } from "../../shared/ui/controls";
 import { LessonCoverMedia } from "../shared/media/cover";
-import { lessonText, studyDocumentVariant, lessonDisplayLocale, studyFileExtension, studyFileExtensions } from "../shared/contract";
+import { lessonText, lessonLanguageTag, studyDocumentVariant, lessonDisplayLocale, studyFileExtension, studyFileExtensions } from "../shared/contract";
 import { lessonPlainText } from "../shared/rich-text";
 import type { StudyFilter } from "../routes";
 
@@ -147,7 +147,7 @@ export function StudyLibrary({ initialFilter, documents, loading, saving, import
     <div className="study-library-toolbar">
       <div className="study-library-count"><h2>{t("study.documents")}</h2><span>{t("study.count", { count: matching.length })}</span></div>
       <div className="study-library-filter">
-        <SettingsOptions<StudyFilter> id="study-filter" label={t("study.filter")} value={filter} buttons
+        <SettingsOptions<StudyFilter> id="study-filter" label={t("study.filter")} value={filter} buttons hideLabel
           options={[["all", t("study.all")], ["lesson", t("module.lessons")], ["quiz", t("module.quiz")]]} onChange={setFilter} />
       </div>
       <label className="study-library-search">
@@ -175,9 +175,11 @@ export function StudyLibrary({ initialFilter, documents, loading, saving, import
         const schoolName = lesson.schoolName?.trim();
         const exportLabel = t("lessons.export", { extension: studyFileExtension(variant) });
         return <li className="study-card" data-kind={variant} key={lesson.id}>
-          <LessonCoverMedia studyVariant={variant} variant="card" lesson={lesson} />
-          <div className="study-card-content">
+          <LessonCoverMedia studyVariant={variant} variant="card" lesson={lesson} coverOverlay={<>
             <span className="study-card-type">{t(messages.kind)}</span>
+            <span className="study-card-language"><span className="sr-only">{t("language.selector.label")}: </span>{lessonLanguageTag(lesson).toUpperCase()}</span>
+          </>} />
+          <div className="study-card-content">
             <h3>{name}</h3>
             {schoolName && <div className="lesson-school">{schoolName}</div>}
             <div className="study-card-actions">

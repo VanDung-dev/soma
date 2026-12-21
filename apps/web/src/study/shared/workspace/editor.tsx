@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import type { StudyEditorProps } from "./project-workspace";
 import { useLessonImages } from "../media/image-context";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -23,15 +23,11 @@ import { useLessonConfirm } from "./confirm";
 
 export type StudySectionEditor = {
   active: LessonStep;
-  catalog: Catalog;
   editorLanguage: Language;
   showModel: boolean;
-  tags: readonly ModelTag[];
   updateActive: (step: LessonStep) => void;
-  updateModelTags: (tags: ModelTag[]) => void;
   captureModelView: () => SceneView | undefined;
   setContentImageUploading: (uploading: boolean) => void;
-  settingsTrigger: RefObject<HTMLButtonElement | null>;
 };
 
 export function StudyEditor<T extends Lesson>({
@@ -441,8 +437,7 @@ export function StudyEditor<T extends Lesson>({
             onChange={event => updateActive({ ...active, title: { ...active.title, [editorLanguage]: event.target.value } })} />
         </> : <LessonDetails variant={variant} lesson={draft} language={editorLanguage} onChange={updateDraft}
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
-        {active && renderSection({ active, catalog, editorLanguage, showModel, tags, updateActive,
-          updateModelTags, captureModelView, setContentImageUploading, settingsTrigger: modelSettingsTrigger })}
+        {active && renderSection({ active, editorLanguage, showModel, updateActive, captureModelView, setContentImageUploading })}
         {!active && <LessonStepNavigation actions={<button type="button" className={`${variant}-button`} onClick={add}>{t("lessons.addStep")}</button>} />}
         {!draft.steps.length && <p className={`${variant}-document-hint`}>{t(variant === "quiz" ? "quiz.firstSection" : "lessons.firstBlock")}</p>}
         {active && <div className={`${variant}-management-actions`}>

@@ -48,7 +48,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assert.match(markup, /class="study-library-page"/);
       assert.match(markup, new RegExp(`data-value="${filter}" aria-pressed="true"`));
       assert.match(markup, /accept="\.somalesson,\.somaquiz"/);
-      assert(markup.includes('Tạo bài học') && markup.includes('Tạo bộ đề'));
+      assert(markup.includes('Tạo Lesson') && markup.includes('Tạo Quiz'));
     }
     for (const route of ['/lessons/example-lesson', '/quiz/example-quiz/edit']) {
       assert.match(render(route), /href="\/study" aria-current="page"/);

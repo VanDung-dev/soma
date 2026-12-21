@@ -16,7 +16,7 @@ export async function chooseLessonImage(page, upload) {
 }
 
 export async function createLesson(page) {
-  await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
+  await page.getByRole('button', { name: 'Tạo Lesson', exact: true }).click();
   await page.waitForURL(/\/lessons\/[a-z0-9]+$/);
   await openStudyEditor(page);
   await page.waitForURL(/\/lessons\/[a-z0-9]+\/edit$/);

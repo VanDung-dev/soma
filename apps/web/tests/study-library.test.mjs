@@ -35,6 +35,10 @@ test('Study loads both document kinds once and shares their library and filters'
       assert.deepEqual([...markup.matchAll(/class="study-card" data-kind="([^"]+)"/g)].map(match => match[1]), expected);
       assert.match(markup, /accept="\.somalesson,\.somaquiz"/);
       assert.equal((markup.match(/type="search"/g) ?? []).length, 1);
+      assert(!markup.includes('id="study-filter-label"'));
+      assert.match(markup, /role="group" aria-label="Loại"/);
+      assert.equal((markup.match(/class="study-card-type"/g) ?? []).length, expected.length);
+      assert.equal((markup.match(/class="study-card-language"><span class="sr-only">Ngôn ngữ: <\/span>VI<\/span>/g) ?? []).length, expected.length);
       assert.equal(markup.includes('Xuất .somalesson'), expected.includes('lesson'));
       assert.equal(markup.includes('Xuất .somaquiz'), expected.includes('quiz'));
     }

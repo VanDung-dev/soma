@@ -50,8 +50,9 @@ export async function checkLessonEditorExperience(page) {
   const card = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Thông tin và từng bước' });
   await card.locator('img').waitFor();
   assert(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
-  assert.deepEqual(await card.locator('.study-card-content > :not(.study-card-actions)').allTextContents(), ['Bài học', 'Thông tin và từng bước']);
-  assert.equal(await card.locator('.lesson-cover-badge').count(), 0);
+  assert.deepEqual(await card.locator('.study-card-content > :not(.study-card-actions)').allTextContents(), ['Thông tin và từng bước']);
+  assert.equal(await card.locator('.lesson-cover > .study-card-type').textContent(), 'Lesson');
+  assert.match(await card.locator('.lesson-cover > .study-card-language').textContent(), /VI(?:\/EN)?$/);
   assert.equal(await card.locator('.lesson-school').count(), 0);
   assert.equal(await card.locator('.lesson-school-logo').count(), 0);
   await page.reload();
@@ -278,7 +279,9 @@ export async function checkLessonEditorExperience(page) {
     assert(await importedCard.locator('.lesson-cover img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     await importedCard.locator('.lesson-school').getByText(schoolName, { exact: true }).waitFor();
     assert.deepEqual(await importedCard.locator('.study-card-content > :not(.study-card-actions)').allTextContents(),
-      ['Bài học', 'Thông tin và từng bước', schoolName]);
+      ['Thông tin và từng bước', schoolName]);
+    assert.equal(await importedCard.locator('.lesson-cover > .study-card-type').textContent(), 'Lesson');
+    assert.match(await importedCard.locator('.lesson-cover > .study-card-language').textContent(), /VI(?:\/EN)?$/);
     assert(await importedCard.locator('.lesson-school-logo img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     assert.match(await importedCard.locator('.lesson-school-logo .lesson-cover-viewport').evaluate(node => node.style.transform), /scale\(2\)/);
     const cardCover = await importedCard.locator('.lesson-card-media > .lesson-cover').boundingBox();
