@@ -8,13 +8,13 @@ import { handLandmarks } from './hand-pose.fixture.mjs';
 test('hand feedback identifies each hand, held mouse buttons and zoom direction', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { HandCameraControls } = await server.ssrLoadModule('/src/anatomy/hand-camera-controls.tsx');
+    const { HandCameraControls } = await server.ssrLoadModule('/src/models/anatomy/hand-camera-controls.tsx');
     const controls = renderToStaticMarkup(createElement(HandCameraControls, {
       enabled: false, onEnabledChange() {}, disabled: false, onControl: () => true, sceneHost: { current: null }, interactionFrame: { current: null }, obstacles: [],
     }));
     assert(!controls.includes('hand-action-menu'));
     assert(!controls.includes('hand-camera-scene-toggle'));
-    const { MenuBar } = await server.ssrLoadModule('/src/anatomy/menu-bar.tsx');
+    const { MenuBar } = await server.ssrLoadModule('/src/models/anatomy/menu-bar.tsx');
     for (const cameraEnabled of [false, true]) {
       const menu = renderToStaticMarkup(createElement(MenuBar, {
         ref: { current: null }, disabled: false, canGoBack: false, canGoForward: false, onBack() {}, onForward() {},
@@ -23,7 +23,7 @@ test('hand feedback identifies each hand, held mouse buttons and zoom direction'
       assert(menu.includes(`role="switch" aria-checked="${cameraEnabled}" aria-label="Chế độ camera"`));
       assert(!menu.includes('settings-select'));
     }
-    const { HandInteractionOverlay } = await server.ssrLoadModule('/src/anatomy/hand-interaction-overlay.tsx');
+    const { HandInteractionOverlay } = await server.ssrLoadModule('/src/models/anatomy/hand-interaction-overlay.tsx');
     const hands = ['left', 'right'].map(side => ({ side, x: side === 'left' ? 0.25 : 0.75, y: 0.5,
       pinching: true, state: 'active', landmarks: handLandmarks({ side, pinching: true }) }));
     const render = (mode, tracked, zoom = 'none') => renderToStaticMarkup(createElement(HandInteractionOverlay,

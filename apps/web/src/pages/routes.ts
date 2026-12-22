@@ -1,3 +1,4 @@
+import { anatomyRouteAtPath } from "../models/anatomy/routes.ts";
 import { studyRouteAtPath } from "../study/routes.ts";
 
 export function pageAtPath(pathname: string) {
@@ -8,6 +9,6 @@ export function pageAtPath(pathname: string) {
     case "/radiology": return "radiology";
     case "/settings": return "settings";
     default:
-      return studyRouteAtPath(pathname) ? "study" : null;
+      return anatomyRouteAtPath(pathname) ? "anatomy" : studyRouteAtPath(pathname) ? "study" : null;
   }
 }

@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { WikipediaReader } from '../src/anatomy/wikipedia-reader.tsx';
+import { WikipediaReader } from '../src/models/anatomy/wikipedia-reader.tsx';
 import { wikipediaPage } from '../scripts/wikipedia-page.mjs';
 import frameTemplate from '../scripts/wikipedia-frame.html?raw';
 

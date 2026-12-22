@@ -26,8 +26,8 @@ test('OpenStax adds attributed related web readings without replacing Wikipedia'
   let store;
   try {
     store = await createCatalogFixture(server, source, packages);
-    const { OpenStaxLink, OpenStaxReading } = await server.ssrLoadModule('/src/anatomy/openstax-reference.tsx');
-    const { WikipediaReader } = await server.ssrLoadModule('/src/anatomy/wikipedia-reader.tsx');
+    const { OpenStaxLink, OpenStaxReading } = await server.ssrLoadModule('/src/models/anatomy/openstax-reference.tsx');
+    const { WikipediaReader } = await server.ssrLoadModule('/src/models/anatomy/wikipedia-reader.tsx');
     const { LanguageProvider } = await server.ssrLoadModule('/src/shared/i18n.tsx');
     for (const [name, section] of [
       ['Parietal bone', '7-2-the-skull'],

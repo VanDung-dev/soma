@@ -1,4 +1,4 @@
-import type { CameraCommand } from "../../shared/viewer/contracts";
+import type { CameraCommand } from "../../../shared/viewer/contracts";
 
 export type HandMode = "idle" | "rotate" | "pan" | "zoom" | "paused";
 export interface HandFeedback {

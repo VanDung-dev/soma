@@ -1,5 +1,5 @@
-import type { MessageKey } from "../shared/i18n";
-import type { AxialRegionLimits } from "../shared/viewer/contracts";
+import type { MessageKey } from "../../shared/i18n";
+import type { AxialRegionLimits } from "../../shared/viewer/contracts";
 
 export interface RadiologyRegion {
   id: string;

@@ -194,11 +194,11 @@ Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px
 | Study library | The content is capped at `1200px`. The header pairs lesson and quiz creation actions with one import zone. Shared search combines with All, Lessons and Quiz filters. The card grid uses a `320px` minimum track when space allows and cards cap at `390px`. The header stacks and search fills its row at a container width of `700px` and below. |
 | Settings | The section list and content use a one to three column ratio. At a container width of `610px` and below, navigation moves above the content and uses two columns. At `172px` and below, navigation uses one column. |
 
-[Shell styles](apps/web/src/pages.css) · [Fixed scale](apps/web/src/fixed-ui-scale.css) · [Home](apps/web/src/home/style.css) · [Workspace](apps/web/src/shared/ui/workspace.css) · [Anatomy](apps/web/src/anatomy/style.css) · [Library](apps/web/src/study/library/style.css) · [Settings](apps/web/src/settings/style.css)
+[Shell styles](apps/web/src/pages.css) · [Fixed scale](apps/web/src/fixed-ui-scale.css) · [Home](apps/web/src/home/style.css) · [Workspace](apps/web/src/shared/ui/workspace.css) · [Model workspace](apps/web/src/models/shared/style.css) · [Anatomy](apps/web/src/models/anatomy/style.css) · [Library](apps/web/src/study/library/style.css) · [Settings](apps/web/src/settings/style.css)
 
 ## Elevation & Depth
 
-Depth comes mostly from surface steps and `1px` borders or inset shadows. The Home cards, workspace panels, and lesson cards use this treatment. The catalog tree adds a light `0 4px 12px` shadow at `.06` opacity. The central popover uses `0 16px 50px` at `.22`, and the expanded reference reader uses `0 28px 80px` at `.24` plus `0 4px 16px` at `.08`. Their tinted shadow color follows the effective theme. The lesson import drop overlay uses a translucent panel, a dashed accent border, and a `10px` backdrop blur while accepting a drag. [Shared surfaces](apps/web/src/style.css) · [Workspace surfaces](apps/web/src/shared/ui/workspace.css) · [Expanded reader](apps/web/src/anatomy/style.css) · [Import overlay](apps/web/src/study/library/style.css)
+Depth comes mostly from surface steps and `1px` borders or inset shadows. The Home cards, workspace panels, and lesson cards use this treatment. The catalog tree adds a light `0 4px 12px` shadow at `.06` opacity. The central popover uses `0 16px 50px` at `.22`, and the expanded reference reader uses `0 28px 80px` at `.24` plus `0 4px 16px` at `.08`. Their tinted shadow color follows the effective theme. The lesson import drop overlay uses a translucent panel, a dashed accent border, and a `10px` backdrop blur while accepting a drag. [Shared surfaces](apps/web/src/style.css) · [Workspace surfaces](apps/web/src/shared/ui/workspace.css) · [Expanded reader](apps/web/src/models/anatomy/style.css) · [Import overlay](apps/web/src/study/library/style.css)
 
 ## Shapes
 
@@ -214,7 +214,7 @@ Check that the radius fits the painted box and that responsive padding, borders,
 
 ## Motion & Micro-interaction
 
-The switch thumb moves in `150ms`. Anatomy side panels use `240ms` slide and opacity transitions. The expanded reference reader transitions width over `320ms` and fades its content in over `320ms`. The Wikipedia skeleton shimmers in `1500ms` cycles during loading. Existing reduced motion rules disable these switch and Anatomy effects. The viewer manages its own motion preference and interaction timings. [Switch and workspace](apps/web/src/shared/ui/workspace.css) · [Anatomy transitions](apps/web/src/anatomy/style.css) · [Viewer runtime](apps/web/src/shared/viewer/runtime.ts)
+The switch thumb moves in `150ms`. Anatomy side panels use `240ms` slide and opacity transitions. The expanded reference reader transitions width over `320ms` and fades its content in over `320ms`. The Wikipedia skeleton shimmers in `1500ms` cycles during loading. Existing reduced motion rules disable these switch and Anatomy effects. The viewer manages its own motion preference and interaction timings. [Switch and workspace](apps/web/src/shared/ui/workspace.css) · [Anatomy transitions](apps/web/src/models/anatomy/style.css) · [Viewer runtime](apps/web/src/shared/viewer/runtime.ts)
 
 ## Voice & Content Strategy
 

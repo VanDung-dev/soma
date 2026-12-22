@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { StudyApp } from '../src/anatomy/study-app.tsx';
+import { ModelsWorkspace } from '../src/models/anatomy/workspace.tsx';
 import { getContent, getWasm } from '../src/shared/core.ts';
 
 // Run in Vite: (await import('/tests/reconstruction.browser.mjs')).checkStartupCamera()
@@ -76,7 +76,7 @@ export async function checkStartupCamera(reducedMotion = false) {
       });
       observer.observe(element, { childList: true, subtree: true, attributes: true });
     });
-    root.render(createElement(StudyApp, { catalog }));
+    root.render(createElement(ModelsWorkspace, { catalog }));
     await done;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     assert(frames > 0 && (reducedMotion ? animationFrames === 0 : animationFrames > 1),

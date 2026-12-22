@@ -1,8 +1,8 @@
 import { createElement, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CameraDevicesContext, useCameraDevices } from '../src/shared/camera-devices.ts';
-import { MenuBar } from '../src/anatomy/menu-bar.tsx';
-import { HandCameraControls } from '../src/anatomy/hand-camera-controls.tsx';
+import { MenuBar } from '../src/models/anatomy/menu-bar.tsx';
+import { HandCameraControls } from '../src/models/anatomy/hand-camera-controls.tsx';
 import { SettingsPage } from '../src/settings/page.tsx';
 
 export async function checkCameraDevices() {

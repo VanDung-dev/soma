@@ -10,8 +10,10 @@
 | `crates/wasm` | Browser viewer bindings, WebGL rendering and GPU resources. Uses `renderer`. |
 | `apps/web/src/app.tsx`, `apps/web/src/pages/` | Application routing, module navigation and desktop window controls. |
 | `apps/web/src/home/`, `apps/web/src/settings/` | Home and settings pages. |
-| `apps/web/src/anatomy/` | Anatomy workspace, hand camera and reference panels. |
-| `apps/web/src/radiology/` | Radiology workspace, scan regions, slice and projection controls. |
+| `apps/web/src/models/` | Shared parent for model-based modules. |
+| `apps/web/src/models/shared/` | Shared model workspace shell and panel, catalog, and startup styles. |
+| `apps/web/src/models/anatomy/` | Anatomy module entry, routing, model viewer, hand camera, reference panels and anatomy styles. |
+| `apps/web/src/models/radiology/` | Radiology workspace, scan regions, slice and projection controls. |
 | `apps/web/src/study/` | Unified Study page and routing for both document types. |
 | `apps/web/src/study/library/` | Combined library, search, document-type filters and import controls. |
 | `apps/web/src/study/lessons/` | Lesson editor, player and reading progress. |

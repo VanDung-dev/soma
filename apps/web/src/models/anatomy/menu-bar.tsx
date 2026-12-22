@@ -1,7 +1,7 @@
-import { useLanguage } from "../shared/i18n";
-import { LineIcon } from "../shared/ui/icons";
-import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
-import { WorkspaceMenu } from "../shared/ui/workspace-layout";
+import { useLanguage } from "../../shared/i18n";
+import { LineIcon } from "../../shared/ui/icons";
+import { shortcutLabels, useShortcutBindings } from "../../shared/keyboard/shortcuts";
+import { WorkspaceMenu } from "../../shared/ui/workspace-layout";
 import type { ReactNode, RefObject } from "react";
 
 export function MenuBar({ ref, disabled, canGoBack, canGoForward, onBack, onForward, cameraEnabled, cameraActive, onCameraChange,

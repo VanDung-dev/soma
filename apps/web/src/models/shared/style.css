@@ -1,0 +1,34 @@
+.information-panel, .catalog-panel { top: var(--panel-top); bottom: var(--panel-inset); overflow-y: auto; scrollbar-gutter: stable; border: 0; }
+.catalog-panel { left: var(--panel-inset); width: var(--workspace-left-width); overflow: hidden; scrollbar-gutter: auto; --panel-offset: calc(-100% - var(--panel-inset)) 0; }
+.information-panel {
+  --information-width: var(--workspace-right-width);
+  /* Keep 180px for controls and 12px clearance on each side of the 3D area. */
+  --information-width-limit: calc(100% - var(--workspace-left-width) - 2 * var(--panel-inset) - 204px);
+  right: var(--panel-inset);
+  width: var(--information-width);
+  overflow: visible;
+  scrollbar-gutter: auto;
+  --panel-offset: calc(100% + var(--panel-inset)) 0;
+}
+.information-panel-body { display: flex; flex: 1; flex-direction: column; gap: var(--panel-padding); min-height: 0; overflow: hidden; }
+.information-width-toggle { position: absolute; z-index: 1; top: 50%; left: 0; display: grid; translate: calc(-100% + 1px) -50%; }
+.information-heading { position: relative; flex-shrink: 0; padding: var(--panel-padding); border-radius: var(--inner-radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.information-heading h2 { min-width: 0; padding: 3px 5px; }
+.information-heading .international-name { padding: 5px; }
+.information-details { flex-shrink: 0; font-size: 14px; line-height: 1.8; }
+.information-details:empty { display: none; }
+.information-details p { margin: 0; }
+.information-overview { padding: 5px; }
+.information-details p + p { margin-top: 4px; }
+.information-panel h2 { margin: 0; font: 20px/1.2 var(--font-ui); overflow-wrap: anywhere; }
+.international-name { color: var(--muted); font-size: 13px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.collection-names { color: var(--muted); overflow-wrap: anywhere; }
+#workspace { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+.tree-actions > button { min-height: 28px; height: 28px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--muted-dark); font-size: 12px; white-space: nowrap; }
+.tree-actions > button:hover { background: var(--accent-hover); }
+.tree-actions { display: flex; align-items: center; gap: 8px; padding: calc(var(--panel-gap) / 2) 0; }
+.startup { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; align-items: center; justify-content: center; text-align: center; }
+.startup button { min-height: 28px; padding: 6px 16px; border: 1px solid var(--accent); border-radius: var(--inner-radius); background: transparent; color: var(--accent); font-size: 12px; }
+@media not all and (min-width: 1141px) {
+  .information-panel { --information-width-limit: var(--workspace-compact-right-limit); }
+}

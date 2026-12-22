@@ -1,6 +1,6 @@
-import type { Viewport } from "../shared/viewer/contracts";
-import { normalizeViewport } from "../shared/viewer/layout";
-import { desktopPanelQuery } from "../shared/ui/use-workspace-panels";
+import type { Viewport } from "../../shared/viewer/contracts";
+import { normalizeViewport } from "../../shared/viewer/layout";
+import { desktopPanelQuery } from "../../shared/ui/use-workspace-panels";
 
 export function measureViewport(elements: {
   host: HTMLElement; frame: HTMLElement; menu: HTMLElement; catalog: HTMLElement; information: HTMLElement; hud: HTMLElement;

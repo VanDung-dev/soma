@@ -30,46 +30,8 @@
   .anatomy-title-full { display: none; }
   .anatomy-title-compact { display: inline; }
 }
-.information-panel, .catalog-panel { position: absolute; z-index: 3; top: calc(var(--panel-inset) + var(--menu-height) + var(--panel-gap)); bottom: var(--panel-inset); min-width: 0; overflow-y: auto; scrollbar-gutter: stable; padding: var(--panel-padding); border: 0; transition: translate .24s cubic-bezier(.22,1,.36,1), opacity .24s ease, display .24s allow-discrete, width .32s cubic-bezier(.22,1,.36,1), box-shadow .32s ease; }
-.catalog-panel { left: var(--panel-inset); width: var(--workspace-left-width); padding: var(--panel-padding); display: flex; flex-direction: column; overflow: hidden; scrollbar-gutter: auto; }
-.information-panel {
-  --information-width: var(--workspace-right-width);
-  /* Keep 180px for controls and 12px clearance on each side of the 3D area. */
-  --information-width-limit: calc(100% - var(--workspace-left-width) - 2 * var(--panel-inset) - 204px);
-  position: absolute;
-  right: var(--panel-inset);
-  width: var(--information-width);
-  display: flex;
-  flex-direction: column;
-  overflow: visible;
-  padding: var(--panel-padding);
-  scrollbar-gutter: auto;
-}
-.information-panel-body { display: flex; flex: 1; flex-direction: column; gap: var(--panel-padding); min-height: 0; overflow: hidden; }
-.information-width-toggle { position: absolute; z-index: 1; top: 50%; left: 0; display: grid; translate: calc(-100% + 1px) -50%; }
-.information-heading { position: relative; flex-shrink: 0; padding: var(--panel-padding); border-radius: var(--inner-radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.information-heading h2, .information-heading .international-name { padding: 5px; }
-.information-details { flex-shrink: 0; font-size: 14px; line-height: 1.8; }
-.information-details:empty { display: none; }
-.information-details p { margin: 0; }
-.information-overview { padding: 5px; }
-.information-details p + p { margin-top: 4px; }
-.information-panel h2 { margin: 0; font: 20px/1.2 var(--font-ui); overflow-wrap: anywhere; }
-.latin-name { color: var(--accent); font-style: italic; }
-.international-name { color: var(--muted); font-size: 13px; margin: 4px 0 0; overflow-wrap: anywhere; }
-.collection-names { color: var(--muted); overflow-wrap: anywhere; }
-.wikipedia-reader a, .model-credit a { color: var(--accent); text-underline-offset: 3px; }
-.model-credit a { display: block; width: fit-content; min-height: 28px; padding: 4px; }
-.model-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex-shrink: 0; border-top: 1px solid var(--line); margin-top: auto; padding-top: 6px; color: var(--muted); font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
-.credit-sources { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
-.credit-sources > a { min-width: 0; }
-#workspace { position: absolute; inset: 0; min-width: 0; min-height: 0; }
+.wikipedia-reader a { color: var(--accent); text-underline-offset: 3px; }
 .anatomy-space { position: absolute; inset: 0; overflow: hidden; }
-.tree-actions > button { min-height: 28px; height: 28px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--muted-dark); font-size: 12px; white-space: nowrap; }
-.tree-actions > button:hover { background: var(--accent-hover); }
-.tree-actions { display: flex; align-items: center; gap: 8px; padding: calc(var(--panel-gap) / 2) 0; }
-.startup { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; align-items: center; justify-content: center; text-align: center; }
-.startup button { min-height: 28px; padding: 6px 16px; border: 1px solid var(--accent); border-radius: var(--inner-radius); background: transparent; color: var(--accent); font-size: 12px; }
 
 .wikipedia-reader { display: flex; flex-direction: column; flex: 1 0 auto; gap: 8px; font-size: 13px; line-height: 1.7; }
 .wikipedia-reader > p { margin: 0; }
@@ -89,29 +51,13 @@
 .information-panel.reader-expanded { z-index: 5; width: clamp(var(--information-width), calc(2 * var(--information-width)), var(--information-width-limit)); background: var(--panel-bg); box-shadow: 0 28px 80px rgba(var(--shadow-rgb),.24), 0 4px 16px rgba(var(--shadow-rgb),.08); }
 .reader-expanded .wikipedia-reader { animation: reader-reveal .32s ease-out; }
 .reader-expanded .wikipedia-article { min-height: clamp(120px, calc(var(--scaled-viewport-height) - 500px), 360px); }
-.information-heading h2 { min-width: 0; }
 .information-panel:not(.reader-expanded) .information-content { gap: 8px; }
 .information-panel:not(.reader-expanded) .wikipedia-reader { flex: 1 1 0; min-height: 120px; }
 .information-panel:not(.reader-expanded) .wikipedia-article { min-height: 0; }
 .information-panel:not(.reader-expanded) .reader-actions { flex-shrink: 0; gap: 6px; }
 @keyframes reader-reveal { from { opacity: .5; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .information-panel, .catalog-panel { transition: none; }
   .reader-expanded .wikipedia-reader { animation: none; }
   .wikipedia-skeleton::after { animation: none; display: none; }
 }
-.catalog-panel { --sidebar-offset: calc(-100% - var(--panel-inset)); }
-.information-panel { --sidebar-offset: calc(100% + var(--panel-inset)); }
-@starting-style {
-  .catalog-panel, .information-panel { opacity: 0; translate: var(--sidebar-offset) 0; }
-}
-.study-shell :is(.catalog-panel, .information-panel, .hand-camera)[hidden] { display: none; }
-@media (min-width: 1141px) {
-  .catalog-panel[data-collapsed="true"], .information-panel[data-collapsed="true"] { display: none; opacity: 0; translate: var(--sidebar-offset) 0; pointer-events: none; }
-}
-@media not all and (min-width: 1141px) {
-  .catalog-panel, .information-panel { display: none; }
-  .information-panel { --information-width-limit: var(--workspace-compact-right-limit); }
-  .catalog-panel[data-open="false"], .information-panel[data-open="false"] { opacity: 0; translate: var(--sidebar-offset) 0; pointer-events: none; }
-  .catalog-panel[data-open="true"], .information-panel[data-open="true"] { display: flex; }
-}
+.anatomy-workspace .hand-camera[hidden] { display: none; }

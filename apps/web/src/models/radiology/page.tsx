@@ -1,11 +1,12 @@
 import { useRef, useState, type KeyboardEvent } from "react";
-import { useCatalog } from "../shared/catalog/use-catalog";
-import { translateMessage, useLanguage, type MessageKey } from "../shared/i18n";
-import { SidebarToggle, WorkspaceLayout, WorkspaceMenu } from "../shared/ui/workspace-layout";
-import { useWorkspacePanels } from "../shared/ui/use-workspace-panels";
-import { SettingsOptions, SettingsSwitch } from "../shared/ui/controls";
-import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../shared/viewer/contracts";
-import { ViewerRangeControl } from "../shared/viewer/range-control";
+import { useCatalog } from "../../shared/catalog/use-catalog";
+import { translateMessage, useLanguage, type MessageKey } from "../../shared/i18n";
+import { SidebarToggle, WorkspaceMenu } from "../../shared/ui/workspace-layout";
+import { useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { SettingsOptions, SettingsSwitch } from "../../shared/ui/controls";
+import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../../shared/viewer/contracts";
+import { ViewerRangeControl } from "../../shared/viewer/range-control";
+import { ModelWorkspace } from "../shared/workspace";
 import { RadiologyModel, type RadiologyControls } from "./model";
 import { initialRadiologyRegion, radiologyRegions, type RadiologyRegion } from "./regions";
 import "./style.css";
@@ -73,7 +74,7 @@ export function RadiologyPage() {
     label={t("radiology.slicePosition")} value={position} disabled={!slice}
     onChange={position => controls.current?.({ kind: "position", position })} />;
 
-  return <WorkspaceLayout className="radiology-workspace" data-regions={regionsOpen} data-scan={scanOpen}>
+  return <ModelWorkspace className="radiology-workspace" data-regions={regionsOpen} data-scan={scanOpen}>
     <WorkspaceMenu
       navigation={<SidebarToggle ref={regionToggle} controls="radiology-tools-panel" expanded={regionsOpen}
         name={t("radiology.scanTargets")} onToggle={() => togglePanel("regions")} />}
@@ -81,7 +82,7 @@ export function RadiologyPage() {
       actions={<SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
         name={imageLabel} onToggle={() => togglePanel("scan")} />} />
 
-    <main className="radiology-stage" aria-labelledby="radiology-study-title">
+    <main id="workspace" tabIndex={-1} className="radiology-stage" aria-labelledby="radiology-study-title">
       {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} positionControl={positionControl} />
         : <div className="model-focus-frame radiology-focus-frame">
           <div className="model-hud">
@@ -93,7 +94,7 @@ export function RadiologyPage() {
         </div>}
     </main>
 
-    <aside id="radiology-tools-panel" className="radiology-panel radiology-tools-panel workspace-panel-surface" hidden={!regionsOpen}
+    <aside id="radiology-tools-panel" className="workspace-side-panel workspace-panel-surface radiology-tools-panel" hidden={!regionsOpen}
       aria-labelledby="radiology-region-title" onKeyDown={event => dismissPanel(event, "regions")}>
       <header className="catalog-heading"><h2 id="radiology-region-title">{t("radiology.scanTargets")}</h2></header>
       <div className="catalog-tree radiology-region-list" aria-labelledby="radiology-region-title">
@@ -135,7 +136,7 @@ export function RadiologyPage() {
       </div>
     </aside>
 
-    <aside id="radiology-scan-panel" className="radiology-panel radiology-scan-panel workspace-panel-surface" hidden={!scanOpen}
+    <aside id="radiology-scan-panel" className="workspace-side-panel workspace-panel-surface radiology-scan-panel" hidden={!scanOpen}
       aria-labelledby="radiology-image-title" onKeyDown={event => dismissPanel(event, "scan")}>
       <header className="catalog-heading"><h2 id="radiology-image-title">{imageLabel}</h2></header>
       <div className="radiology-scan-area">
@@ -172,5 +173,5 @@ export function RadiologyPage() {
         </div>
       </section>
     </aside>
-  </WorkspaceLayout>;
+  </ModelWorkspace>;
 }

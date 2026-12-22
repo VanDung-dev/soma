@@ -1,33 +1,33 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { Catalog } from "../shared/catalog/types";
-import { StructureTree } from "../shared/catalog/structure-tree";
-import { StructureSearch, useStructureSearch } from "../shared/catalog/structure-search";
-import { useCameraKeys } from "../shared/keyboard/use-camera-keys";
+import type { Catalog } from "../../shared/catalog/types";
+import { StructureTree } from "../../shared/catalog/structure-tree";
+import { StructureSearch, useStructureSearch } from "../../shared/catalog/structure-search";
+import { useCameraKeys } from "../../shared/keyboard/use-camera-keys";
 import { MenuBar } from "./menu-bar";
-import { ViewerOrientation } from "../shared/viewer/orientation-axes";
-import { ExplodeControls } from "../shared/viewer/explode-controls";
+import { ViewerOrientation } from "../../shared/viewer/orientation-axes";
+import { ExplodeControls } from "../../shared/viewer/explode-controls";
 import { HandCameraControls } from "./hand-camera-controls";
-import { CameraDevicesContext, useCameraDevices } from "../shared/camera-devices";
+import { CameraDevicesContext, useCameraDevices } from "../../shared/camera-devices";
 import { WikipediaReader } from "./wikipedia-reader";
 import { OpenStaxLink, OpenStaxReading } from "./openstax-reference";
-import { useLanguage } from "../shared/i18n";
-import { LineIcon } from "../shared/ui/icons";
-import { canReadStructure } from "../shared/viewer/session";
-import { useViewerSession } from "../shared/viewer/use-viewer-session";
-import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../shared/viewer/viewer-status";
-import type { ViewerHold } from "../shared/viewer/contracts";
+import { useLanguage } from "../../shared/i18n";
+import { LineIcon } from "../../shared/ui/icons";
+import { canReadStructure } from "../../shared/viewer/session";
+import { useViewerSession } from "../../shared/viewer/use-viewer-session";
+import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../../shared/viewer/viewer-status";
+import type { ViewerHold } from "../../shared/viewer/contracts";
 import { measureViewport } from "./layout";
-import { useWorkspacePanels } from "../shared/ui/use-workspace-panels";
-import { SidebarToggle } from "../shared/ui/workspace-layout";
-import { shortcutAction } from "../shared/keyboard/shortcuts";
-import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./study/storage";
+import { useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { SidebarToggle } from "../../shared/ui/workspace-layout";
+import { shortcutAction } from "../../shared/keyboard/shortcuts";
+import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./storage";
 
 export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const { language, t } = useLanguage();
   const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
-  const { compactPanel: panel, setCompactPanel: setPanel, collapsedPanels, togglePanel, isOpen } = useWorkspacePanels<"catalog" | "information">(null);
+  const { setCompactPanel, togglePanel, isOpen } = useWorkspacePanels<"catalog" | "information">(null);
   const [query, setQuery] = useState("");
   const [handCameraEnabled, setHandCameraEnabled] = useState(false);
   const [handCameraActive, setHandCameraActive] = useState(false);
@@ -142,8 +142,8 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
 
   const focusStructures = useCallback((ids: string[], focusTarget?: string) => {
     if (!session.focus(ids, focusTarget)) return;
-    setPanel(null);
-  }, [session]);
+    setCompactPanel(null);
+  }, [session, setCompactPanel]);
   const selectedPart = useMemo(() => catalog.detail(readingId), [catalog, readingId, structureIds]);
   const snapPart = useMemo(() => catalog.detail(snapTarget), [catalog, snapTarget, structureIds]);
   const canReadReference = !!selectedPart && canReadStructure(state, readingId);
@@ -165,7 +165,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
         catalogToggle={panelToggle("catalog", t("catalog.heading"))} informationToggle={panelToggle("information", t("information.panel.label"))}
         cameraEnabled={handCameraEnabled} cameraActive={handCameraActive || cameras.accessActive} onCameraChange={setHandCameraEnabled}
         cameraAccessPending={cameras.requesting} onBack={session.back} onForward={session.forward} />
-      <aside id={catalogId} ref={catalogPanel} className="catalog-panel" data-open={panel === "catalog"} data-collapsed={collapsedPanels.has("catalog")} aria-label={t("catalog.navigation.label")}>
+      <aside id={catalogId} ref={catalogPanel} className="workspace-side-panel workspace-panel-surface catalog-panel" hidden={!isOpen("catalog")} aria-label={t("catalog.navigation.label")}>
         <div className="catalog-heading"><h2>{t("catalog.heading")}</h2><span>{t("catalog.systemCount", { count: catalog.groupCount })}</span></div>
         <div className="tree-actions">
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, true)}>{t("catalog.showAll")}</button>
@@ -204,7 +204,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
           </div>
         </section>
       </main>
-      <aside id={informationId} ref={informationPanel} className={`information-panel${readerExpanded ? " reader-expanded" : ""}`} data-open={panel === "information"} data-collapsed={collapsedPanels.has("information")} aria-label={t("information.panel.label")}>
+      <aside id={informationId} ref={informationPanel} className={`workspace-side-panel workspace-panel-surface information-panel${readerExpanded ? " reader-expanded" : ""}`} hidden={!isOpen("information")} aria-label={t("information.panel.label")}>
         <button type="button" className="panel-edge-toggle information-width-toggle" aria-expanded={readerExpanded} aria-controls={informationId}
           aria-label={readerToggleLabel} title={readerToggleLabel} onClick={session.toggleReader}>
           <LineIcon name="chevron-wide-right" size={24} />

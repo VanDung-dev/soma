@@ -11,7 +11,7 @@ test('Wikipedia reader opens mapped articles and leaves unmapped structures expl
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
     await initCatalogWasm(server);
-    const { WikipediaReader, wikipediaReference } = await server.ssrLoadModule('/src/anatomy/wikipedia-reader.tsx');
+    const { WikipediaReader, wikipediaReference } = await server.ssrLoadModule('/src/models/anatomy/wikipedia-reader.tsx');
     for (const [name, article] of Object.entries(references.articles)) {
       assert.equal(wikipediaReference(name).url, article.url);
       const url = new URL(article.url);
