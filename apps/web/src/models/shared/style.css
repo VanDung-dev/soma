@@ -26,7 +26,8 @@
 #workspace { position: absolute; inset: 0; min-width: 0; min-height: 0; }
 .tree-actions > button { min-height: 28px; height: 28px; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--muted-dark); font-size: 12px; white-space: nowrap; }
 .tree-actions > button:hover { background: var(--accent-hover); }
-.tree-actions { display: flex; align-items: center; gap: 8px; padding: calc(var(--panel-gap) / 2) 0; }
+.tree-actions { display: flex; align-items: center; gap: 8px; }
+.catalog-panel .structure-search { margin: 0; }
 .startup { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: auto; align-items: center; justify-content: center; text-align: center; }
 .startup button { min-height: 28px; padding: 6px 16px; border: 1px solid var(--accent); border-radius: var(--inner-radius); background: transparent; color: var(--accent); font-size: 12px; }
 @media not all and (min-width: 1141px) {
