@@ -15,7 +15,7 @@ export type CameraPose = {
 
 export type SceneView = { camera: CameraPose; explosion: number };
 
-export type SlicePlane = "axial" | "coronal" | "sagittal";
+export type SlicePlane = "axial" | "axial-inferior" | "coronal" | "coronal-posterior" | "sagittal" | "sagittal-right";
 export type ImagingTechnique = "ct" | "mri" | "angiography" | "radiograph" | "mammogram";
 export type AxialTissueIds = { bone: string[]; vascular: string[]; lung: string[]; fluid: string[] };
 export type AxialRegionLimits = { min?: [number | null, number | null, number | null]; max?: [number | null, number | null, number | null]; clip?: [number, number, number, number] };

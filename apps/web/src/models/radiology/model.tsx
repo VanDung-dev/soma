@@ -11,12 +11,12 @@ import { initialRadiologyRegion } from "./regions";
 
 export type RadiologyControls = (command: AxialCommand) => boolean;
 
-export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionControl }: {
+export function RadiologyModel({ catalog, capture, ref, onSnapshot, hudControls }: {
   catalog: Catalog;
   capture: RefObject<HTMLCanvasElement | null>;
   ref: Ref<RadiologyControls>;
   onSnapshot: (snapshot: AxialSnapshot) => void;
-  positionControl: ReactNode;
+  hudControls: ReactNode;
 }) {
   const { t } = useLanguage();
   const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
@@ -99,7 +99,7 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, positionCont
       <div className="model-hud">
         {(state.error || busy) && <ViewerStatusNotice state={state} totalSystems={modelIds.length} />}
         {scene === "failed" && !state.error && <p className="model-status model-error" role="alert">{t("viewer.error.process")}</p>}
-        {positionControl}
+        {hudControls}
       </div>
     </div>
   </>;
