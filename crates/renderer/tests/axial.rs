@@ -88,9 +88,17 @@ fn anatomical_planes_cut_and_project_the_same_asymmetric_structure() {
         triangles: box_mesh([0.5, 1.1], [0.4, 1.0], [0.8, 1.4]),
     }];
     for (plane, level, point, mirrored) in [
-        (SlicePlane::Axial, 0.7, [0.68, 0.25], [0.32, 0.25]),
+        (SlicePlane::Axial, 0.7, [0.32, 0.25], [0.68, 0.25]),
+        (SlicePlane::AxialInferior, 0.7, [0.68, 0.25], [0.32, 0.25]),
         (SlicePlane::Coronal, 1.1, [0.68, 0.34], [0.68, 0.66]),
+        (
+            SlicePlane::CoronalPosterior,
+            1.1,
+            [0.32, 0.34],
+            [0.32, 0.66],
+        ),
         (SlicePlane::Sagittal, -0.8, [0.25, 0.34], [0.75, 0.34]),
+        (SlicePlane::SagittalRight, -0.8, [0.75, 0.34], [0.25, 0.34]),
     ] {
         let frame = AxialFrame::for_plane(bounds, plane);
         let image = AxialImage::render(80, frame, level, &surfaces);
@@ -128,15 +136,15 @@ fn projection_distinguishes_tissue_contrast_and_respects_the_same_cutting_plane(
     let cut = projection.render(ImagingTechnique::Radiograph, &surfaces, Some(0.0));
     let angiogram = projection.render(ImagingTechnique::Angiography, &surfaces, None);
     let mammogram = projection.render(ImagingTechnique::Mammogram, &surfaces, None);
-    let soft_pixel = 40 * 80 + 24;
-    let vessel_pixel = 40 * 80 + 56;
-    assert_eq!(radiograph.pick(0.3, 0.5), Some(0));
-    assert_eq!(radiograph.pick(0.7, 0.5), Some(1));
+    let soft_pixel = 40 * 80 + 55;
+    let vessel_pixel = 40 * 80 + 23;
+    assert_eq!(radiograph.pick(0.7, 0.5), Some(0));
+    assert_eq!(radiograph.pick(0.3, 0.5), Some(1));
     assert!(cut.tones().unwrap()[soft_pixel] < radiograph.tones().unwrap()[soft_pixel]);
     assert!(mammogram.tones().unwrap()[soft_pixel] > radiograph.tones().unwrap()[soft_pixel]);
     assert!(angiogram.tones().unwrap()[vessel_pixel] > angiogram.tones().unwrap()[soft_pixel]);
-    assert_eq!(angiogram.pick(0.3, 0.5), None);
-    assert_eq!(angiogram.pick(0.7, 0.5), Some(1));
+    assert_eq!(angiogram.pick(0.7, 0.5), None);
+    assert_eq!(angiogram.pick(0.3, 0.5), Some(1));
     assert_eq!(angiogram.largest_markers(16), vec![1]);
     assert_ne!(
         ImagingTechnique::Ct.slice_tone(&surfaces[0]),
@@ -180,9 +188,9 @@ fn region_limits_crop_slices_projections_and_boundary_faces() {
 
     let axial = AxialFrame::for_plane(region, SlicePlane::Axial);
     let face = AxialImage::render(100, axial, region.min.y, &surfaces);
-    assert_eq!(face.pick(0.60, 0.50), Some(0));
+    assert_eq!(face.pick(0.40, 0.50), Some(0));
     assert_eq!(
-        AxialImage::render(100, axial, -0.6, &surfaces).pick(0.60, 0.50),
+        AxialImage::render(100, axial, -0.6, &surfaces).pick(0.40, 0.50),
         None
     );
     let projected = AxialProjection::new(100, axial, &surfaces).render(
@@ -190,7 +198,7 @@ fn region_limits_crop_slices_projections_and_boundary_faces() {
         &surfaces,
         None,
     );
-    let pixel = 50 * 100 + 60;
+    let pixel = 50 * 100 + 50;
     let uncropped = AxialProjection::new(100, AxialFrame::new(source), &surfaces).render(
         ImagingTechnique::Radiograph,
         &surfaces,
@@ -213,7 +221,7 @@ fn slice_camera_and_projection_keep_the_same_side_and_orientation() {
         min: [-2.0; 3].into(),
         max: [2.0; 3].into(),
     };
-    for plane in [SlicePlane::Axial, SlicePlane::Coronal, SlicePlane::Sagittal] {
+    for plane in SlicePlane::ALL {
         let frame = AxialFrame::for_plane(bounds, plane);
         let [horizontal, vertical, _] = frame.basis();
         let normal = frame.view_normal();
@@ -233,16 +241,17 @@ fn slice_camera_and_projection_keep_the_same_side_and_orientation() {
         let image = projection.render(ImagingTechnique::Radiograph, &surfaces, Some(0.0));
         assert_eq!(image.pick(0.5, 0.5), Some(1), "{plane:?}");
 
-        let camera = Camera::layout_oriented(
-            bounds,
-            1.0,
-            [0.0, 0.0, 1.0, 1.0],
-            normal.x.atan2(normal.z),
-            normal.y.asin(),
-        )
-        .unwrap();
+        let (yaw, pitch) = frame.camera_angles();
+        let camera =
+            Camera::layout_oriented(bounds, 1.0, [0.0, 0.0, 1.0, 1.0], yaw, pitch).unwrap();
         let project = camera.screen_projection();
         let center = project(glam::Vec3::ZERO).unwrap();
+        let eye = glam::Vec3::new(
+            yaw.sin() * pitch.cos(),
+            pitch.sin(),
+            yaw.cos() * pitch.cos(),
+        );
+        assert!(eye.dot(normal) > 0.999, "{plane:?}");
         assert!(project(horizontal).unwrap()[0] > center[0], "{plane:?}");
         assert!(project(vertical).unwrap()[1] < center[1], "{plane:?}");
     }
@@ -320,16 +329,16 @@ fn region_sections_and_projections_preserve_full_body_structure_indices() {
     let candidates = || [1, 2].into_iter().map(|index| (index, &surfaces[index]));
     let section = AxialSection::from_surfaces(frame, 0.0, candidates());
     let image = AxialImage::from_section(100, frame, &section, surfaces.len());
-    assert_eq!(image.pick(0.3, 0.5), Some(1));
-    assert_eq!(image.pick(0.7, 0.5), Some(2));
+    assert_eq!(image.pick(0.7, 0.5), Some(1));
+    assert_eq!(image.pick(0.3, 0.5), Some(2));
     assert_eq!(image.markers()[0], None);
     let projection = AxialProjection::from_surfaces(100, frame, candidates()).render(
         ImagingTechnique::Radiograph,
         &surfaces,
         None,
     );
-    assert_eq!(projection.pick(0.3, 0.5), Some(1));
-    assert_eq!(projection.pick(0.7, 0.5), Some(2));
+    assert_eq!(projection.pick(0.7, 0.5), Some(1));
+    assert_eq!(projection.pick(0.3, 0.5), Some(2));
     assert_eq!(projection.markers()[0], None);
 }
 
@@ -353,15 +362,15 @@ fn oblique_region_limits_clip_the_image_projection_and_boundary_cap() {
     }];
     let frame = AxialFrame::for_region(bounds, SlicePlane::Axial, Some(clip));
     let image = AxialImage::render(100, frame, -0.2, &surfaces);
-    assert_eq!(image.pick(0.25, 0.5), Some(0));
-    assert_eq!(image.pick(0.75, 0.5), None);
+    assert_eq!(image.pick(0.75, 0.5), Some(0));
+    assert_eq!(image.pick(0.25, 0.5), None);
     let projection = AxialProjection::new(100, frame, &surfaces).render(
         ImagingTechnique::Radiograph,
         &surfaces,
         None,
     );
-    assert_eq!(projection.pick(0.25, 0.5), Some(0));
-    assert_eq!(projection.pick(0.75, 0.5), None);
+    assert_eq!(projection.pick(0.75, 0.5), Some(0));
+    assert_eq!(projection.pick(0.25, 0.5), None);
     let boundary = AxialFrame::for_boundary(bounds, clip);
     let section = AxialSection::new(boundary, clip[3], &surfaces);
     assert!(!section.patches().is_empty());

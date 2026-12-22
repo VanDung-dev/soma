@@ -3,12 +3,15 @@ use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum SlicePlane {
     #[default]
     Axial,
+    AxialInferior,
     Coronal,
+    CoronalPosterior,
     Sagittal,
+    SagittalRight,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
@@ -53,11 +56,23 @@ pub enum TissueKind {
 }
 
 impl SlicePlane {
+    pub const ALL: [Self; 6] = [
+        Self::Axial,
+        Self::AxialInferior,
+        Self::Coronal,
+        Self::CoronalPosterior,
+        Self::Sagittal,
+        Self::SagittalRight,
+    ];
+
     pub fn basis(self) -> [Vec3; 3] {
         match self {
-            Self::Axial => [Vec3::X, Vec3::Z, Vec3::Y],
+            Self::Axial => [Vec3::NEG_X, Vec3::Z, Vec3::Y],
+            Self::AxialInferior => [Vec3::X, Vec3::Z, Vec3::Y],
             Self::Coronal => [Vec3::X, Vec3::Y, Vec3::Z],
+            Self::CoronalPosterior => [Vec3::NEG_X, Vec3::Y, Vec3::Z],
             Self::Sagittal => [Vec3::NEG_Z, Vec3::Y, Vec3::NEG_X],
+            Self::SagittalRight => [Vec3::Z, Vec3::Y, Vec3::NEG_X],
         }
     }
 }
@@ -122,6 +137,8 @@ pub struct AxialFrame {
     pub edges: [f32; 4],
     bounds: Bounds,
     basis: [Vec3; 3],
+    view: Vec3,
+    plane: Option<SlicePlane>,
     region_clip: Option<[f32; 4]>,
     start: f32,
     end: f32,
@@ -137,7 +154,9 @@ impl AxialFrame {
     }
 
     pub fn for_region(bounds: Bounds, plane: SlicePlane, region_clip: Option<[f32; 4]>) -> Self {
-        Self::from_basis(bounds, plane.basis(), region_clip)
+        let basis = plane.basis();
+        let view = basis[0].cross(basis[1]);
+        Self::from_basis(bounds, basis, view, Some(plane), region_clip)
     }
 
     pub fn for_boundary(bounds: Bounds, clip: [f32; 4]) -> Self {
@@ -149,10 +168,17 @@ impl AxialFrame {
         };
         let vertical = normal.cross(reference).normalize();
         let horizontal = vertical.cross(normal).normalize();
-        Self::from_basis(bounds, [horizontal, vertical, normal], Some(clip))
+        let basis = [horizontal, vertical, normal];
+        Self::from_basis(bounds, basis, horizontal.cross(vertical), None, Some(clip))
     }
 
-    fn from_basis(bounds: Bounds, basis: [Vec3; 3], region_clip: Option<[f32; 4]>) -> Self {
+    fn from_basis(
+        bounds: Bounds,
+        basis: [Vec3; 3],
+        view: Vec3,
+        plane: Option<SlicePlane>,
+        region_clip: Option<[f32; 4]>,
+    ) -> Self {
         let center = bounds.center();
         let size = bounds.max - bounds.min;
         let [horizontal, vertical, normal] = basis;
@@ -169,6 +195,8 @@ impl AxialFrame {
             edges: [u - half, v - half, u + half, v + half],
             bounds,
             basis,
+            view,
+            plane,
             region_clip,
             start: far - inset,
             end: near + inset,
@@ -188,8 +216,23 @@ impl AxialFrame {
     }
 
     pub fn view_normal(self) -> Vec3 {
-        let [horizontal, vertical, _] = self.basis();
-        horizontal.cross(vertical)
+        self.view
+    }
+
+    pub fn camera_angles(self) -> (f32, f32) {
+        use std::f32::consts::{FRAC_PI_2, PI};
+        match self.plane {
+            Some(SlicePlane::Axial) => (PI, FRAC_PI_2),
+            Some(SlicePlane::AxialInferior) => (0.0, -FRAC_PI_2),
+            Some(SlicePlane::Coronal) => (0.0, 0.0),
+            Some(SlicePlane::CoronalPosterior) => (PI, 0.0),
+            Some(SlicePlane::Sagittal) => (FRAC_PI_2, 0.0),
+            Some(SlicePlane::SagittalRight) => (-FRAC_PI_2, 0.0),
+            None => {
+                let normal = self.view_normal();
+                (normal.x.atan2(normal.z), normal.y.asin())
+            }
+        }
     }
 
     pub fn clip_plane(self, level: f32) -> [f32; 4] {

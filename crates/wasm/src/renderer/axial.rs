@@ -509,8 +509,11 @@ impl AnatomyViewer {
     pub fn set_axial_plane(&mut self, plane: &str) -> Result<JsValue, JsValue> {
         let plane = match plane {
             "axial" => SlicePlane::Axial,
+            "axial-inferior" => SlicePlane::AxialInferior,
             "coronal" => SlicePlane::Coronal,
+            "coronal-posterior" => SlicePlane::CoronalPosterior,
             "sagittal" => SlicePlane::Sagittal,
+            "sagittal-right" => SlicePlane::SagittalRight,
             _ => return Err(js_error("Unknown anatomical plane")),
         };
         let capture = self.axial_capture_mut()?;
@@ -622,9 +625,7 @@ impl AnatomyViewer {
         let Some(bounds) = capture.bounds else {
             return Ok(None);
         };
-        let normal = AxialFrame::for_plane(bounds, capture.plane).view_normal();
-        let yaw = normal.x.atan2(normal.z);
-        let pitch = normal.y.asin();
+        let (yaw, pitch) = AxialFrame::for_plane(bounds, capture.plane).camera_angles();
         Camera::layout_oriented(bounds, self.camera.aspect, self.layout_frame, yaw, pitch)
             .map(Some)
             .map_err(js_error)
