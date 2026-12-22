@@ -56,6 +56,16 @@ struct HtmlContent {
     inside_media: Cell<bool>,
 }
 
+impl HtmlContent {
+    fn has_content(&self) -> bool {
+        has_text(&self.text.borrow()) || !self.images.borrow().is_empty() || self.has_media.get()
+    }
+
+    fn into_images(self) -> BTreeSet<String> {
+        self.images.into_inner()
+    }
+}
+
 impl TokenSink for HtmlContent {
     type Handle = ();
     fn process_token(&self, token: Token, _: u64) -> TokenSinkResult<()> {
@@ -154,10 +164,7 @@ fn localized_content(value: &Value, locale: &str) -> bool {
         .as_array()
         .is_some_and(|locales| locales.iter().any(|entry| entry.as_str() == Some(locale)))
     {
-        let content = html_content(text);
-        has_text(&content.text.borrow())
-            || !content.images.borrow().is_empty()
-            || content.has_media.get()
+        html_content(text).has_content()
     } else {
         has_text(text)
     }
@@ -697,11 +704,7 @@ pub fn image_paths(lesson: &Value) -> BTreeSet<String> {
             .flatten()
             .filter_map(Value::as_str)
         {
-            paths.extend(
-                html_content(text[locale].as_str().unwrap_or_default())
-                    .images
-                    .into_inner(),
-            );
+            paths.extend(html_content(text[locale].as_str().unwrap_or_default()).into_images());
         }
     }
     paths

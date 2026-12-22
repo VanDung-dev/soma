@@ -1,6 +1,5 @@
-use crate::axial::{
-    AxialFrame, AxialImage, AxialSurface, ImagingTechnique, TissueKind, pixel_edge,
-};
+use crate::axial::{AxialFrame, AxialSurface, ImagingTechnique, TissueKind, pixel_edge};
+use crate::image::AxialImage;
 use glam::{Vec2, Vec3};
 
 struct RaySpan {
@@ -28,7 +27,7 @@ impl AxialProjection {
         let mut rays = vec![Vec::new(); size * size];
         let mut touched = Vec::new();
         let mut spans = Vec::new();
-        let step = (frame.edges[2] - frame.edges[0]) / size.max(1) as f32;
+        let step = frame.plane_width() / size.max(1) as f32;
         let epsilon = (step * 0.001).max(f32::EPSILON);
         for (index, surface) in surfaces {
             for triangle in &surface.triangles {

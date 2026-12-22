@@ -83,7 +83,7 @@ fn pack(scene: Scene, overview: bool) -> Result<js_sys::Array, JsValue> {
     let framing = overview
         .then(|| Camera::new(scene.bounds).overview_framing(&scene.parts))
         .flatten();
-    let (mut packed, vertices, indices) = scene.pack().map_err(js_error)?;
+    let (mut packed, vertices, indices) = PackedScene::from_scene(scene).map_err(js_error)?;
     packed.overview_framing = framing;
     let result = js_sys::Array::new();
     result.push(&Float32Array::from(vertices.as_slice()));

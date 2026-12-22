@@ -20,7 +20,8 @@ fn worker_packing_preserves_geometry_and_validates_transfer_ranges() {
         base += (part.vertices.len() / 6) as u32;
     }
     let bounds = scene.bounds;
-    let (packed, transferred_vertices, transferred_indices) = scene.pack().unwrap();
+    let (packed, transferred_vertices, transferred_indices) =
+        PackedScene::from_scene(scene).unwrap();
     assert_eq!(transferred_vertices, vertices);
     assert_eq!(transferred_indices, indices);
     assert!(
