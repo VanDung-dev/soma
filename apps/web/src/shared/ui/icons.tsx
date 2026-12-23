@@ -36,7 +36,7 @@ const icons = {
   sunny,
 };
 
-export function LineIcon({ name, size = 14 }: { name: keyof typeof icons; size?: 14 | 16 | 18 | 24 }) {
+export function LineIcon({ name, size = 14 }: { name: keyof typeof icons; size?: 14 | 16 | 18 | 20 | 24 }) {
   return <span className="line-md-icon" style={{ width: size, height: size, flexBasis: size }} aria-hidden="true"
     dangerouslySetInnerHTML={{ __html: icons[name] }} />;
 }
