@@ -34,6 +34,26 @@ fn accepts_glb_and_brotli_model_paths_and_rejects_other_formats() {
 }
 
 #[test]
+fn content_addressed_archive_path_matches_the_catalog_checksum() {
+    let hash = "a".repeat(64);
+    let path = format!("models/z-anatomy/z-anatomy-{hash}.tar.br");
+    assert!(
+        changed(|v| {
+            v["targets"][0]["model"]["path"] = path.clone().into();
+            v["targets"][0]["model"]["sha256"] = hash.clone().into();
+        })
+        .is_ok()
+    );
+    assert!(matches!(
+        changed(|v| {
+            v["targets"][0]["model"]["path"] = path.into();
+            v["targets"][0]["model"]["sha256"] = "b".repeat(64).into();
+        }),
+        Err(CatalogError::InvalidModel(_))
+    ));
+}
+
+#[test]
 fn source_catalog_has_nine_roots_and_deep_navigation() {
     let catalog = Catalog::from_json(&catalog_json().unwrap()).unwrap();
     assert_eq!(catalog.groups.len(), 9);

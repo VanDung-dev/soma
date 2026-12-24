@@ -1,9 +1,10 @@
-use html5ever::tokenizer::{BufferQueue, StartTag, Token, TokenSink, TokenSinkResult, Tokenizer};
+use dom_query::Document;
 use serde::Serialize;
 use serde_json::Value;
-use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+mod camera;
+pub use camera::{CameraPose, SceneView};
 pub mod draft;
 pub mod editing;
 pub mod progress;
@@ -48,77 +49,107 @@ pub fn image_path(path: &str) -> bool {
         })
 }
 
-#[derive(Default)]
 struct HtmlContent {
-    text: RefCell<String>,
-    images: RefCell<BTreeSet<String>>,
-    has_media: Cell<bool>,
-    inside_media: Cell<bool>,
+    text: String,
+    images: BTreeSet<String>,
+    has_media: bool,
 }
 
 impl HtmlContent {
     fn has_content(&self) -> bool {
-        has_text(&self.text.borrow()) || !self.images.borrow().is_empty() || self.has_media.get()
+        has_text(&self.text) || !self.images.is_empty() || self.has_media
     }
 
     fn into_images(self) -> BTreeSet<String> {
-        self.images.into_inner()
+        self.images
     }
 }
 
-impl TokenSink for HtmlContent {
-    type Handle = ();
-    fn process_token(&self, token: Token, _: u64) -> TokenSinkResult<()> {
-        match token {
-            Token::CharacterTokens(text) => self.text.borrow_mut().push_str(&text),
-            Token::TagToken(tag) => {
-                let name = tag.name.as_ref();
-                if matches!(name, "video" | "audio") {
-                    self.inside_media.set(tag.kind == StartTag);
-                }
-                if tag.kind == StartTag
-                    && let Some(src) = tag
-                        .attrs
-                        .iter()
-                        .find(|attr| attr.name.local.as_ref() == "src")
-                {
-                    match name {
-                        "img" if image_path(&src.value) => {
-                            self.images.borrow_mut().insert(src.value.to_string());
-                        }
-                        "video" | "audio" | "source"
-                            if self.inside_media.get() && src.value.starts_with("https://") =>
-                        {
-                            self.has_media.set(true);
-                        }
-                        "iframe"
-                            if [
-                                "https://www.youtube.com/embed/",
-                                "https://www.youtube-nocookie.com/embed/",
-                                "https://player.vimeo.com/video/",
-                            ]
-                            .iter()
-                            .any(|prefix| src.value.starts_with(prefix)) =>
-                        {
-                            self.has_media.set(true);
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            _ => {}
+fn media_url(source: &str, iframe: bool) -> bool {
+    let Ok(url) = url::Url::parse(source) else {
+        return false;
+    };
+    if url.scheme() != "https" || !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    if !iframe {
+        return true;
+    }
+    if url.port().is_some() {
+        return false;
+    }
+    let valid_token = |value: &str| {
+        !value.is_empty()
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+    };
+    match url.host_str() {
+        Some("www.youtube.com" | "www.youtube-nocookie.com") => {
+            url.path().strip_prefix("/embed/").is_some_and(valid_token)
         }
-        TokenSinkResult::Continue
+        Some("player.vimeo.com") => url.path().strip_prefix("/video/").is_some_and(|path| {
+            let mut parts = path.split('/');
+            let id = parts.next().unwrap_or_default();
+            !id.is_empty()
+                && id.bytes().all(|byte| byte.is_ascii_digit())
+                && parts.next().is_none_or(valid_token)
+                && parts.next().is_none()
+        }),
+        _ => false,
     }
 }
 
 fn html_content(html: &str) -> HtmlContent {
-    let input = BufferQueue::default();
-    input.push_back(html.into());
-    let tokenizer = Tokenizer::new(HtmlContent::default(), Default::default());
-    let _ = tokenizer.feed(&input);
-    tokenizer.end();
-    tokenizer.sink
+    let doc = Document::fragment(html);
+    doc.select("annotation-xml, desc, foreignObject, head, math, mi, mn, mo, ms, mtext, noembed, noframes, noscript, plaintext, script, selectedcontent, style, svg, template, title, xmp").remove();
+    for element in doc.select("iframe, source, video, audio").nodes() {
+        let valid_src = element
+            .attr("src")
+            .is_some_and(|src| media_url(&src, element.has_name("iframe")));
+        if element.has_name("iframe") {
+            if !valid_src {
+                element.remove_from_parent();
+            }
+        } else if !valid_src {
+            element.remove_attr("src");
+        }
+    }
+    for source in doc.select("source").nodes() {
+        if source.attr("src").is_none()
+            || !source
+                .parent()
+                .is_some_and(|parent| parent.has_name("video") || parent.has_name("audio"))
+        {
+            source.remove_from_parent();
+        }
+    }
+    for media in doc.select("video, audio").nodes() {
+        if media.attr("src").is_none()
+            && !media
+                .children()
+                .iter()
+                .any(|child| child.has_name("source") && child.attr("src").is_some())
+        {
+            media.remove_from_parent();
+        }
+    }
+    let images = doc
+        .select("img")
+        .nodes()
+        .iter()
+        .filter_map(|image| {
+            image
+                .attr("src")
+                .filter(|path| image_path(path))
+                .map(|path| path.to_string())
+        })
+        .collect();
+    HtmlContent {
+        text: doc.text().to_string(),
+        images,
+        has_media: !doc.select("iframe, video, audio").is_empty(),
+    }
 }
 
 fn slug(value: &Value) -> bool {
@@ -170,43 +201,8 @@ fn localized_content(value: &Value, locale: &str) -> bool {
     }
 }
 
-fn finite(value: &Value, max: f64) -> bool {
-    value
-        .as_f64()
-        .is_some_and(|number| number.is_finite() && number.abs() <= max)
-}
-
-fn vector(value: &Value, length: usize, max: f64) -> bool {
-    value
-        .as_array()
-        .is_some_and(|items| items.len() == length && items.iter().all(|item| finite(item, max)))
-}
-
 fn view(value: &Value) -> bool {
-    value.as_object().is_some_and(|fields| {
-        fields
-            .keys()
-            .all(|key| matches!(key.as_str(), "camera" | "explosion"))
-    }) && value["camera"].as_object().is_some_and(|camera| {
-        camera.keys().all(|key| {
-            matches!(
-                key.as_str(),
-                "target" | "yaw" | "pitch" | "distance" | "pan"
-            )
-        })
-    }) && finite(&value["explosion"], 100.)
-        && value["explosion"].as_f64().unwrap_or(-1.) >= 0.
-        && vector(&value["camera"]["target"], 3, 1e12)
-        && vector(&value["camera"]["pan"], 2, 1e6)
-        && finite(&value["camera"]["yaw"], std::f32::consts::TAU as f64)
-        && finite(
-            &value["camera"]["pitch"],
-            std::f32::consts::FRAC_PI_2 as f64,
-        )
-        && finite(&value["camera"]["distance"], 1e12)
-        && value["camera"]["distance"]
-            .as_f64()
-            .is_some_and(|distance| distance as f32 > 0.)
+    serde_json::from_value::<SceneView>(value.clone()).is_ok_and(|view| view.validate().is_ok())
 }
 
 fn strings(value: &Value) -> bool {
@@ -708,78 +704,4 @@ pub fn image_paths(lesson: &Value) -> BTreeSet<String> {
         }
     }
     paths
-}
-
-pub fn validate_resources(lesson: &Value, paths: &HashSet<String>) -> Result<(), String> {
-    for path in image_paths(lesson) {
-        if !paths.contains(&path) {
-            return Err(format!("Missing lesson image: {path}"));
-        }
-    }
-    Ok(())
-}
-
-pub const LESSON_EXTENSION: &str = "somalesson";
-pub const QUIZ_EXTENSION: &str = "somaquiz";
-
-pub fn file_extension(lesson: &Value) -> &'static str {
-    if lesson["kind"] == "quiz" {
-        QUIZ_EXTENSION
-    } else {
-        LESSON_EXTENSION
-    }
-}
-
-pub fn filename(lesson: &Value, language: &str) -> String {
-    let primary = if language == "en" { "en" } else { "vi" };
-    let secondary = if primary == "vi" { "en" } else { "vi" };
-    let title = [primary, secondary]
-        .into_iter()
-        .filter_map(|locale| lesson["title"][locale].as_str())
-        .map(str::trim)
-        .find(|value| !value.is_empty())
-        .unwrap_or(match (file_extension(lesson), primary) {
-            (QUIZ_EXTENSION, "vi") => "Bộ đề chưa đặt tên",
-            (QUIZ_EXTENSION, _) => "Untitled quiz",
-            (_, "vi") => "Bài học chưa đặt tên",
-            _ => "Untitled lesson",
-        });
-    let mut name = String::new();
-    for ch in title.chars() {
-        let ch = if ch.is_control()
-            || "<>:\"/\\|?*".contains(ch)
-            || matches!(ch, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
-        {
-            '-'
-        } else {
-            ch
-        };
-        if name.len() + ch.len_utf8() > 180 {
-            break;
-        }
-        name.push(ch);
-    }
-    let mut name = name.trim_matches([' ', '.']).to_owned();
-    if name.is_empty() {
-        name = if file_extension(lesson) == QUIZ_EXTENSION {
-            "Quiz"
-        } else {
-            "Lesson"
-        }
-        .into();
-    }
-    let stem = name
-        .split('.')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_uppercase();
-    if matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || ["COM", "LPT"].iter().any(|prefix| {
-            stem.strip_prefix(prefix)
-                .is_some_and(|n| n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9'))
-        })
-    {
-        name.insert(0, '_');
-    }
-    format!("{name}.{}", file_extension(lesson))
 }

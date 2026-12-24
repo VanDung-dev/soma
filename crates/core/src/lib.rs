@@ -151,6 +151,16 @@ impl Catalog {
                         != model.structure_ids.len()
                     || !model.structure_ids.iter().all(|id| members.contains(id))
                     || !filename.is_some_and(|name| {
+                        let archive = name
+                            .strip_prefix("z-anatomy-")
+                            .and_then(|name| name.strip_suffix(".tar.br"));
+                        if let Some(hash) = archive {
+                            return hash.len() == 64
+                                && hash
+                                    .bytes()
+                                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+                                && hash == model.sha256;
+                        }
                         (name.ends_with(".glb")
                             || name.ends_with(".glb.br")
                             || name == "z-anatomy.tar.br")
