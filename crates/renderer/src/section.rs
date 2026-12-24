@@ -15,7 +15,8 @@ pub struct AxialSection {
 }
 
 impl AxialSection {
-    pub fn new(frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
         Self::from_surfaces(frame, level, surfaces.iter().enumerate())
     }
 

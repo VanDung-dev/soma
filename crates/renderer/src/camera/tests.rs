@@ -1,5 +1,5 @@
+use crate::{Bounds, Camera};
 use glam::Vec3;
-use renderer::{Bounds, Camera};
 
 #[test]
 fn structure_label_projects_with_the_camera_and_hides_behind_it() {
@@ -7,14 +7,14 @@ fn structure_label_projects_with_the_camera_and_hides_behind_it() {
         min: Vec3::splat(-1.0),
         max: Vec3::splat(1.0),
     });
-    let point = camera.target + Vec3::new(0.4, 0.2, 0.0);
+    let point = camera.target() + Vec3::new(0.4, 0.2, 0.0);
     let before = camera.screen_projection()(point).unwrap();
     assert!(before[0] > 0.5 && before[1] < 0.5);
     camera.rotate(1.0, -0.3).unwrap();
     let project = camera.screen_projection();
     let after = project(point).unwrap();
     assert_ne!(before, after);
-    assert!(project(camera.eye() * 2.0 - camera.target).is_none());
+    assert!(project(camera.eye() * 2.0 - camera.target()).is_none());
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn viewport_alignment_moves_composition_without_changing_the_authored_pose() {
         let pose = serde_json::to_value(camera.pose()).unwrap();
         camera.align_viewport();
         assert_eq!(serde_json::to_value(camera.pose()).unwrap(), pose);
-        let point = camera.matrix().project_point3(camera.target);
+        let point = camera.matrix().project_point3(camera.target());
         let pan = camera.pose().pan;
         assert!((point.x - (2.0 * frame[0] + frame[2] - 1.0 + pan[0] * frame[2])).abs() < 1e-5);
         assert!((point.y - (1.0 - 2.0 * frame[1] - frame[3] + pan[1] * frame[3])).abs() < 1e-5);
@@ -115,7 +115,7 @@ fn startup_focus_and_reset_share_the_frontal_orientation() {
         camera.focus(bounds, [0.2, 0.1, 0.6, 0.7]).unwrap();
         assert_eq!(camera.light_basis().z_axis, Vec3::Z);
         assert_eq!(camera.light_basis().y_axis, Vec3::Y);
-        let layout = Camera::layout(bounds, camera.aspect, [0.2, 0.1, 0.6, 0.7]).unwrap();
+        let layout = Camera::layout(bounds, camera.aspect(), [0.2, 0.1, 0.6, 0.7]).unwrap();
         assert_eq!(camera.light_basis(), layout.light_basis());
     }
 }
@@ -127,7 +127,9 @@ fn axis_views_preserve_zoom_and_pivot_projection_including_both_poles() {
         min: Vec3::splat(-2.0),
         max: Vec3::splat(2.0),
     });
-    original.target = Vec3::new(0.3, 0.1, 0.2);
+    let mut pose = original.pose();
+    pose.target = Vec3::new(0.3, 0.1, 0.2);
+    original.apply_pose(&pose).unwrap();
     original.pan(0.1, -0.2).unwrap();
     original.zoom(0.7).unwrap();
     let pivot = Vec3::new(0.1, -0.1, 0.1);
@@ -144,7 +146,7 @@ fn axis_views_preserve_zoom_and_pivot_projection_including_both_poles() {
         camera.orient_around(pivot, yaw, pitch).unwrap();
         let basis = camera.light_basis();
         assert!((basis.z_axis - direction).length() < 1e-6);
-        assert_eq!(camera.distance, original.distance);
+        assert_eq!(camera.distance(), original.distance());
         assert!(camera.matrix().is_finite());
         let center = camera.matrix().project_point3(pivot);
         assert!((center - before).length() < 1e-5);
@@ -265,7 +267,7 @@ fn screen_zoom_keeps_the_pointer_ray_fixed_after_pan_rotation_and_focus() {
                 camera.rotate(0.4, -0.2).unwrap();
                 camera.pan(0.15, -0.12).unwrap();
                 let before = camera.matrix();
-                let depth = before.project_point3(camera.target).z;
+                let depth = before.project_point3(camera.target()).z;
                 let anchor = glam::DMat4::from_cols_array(&before.to_cols_array().map(f64::from))
                     .inverse()
                     .project_point3(glam::DVec3::new(x as f64, y as f64, depth as f64))
@@ -273,7 +275,7 @@ fn screen_zoom_keeps_the_pointer_ray_fixed_after_pan_rotation_and_focus() {
                 // Every depth on the pointer ray must stay under the cursor.
                 let nearer = camera.eye().lerp(anchor, 0.7);
                 let basis = camera.light_basis();
-                let distance = camera.distance;
+                let distance = camera.distance();
                 for factor in [0.6, 1.0 / 0.6] {
                     camera.zoom_at(x, y, factor).unwrap();
                     for point in [anchor, nearer] {
@@ -286,7 +288,7 @@ fn screen_zoom_keeps_the_pointer_ray_fixed_after_pan_rotation_and_focus() {
                     }
                     assert_eq!(camera.light_basis(), basis);
                 }
-                assert!((camera.distance - distance).abs() < 1e-5);
+                assert!((camera.distance() - distance).abs() < 1e-5);
                 assert!(camera.matrix().abs_diff_eq(before, 1e-4));
                 for (x, y, factor) in [
                     (f32::NAN, 0.0, 1.0),
@@ -330,7 +332,7 @@ fn viewport_centering_preserves_zoom_orientation_and_depth() {
     camera.pan(0.1, -0.2).unwrap();
     camera.zoom(0.6).unwrap();
     let eye = camera.eye();
-    let distance = camera.distance;
+    let distance = camera.distance();
     let basis = camera.light_basis();
     for pivot in [Vec3::new(0.6, 0.5, 0.1), bounds.center()] {
         let depth = camera.matrix().project_point3(pivot).z;
@@ -343,7 +345,7 @@ fn viewport_centering_preserves_zoom_orientation_and_depth() {
                     .abs_diff_eq(Vec3::new(x, y, depth), 1e-5)
             );
             assert!(camera.eye().abs_diff_eq(eye, 1e-5));
-            assert_eq!(camera.distance, distance);
+            assert_eq!(camera.distance(), distance);
             assert!(camera.light_basis().abs_diff_eq(basis, 1e-5));
             camera.rotate_around(pivot, 0.0, 0.0).unwrap();
         }
@@ -369,10 +371,10 @@ fn switching_orbit_pivots_preserves_the_view_and_rotates_around_each_selection()
         bounds.center(),
     ] {
         let before = camera.matrix();
-        let distance = camera.distance;
+        let distance = camera.distance();
         camera.rotate_around(pivot, 0.0, 0.0).unwrap();
         assert!(camera.matrix().abs_diff_eq(before, 1e-5));
-        assert_eq!(camera.distance, distance, "Selection must preserve zoom");
+        assert_eq!(camera.distance(), distance, "Selection must preserve zoom");
         let screen = before.project_point3(pivot).truncate();
         for (yaw, pitch) in [(0.5, 0.2), (-1.1, -0.4), (2.3, 0.5)] {
             let eye_distance = camera.eye().distance(pivot);
@@ -416,11 +418,12 @@ fn panning_keeps_the_model_pivot_and_rotation_keeps_its_screen_position() {
         focused,
         Camera::layout(body, 1.6, [0.25, 0.1, 0.5, 0.7]).unwrap(),
     ] {
-        let pivot = camera.target;
+        let pivot = camera.target();
         let before = camera.matrix().project_point3(pivot);
         camera.pan(0.13, -0.17).unwrap();
         assert_eq!(
-            camera.target, pivot,
+            camera.target(),
+            pivot,
             "Pan must not move the orbit pivot away from the model"
         );
         let panned = camera.matrix().project_point3(pivot);
@@ -431,7 +434,7 @@ fn panning_keeps_the_model_pivot_and_rotation_keeps_its_screen_position() {
         for (yaw, pitch) in [(0.5, 0.2), (-1.1, -0.4), (2.3, 0.5)] {
             camera.rotate(yaw, pitch).unwrap();
             camera.zoom(0.8).unwrap();
-            assert_eq!(camera.target, pivot);
+            assert_eq!(camera.target(), pivot);
             assert!(
                 (camera.matrix().project_point3(pivot).truncate() - panned.truncate()).length()
                     < 1e-4,
@@ -441,7 +444,8 @@ fn panning_keeps_the_model_pivot_and_rotation_keeps_its_screen_position() {
         camera.zoom(100.0).unwrap();
         camera.rotate(0.7, 0.5).unwrap();
         assert_eq!(
-            camera.target, pivot,
+            camera.target(),
+            pivot,
             "Zoom limits must not move a focused model's pivot"
         );
         let (shadow_center, _) = camera.shadow_volume();
@@ -479,9 +483,9 @@ fn child_focus_uses_the_startup_canvas_center() {
             (projected.y - 0.04).abs() < 1e-5,
             "Child focus must use the startup canvas center"
         );
-        let distance = camera.distance;
+        let distance = camera.distance();
         camera.reframe(frame).unwrap();
-        assert_eq!(camera.distance, distance);
+        assert_eq!(camera.distance(), distance);
         let projected = camera.matrix().project_point3(part.center());
         assert!(projected.x.abs() < 1e-5 && (projected.y - 0.04).abs() < 1e-5);
     }
@@ -567,13 +571,13 @@ fn system_focus_keeps_at_least_the_startup_scale_after_resize() {
             camera.zoom(0.5).unwrap();
             camera.focus(bounds, frame).unwrap();
             assert!(
-                (camera.distance - startup.distance).abs() < 1e-5,
+                (camera.distance() - startup.distance()).abs() < 1e-5,
                 "System focus must match the initial full-body scale"
             );
-            assert_eq!(camera.target, bounds.center());
+            assert_eq!(camera.target(), bounds.center());
             camera.reset();
             camera.reframe(frame).unwrap();
-            assert!((camera.distance - startup.distance).abs() < 1e-5);
+            assert!((camera.distance() - startup.distance()).abs() < 1e-5);
         }
     }
 }
@@ -608,18 +612,18 @@ fn focus_frames_small_geometry_between_panels_and_after_resize() {
         };
         let mut camera = Camera::new(body);
         camera.resize(1440, 900);
-        let initial_distance = camera.distance;
+        let initial_distance = camera.distance();
         let desktop = [0.24, 0.13, 0.45, 0.76];
         camera.focus(bounds, desktop).unwrap();
-        assert_eq!(camera.target, bounds.center());
-        assert!(camera.distance < initial_distance);
+        assert_eq!(camera.target(), bounds.center());
+        assert!(camera.distance() < initial_distance);
         check_frame(&camera, bounds, desktop);
         camera.resize(390, 600);
         let mobile = [0.03, 0.2, 0.94, 0.65];
         camera.reframe(mobile).unwrap();
         check_frame(&camera, bounds, mobile);
-        let previous_target = camera.target;
-        let previous_distance = camera.distance;
+        let previous_target = camera.target();
+        let previous_distance = camera.distance();
         for invalid in [
             [0.0, 0.0, 0.0, 1.0],
             [-0.1, 0.0, 1.0, 1.0],
@@ -627,8 +631,8 @@ fn focus_frames_small_geometry_between_panels_and_after_resize() {
             [0.0, 0.0, f32::NAN, 1.0],
         ] {
             assert!(camera.focus(body, invalid).is_err());
-            assert_eq!(camera.target, previous_target);
-            assert_eq!(camera.distance, previous_distance);
+            assert_eq!(camera.target(), previous_target);
+            assert_eq!(camera.distance(), previous_distance);
         }
     }
 }
@@ -647,10 +651,9 @@ fn shadow_projection_covers_anatomy_and_orders_occluders() {
     ] {
         for (yaw, pitch) in [(0.0, 0.0), (std::f32::consts::PI, 1.55), (2.0, -1.55)] {
             let mut camera = Camera::new(bounds);
-            camera.yaw = yaw;
-            camera.pitch = pitch;
+            camera.orient_around(camera.target(), yaw, pitch).unwrap();
             let light = camera.light_basis() * Vec3::new(std::f32::consts::FRAC_1_SQRT_2, 0.5, 0.5);
-            let matrix = bounds.shadow_matrix(light);
+            let matrix = Bounds::shadow_matrix_at(bounds.center(), bounds.radius(), light);
             assert!(matrix.is_finite());
             for x in [bounds.min.x, bounds.max.x] {
                 for y in [bounds.min.y, bounds.max.y] {
@@ -681,7 +684,7 @@ fn lights_follow_camera_orbit_and_ignore_pan_and_zoom() {
     for (yaw, pitch) in [(0.0, 0.0), (std::f32::consts::PI, 1.4), (2.0, -2.8)] {
         camera.rotate(yaw, pitch).unwrap();
         let basis = camera.light_basis();
-        assert!((basis.z_axis - (camera.eye() - camera.target).normalize()).length() < 1e-5);
+        assert!((basis.z_axis - (camera.eye() - camera.target()).normalize()).length() < 1e-5);
         assert!((basis.determinant() - 1.0).abs() < 1e-5);
         camera.pan(0.1, -0.1).unwrap();
         camera.zoom(0.8).unwrap();
@@ -725,7 +728,7 @@ fn camera_stays_ten_percent_inside_the_fixed_enclosure() {
     check(&camera);
     camera.reset();
     check(&camera);
-    assert!(camera.target.distance(bounds.center()) < 1e-5);
+    assert!(camera.target().distance(bounds.center()) < 1e-5);
 }
 
 #[test]
@@ -735,24 +738,24 @@ fn camera_fits_narrow_viewports_and_rejects_invalid_inputs() {
         max: Vec3::splat(1.0),
     };
     let mut camera = Camera::new(bounds);
-    let initial_yaw = camera.yaw;
-    let initial_pitch = camera.pitch;
-    let wide_distance = camera.distance;
+    let initial_yaw = camera.pose().yaw;
+    let initial_pitch = camera.pose().pitch;
+    let wide_distance = camera.distance();
     camera.resize(390, 480);
-    assert!(camera.distance > wide_distance);
+    assert!(camera.distance() > wide_distance);
     camera.rotate(0.5, 100.0).unwrap();
     assert!(camera.matrix().is_finite());
     assert!(camera.zoom(0.0).is_err());
     assert!(camera.rotate(f32::NAN, 0.0).is_err());
     assert!(camera.pan(f32::INFINITY, 0.0).is_err());
     camera.reset();
-    assert_eq!(camera.yaw, initial_yaw);
-    assert_eq!(camera.pitch, initial_pitch);
-    assert_eq!(camera.eye().x, camera.target.x);
-    assert_eq!(camera.eye().y, camera.target.y);
-    assert!(camera.eye().z > camera.target.z);
+    assert_eq!(camera.pose().yaw, initial_yaw);
+    assert_eq!(camera.pose().pitch, initial_pitch);
+    assert_eq!(camera.eye().x, camera.target().x);
+    assert_eq!(camera.eye().y, camera.target().y);
+    assert!(camera.eye().z > camera.target().z);
     let check_frame = |camera: &Camera| {
-        let center = camera.matrix().project_point3(camera.target);
+        let center = camera.matrix().project_point3(camera.target());
         assert!(center.x.abs() < 1e-5);
         assert!((center.y - 0.04).abs() < 1e-5);
     };
@@ -761,7 +764,7 @@ fn camera_fits_narrow_viewports_and_rejects_invalid_inputs() {
     camera.zoom(0.8).unwrap();
     camera.pan(0.1, -0.2).unwrap();
     let panned = camera.matrix().project_point3(bounds.center());
-    assert!((panned.x + 0.2 / camera.aspect).abs() < 1e-5);
+    assert!((panned.x + 0.2 / camera.aspect()).abs() < 1e-5);
     assert!((panned.y - 0.44).abs() < 1e-5);
     camera.reset();
     check_frame(&camera);
@@ -779,7 +782,7 @@ fn shadow_volume_tightens_while_zooming() {
     camera.zoom(0.1).unwrap();
     let (center, tight) = camera.shadow_volume();
     assert!(tight < wide * 0.5, "zoom must shrink the shadow frustum");
-    assert!((center - camera.target).length() < 1e-6);
+    assert!((center - camera.target()).length() < 1e-6);
     // Fitted frustum must still project its own center inside clip space.
     let light = camera.light_basis() * Vec3::new(std::f32::consts::FRAC_1_SQRT_2, 0.5, 0.5);
     let matrix = Bounds::shadow_matrix_at(center, tight, light);

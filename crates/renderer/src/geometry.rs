@@ -21,13 +21,6 @@ impl Bounds {
             max: self.max + offset,
         }
     }
-    pub fn shadow_matrix(self, light: Vec3) -> Mat4 {
-        Self::shadow_matrix_at(self.center(), self.radius().max(0.001) * 1.01, light)
-    }
-    /// Orthographic shadow frustum around an arbitrary focus volume. Fitting the
-    /// frustum to the viewed region (instead of the whole scene) keeps shadow
-    /// texels small on screen when zoomed in, which is what removes the
-    /// staircase at close range.
     pub fn shadow_matrix_at(center: Vec3, radius: f32, light: Vec3) -> Mat4 {
         let radius = radius.max(1e-6);
         glam::camera::rh::proj::opengl::orthographic(
@@ -78,4 +71,9 @@ pub struct Primitive {
     pub alpha_cutoff: f32,
     pub active: bool,
     pub visible: bool,
+}
+
+pub fn part_pick_rgb(index: usize) -> [u8; 3] {
+    let [r, g, b, _] = ((index + 1) as u32).to_le_bytes();
+    [r, g, b]
 }

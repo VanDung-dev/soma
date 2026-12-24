@@ -1,4 +1,4 @@
-use renderer::{
+use crate::{
     AxialFrame, AxialImage, AxialProjection, AxialRegionLimits, AxialSection, AxialSurface, Bounds,
     Camera, ImagingTechnique, SlicePlane, TissueKind,
 };

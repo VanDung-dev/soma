@@ -7,8 +7,17 @@ fn archive() -> &'static std::collections::HashMap<String, Vec<u8>> {
     static ARCHIVE: std::sync::OnceLock<std::collections::HashMap<String, Vec<u8>>> =
         std::sync::OnceLock::new();
     ARCHIVE.get_or_init(|| {
+        let catalog: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../content/catalog.json")).unwrap();
+        let archive = catalog["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find_map(|target| target["model"]["path"].as_str())
+            .unwrap();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../apps/web/public/models/z-anatomy/z-anatomy.tar.br");
+            .join("../../apps/web/public")
+            .join(archive);
         let mut members = std::collections::HashMap::new();
         content::model_archive::unpack(std::fs::File::open(path).unwrap(), |name, reader| {
             let mut member = Vec::new();

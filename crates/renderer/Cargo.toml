@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+catalog.workspace = true
 brotli-decompressor = "6.2"
 glam = { workspace = true, features = ["serde"] }
 serde.workspace = true

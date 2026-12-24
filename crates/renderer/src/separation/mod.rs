@@ -8,6 +8,7 @@ pub struct Separation {
     groups: Vec<Vec<String>>,
     drag: Option<Drag>,
     restoration: Option<Restoration>,
+    connection_target: String,
 }
 
 struct Drag {
@@ -25,6 +26,116 @@ struct Restoration {
 }
 
 impl Separation {
+    pub fn connection_target(&self) -> &str {
+        &self.connection_target
+    }
+
+    pub fn clear_connection(&mut self) {
+        self.connection_target.clear();
+    }
+
+    pub fn preview_connection(
+        &mut self,
+        scene: &Scene,
+        camera: &Camera,
+        id: &str,
+        width: u32,
+        allowed: bool,
+    ) -> String {
+        self.connection_target = if allowed && !id.is_empty() {
+            self.candidate(
+                scene,
+                id,
+                self.connection_tolerance(scene, camera, id, width),
+            )
+            .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        self.connection_target.clone()
+    }
+
+    pub fn move_study_drag(
+        &mut self,
+        scene: &mut Scene,
+        camera: &Camera,
+        id: &str,
+        delta: [f32; 2],
+        width: u32,
+        allowed: bool,
+    ) -> Result<Option<String>, String> {
+        let Some((_, grouped)) = self.active_drag().filter(|(anchor, _)| *anchor == id) else {
+            return Ok(None);
+        };
+        if !allowed {
+            return Err("Return explosion to zero before dragging".into());
+        }
+        if scene.selected != id {
+            scene.select(id)?;
+        }
+        self.move_drag(scene, camera, delta[0], delta[1])?;
+        Ok(Some(if grouped {
+            String::new()
+        } else {
+            self.preview_connection(scene, camera, id, width, true)
+        }))
+    }
+
+    pub fn finish_study_drag(
+        &mut self,
+        scene: &Scene,
+        camera: &Camera,
+        dropped: bool,
+        moving_id: &str,
+        width: u32,
+        allowed: bool,
+    ) -> Result<bool, String> {
+        let anchor = self
+            .active_drag()
+            .filter(|(_, grouped)| dropped && !*grouped)
+            .map(|(id, _)| id.to_owned());
+        self.end_drag(false);
+        let target = std::mem::take(&mut self.connection_target);
+        let Some(id) = anchor else {
+            return Ok(false);
+        };
+        let tolerance = self.connection_tolerance(scene, camera, &id, width);
+        if !allowed
+            || target.is_empty()
+            || self.candidate(scene, &id, tolerance).as_deref() != Some(&target)
+        {
+            return Ok(false);
+        }
+        let members = self.members(&id);
+        self.snap(scene, &id, &target, tolerance)?;
+        Ok(!self.moved(&id) && members.iter().any(|member| member == moving_id))
+    }
+
+    pub fn cancel_study_drag(&mut self) {
+        self.end_drag(true);
+        self.connection_target.clear();
+    }
+
+    fn connection_tolerance(&self, scene: &Scene, camera: &Camera, id: &str, width: u32) -> f32 {
+        let Ok(Some(bounds)) = scene.bounds_for(&[id.into()]) else {
+            return 0.0;
+        };
+        let matrix = camera.matrix();
+        let point = matrix * (bounds.center() + self.offset(id)).extend(1.0);
+        if point.w <= 1e-6 {
+            return 0.0;
+        }
+        let screen = point.truncate() / point.w;
+        let inverse = matrix.inverse();
+        let mut cursor = screen;
+        cursor.x += 28.0 / width.max(1) as f32;
+        inverse
+            .project_point3(cursor)
+            .distance(inverse.project_point3(screen))
+            .min(bounds.radius() * 0.3)
+            .min(scene.bounds.radius() * 0.025)
+    }
+
     pub fn offset(&self, id: &str) -> Vec3 {
         self.offsets.get(id).copied().unwrap_or(Vec3::ZERO)
     }
@@ -38,6 +149,7 @@ impl Separation {
     }
 
     pub fn clear(&mut self, id: &str) {
+        self.connection_target.clear();
         self.drag = None;
         self.restoration = None;
         if id.is_empty() {
@@ -67,6 +179,7 @@ impl Separation {
     }
 
     pub fn detach(&mut self, id: &str) {
+        self.connection_target.clear();
         self.restoration = None;
         for group in &mut self.groups {
             group.retain(|member| member != id);
@@ -75,6 +188,7 @@ impl Separation {
     }
 
     pub fn begin_drag(&mut self, anchor: &str, selection: Option<Vec<String>>) {
+        self.connection_target.clear();
         let grouped = selection.is_some();
         let members = selection.unwrap_or_else(|| self.members(anchor));
         let offsets = members.iter().map(|id| self.offset(id)).collect();
@@ -86,19 +200,13 @@ impl Separation {
         });
     }
 
-    pub fn active_drag(&self) -> Option<(&str, bool)> {
+    fn active_drag(&self) -> Option<(&str, bool)> {
         self.drag
             .as_ref()
             .map(|drag| (drag.anchor.as_str(), drag.selection))
     }
 
-    pub fn move_drag(
-        &mut self,
-        scene: &Scene,
-        camera: &Camera,
-        x: f32,
-        y: f32,
-    ) -> Result<(), String> {
+    fn move_drag(&mut self, scene: &Scene, camera: &Camera, x: f32, y: f32) -> Result<(), String> {
         let Some(drag) = self.drag.take() else {
             return Ok(());
         };
@@ -111,7 +219,7 @@ impl Separation {
         result
     }
 
-    pub fn end_drag(&mut self, cancel: bool) {
+    fn end_drag(&mut self, cancel: bool) {
         if let Some(drag) = self.drag.take()
             && cancel
         {
@@ -125,7 +233,7 @@ impl Separation {
         }
     }
 
-    pub fn candidate(&self, scene: &Scene, id: &str, tolerance: f32) -> Option<String> {
+    fn candidate(&self, scene: &Scene, id: &str, tolerance: f32) -> Option<String> {
         if !tolerance.is_finite() || tolerance <= 0.0 {
             return None;
         }
@@ -172,7 +280,7 @@ impl Separation {
         best.map(|(_, target)| target.into())
     }
 
-    pub fn snap(
+    fn snap(
         &mut self,
         scene: &Scene,
         id: &str,
@@ -213,7 +321,8 @@ impl Separation {
         Ok(())
     }
 
-    pub fn begin_restore(
+    #[cfg(test)]
+    fn begin_restore(
         &mut self,
         scene: &Scene,
         id: &str,
@@ -287,7 +396,8 @@ impl Separation {
         Ok(())
     }
 
-    pub fn advance_restore(&mut self, now: f64) -> Result<bool, String> {
+    #[cfg(test)]
+    fn advance_restore(&mut self, now: f64) -> Result<bool, String> {
         self.advance_restore_for(now, "")
             .map(|completed| completed.is_none())
     }
@@ -318,7 +428,8 @@ impl Separation {
         Ok(None)
     }
 
-    pub fn finish_restore(&mut self) {
+    #[cfg(test)]
+    fn finish_restore(&mut self) {
         self.finish_restore_for("");
     }
 
@@ -415,3 +526,6 @@ impl Separation {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

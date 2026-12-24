@@ -1,43 +1,15 @@
 use crate::{Bounds, Primitive};
 use glam::{Mat3, Mat4, Vec2, Vec3};
-use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct CameraPose {
-    pub target: Vec3,
-    pub yaw: f32,
-    pub pitch: f32,
-    pub distance: f32,
-    pub pan: [f32; 2],
-}
-
-impl CameraPose {
-    pub fn validate(&self) -> Result<(), String> {
-        if !self.target.is_finite()
-            || self.target.abs().max_element() > 1e12
-            || !self.yaw.is_finite()
-            || self.yaw.abs() > std::f32::consts::TAU
-            || !self.pitch.is_finite()
-            || self.pitch.abs() > std::f32::consts::FRAC_PI_2
-            || !self.distance.is_finite()
-            || self.distance <= 0.0
-            || self.distance > 1e12
-            || self.pan.iter().any(|v| !v.is_finite() || v.abs() > 1e6)
-        {
-            return Err("Invalid camera pose".into());
-        }
-        Ok(())
-    }
-}
+use catalog::lesson::CameraPose;
 
 #[derive(Clone)]
 pub struct Camera {
-    pub target: Vec3,
-    pub yaw: f32,
-    pub pitch: f32,
-    pub distance: f32,
-    pub aspect: f32,
+    target: Vec3,
+    yaw: f32,
+    pitch: f32,
+    distance: f32,
+    aspect: f32,
     radius: f32,
     center: Vec3,
     view: Bounds,
@@ -50,6 +22,35 @@ pub struct Camera {
 }
 
 impl Camera {
+    pub fn aspect(&self) -> f32 {
+        self.aspect
+    }
+
+    pub fn target(&self) -> Vec3 {
+        self.target
+    }
+
+    pub fn distance(&self) -> f32 {
+        self.distance
+    }
+
+    pub fn resize_preserving_pose(&mut self, width: u32, height: u32) {
+        self.aspect = width.max(1) as f32 / height.max(1) as f32;
+    }
+
+    pub fn match_viewport(&mut self, other: &Self) {
+        self.aspect = other.aspect;
+    }
+
+    pub fn match_orientation(&mut self, other: &Self) {
+        self.yaw = other.yaw;
+        self.pitch = other.pitch;
+    }
+
+    pub(crate) fn shift_target(&mut self, offset: Vec3) {
+        self.target += offset;
+    }
+
     pub fn pose(&self) -> CameraPose {
         let [_, _, width, height] = self.frame.unwrap_or([0.0, 0.0, 1.0, 1.0]);
         CameraPose {
@@ -263,7 +264,22 @@ impl Camera {
         self.projection_offset = Vec3::ZERO;
     }
 
-    pub fn approach(&mut self, goal: &Self, blend: f32) -> bool {
+    pub fn advance_transition(
+        &mut self,
+        goal: &Self,
+        previous: &mut f64,
+        now: f64,
+        paused: bool,
+    ) -> Result<bool, String> {
+        if !now.is_finite() || now < 0.0 || now < *previous {
+            return Err("Invalid camera transition timestamp".into());
+        }
+        let elapsed = ((now - *previous) / 1000.0).min(0.05) as f32;
+        *previous = now;
+        Ok(paused || self.approach(goal, 1.0 - (-26.0 * elapsed).exp()))
+    }
+
+    pub(crate) fn approach(&mut self, goal: &Self, blend: f32) -> bool {
         if blend == 1.0 {
             *self = goal.clone();
             return false;
@@ -362,13 +378,14 @@ impl Camera {
         self.center_on(pivot, x, y)
     }
     pub fn resize(&mut self, width: u32, height: u32) {
-        self.aspect = width.max(1) as f32 / height.max(1) as f32;
+        self.resize_preserving_pose(width, height);
         self.reset();
     }
     pub fn reset(&mut self) {
         self.fit(self.view);
     }
-    pub fn rotate(&mut self, yaw: f32, pitch: f32) -> Result<(), String> {
+    #[cfg(test)]
+    fn rotate(&mut self, yaw: f32, pitch: f32) -> Result<(), String> {
         self.rotate_around(self.target, yaw, pitch)
     }
     pub fn rotate_around(&mut self, pivot: Vec3, yaw: f32, pitch: f32) -> Result<(), String> {
@@ -400,6 +417,22 @@ impl Camera {
     pub fn zoom(&mut self, factor: f32) -> Result<(), String> {
         self.zoom_around(self.target, factor)
     }
+    pub fn zoom_at_tracking(
+        &mut self,
+        x: f32,
+        y: f32,
+        factor: f32,
+        background: Option<&mut Camera>,
+    ) -> Result<(), String> {
+        let distance = self.distance;
+        self.zoom_at(x, y, factor)?;
+        if let Some(background) = background {
+            background.match_orientation(self);
+            background.zoom(self.distance / distance)?;
+        }
+        Ok(())
+    }
+
     pub fn zoom_at(&mut self, x: f32, y: f32, factor: f32) -> Result<(), String> {
         if !x.is_finite() || !y.is_finite() {
             return Err("Invalid camera zoom position".into());
@@ -413,7 +446,7 @@ impl Camera {
             * 19_f32.to_radians().tan();
         self.zoom_around(self.target + self.light_basis() * offset, factor)
     }
-    pub fn zoom_around(&mut self, pivot: Vec3, factor: f32) -> Result<(), String> {
+    fn zoom_around(&mut self, pivot: Vec3, factor: f32) -> Result<(), String> {
         if !pivot.is_finite() || !factor.is_finite() || factor <= 0.0 {
             return Err("Invalid camera zoom".into());
         }
@@ -532,3 +565,6 @@ impl Camera {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

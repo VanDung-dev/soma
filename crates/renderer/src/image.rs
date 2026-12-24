@@ -1,5 +1,7 @@
+#[cfg(test)]
+use crate::AxialSurface;
 use crate::axial::pixel_edge;
-use crate::{AxialFrame, AxialSection, AxialSurface};
+use crate::{AxialFrame, AxialSection};
 use glam::Vec2;
 
 pub struct AxialImage {
@@ -10,7 +12,13 @@ pub struct AxialImage {
 }
 
 impl AxialImage {
-    pub fn render(size: usize, frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
+    #[cfg(test)]
+    pub(crate) fn render(
+        size: usize,
+        frame: AxialFrame,
+        level: f32,
+        surfaces: &[AxialSurface],
+    ) -> Self {
         let section = AxialSection::new(frame, level, surfaces);
         Self::from_section(size, frame, &section, surfaces.len())
     }

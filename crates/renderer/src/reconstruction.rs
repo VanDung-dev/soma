@@ -71,7 +71,7 @@ impl Reconstruction {
             .get(index)
             .is_some_and(|reveal| reveal.to == 0.0 && reveal.value(self.time) > 0.0)
     }
-    pub fn waiting_to_reveal(&self, index: usize) -> bool {
+    pub(crate) fn waiting_to_reveal(&self, index: usize) -> bool {
         self.reveals
             .get(index)
             .is_some_and(|reveal| reveal.to == 1.0 && reveal.value(self.time) == 0.0)

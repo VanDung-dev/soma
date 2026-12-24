@@ -65,7 +65,7 @@ impl SlicePlane {
         Self::SagittalRight,
     ];
 
-    pub fn basis(self) -> [Vec3; 3] {
+    fn basis(self) -> [Vec3; 3] {
         match self {
             Self::Axial => [Vec3::NEG_X, Vec3::Z, Vec3::Y],
             Self::AxialInferior => [Vec3::X, Vec3::Z, Vec3::Y],
@@ -77,7 +77,7 @@ impl SlicePlane {
     }
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Copy, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct AxialRegionLimits {
     pub min: [Option<f32>; 3],
@@ -145,7 +145,8 @@ pub struct AxialFrame {
 }
 
 impl AxialFrame {
-    pub fn new(bounds: Bounds) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(bounds: Bounds) -> Self {
         Self::for_plane(bounds, SlicePlane::Axial)
     }
 
@@ -219,7 +220,7 @@ impl AxialFrame {
         self.region_clip
     }
 
-    pub fn view_normal(self) -> Vec3 {
+    pub(crate) fn view_normal(self) -> Vec3 {
         self.view
     }
 
