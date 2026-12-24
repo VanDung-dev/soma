@@ -6,10 +6,10 @@
 .home-modules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .home-module { --preview-scale: 1.5; --preview-tilt: -5deg; position: relative; display: flex; flex-direction: column; min-width: 0; height: clamp(300px, 54dvh, 450px); padding: var(--panel-padding); overflow: hidden; border-radius: var(--panel-radius); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); text-decoration: none; }
 .home-module:hover { background: var(--control-hover); }
-.home-module-art { display: grid; place-items: center; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--inner-radius); }
+.home-module-art { display: grid; place-items: center; flex: 1; min-height: 0; overflow: hidden; border-radius: var(--inner-radius); background: var(--panel-bg); }
 .home-module-art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; transform: scale(var(--preview-scale)) rotate(var(--preview-tilt)); }
 .home-module-study { --preview-tilt: 4deg; }
-.home-module-radiology .home-module-art { background: var(--panel-bg); color: var(--accent); }
+.home-module-radiology { --preview-tilt: 0deg; --preview-scale: 1; }
 .home-module-arrow { position: absolute; z-index: 2; top: 20px; right: 20px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--inner-radius); color: var(--accent); background: var(--panel-bg); box-shadow: inset 0 0 0 1px var(--line); }
 .home-module-copy { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; padding: 16px 12px 12px; }
 .home-module-copy strong { font-size: 20px; line-height: 1.2; }

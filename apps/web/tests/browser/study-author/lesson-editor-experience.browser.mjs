@@ -87,7 +87,7 @@ export async function checkLessonEditorExperience(page) {
   await school.getByText(schoolName, { exact: true }).waitFor();
   assert.equal(await readerDetails.locator('.lesson-details-cover > .lesson-school-logo').count(), 0);
   await openStudyEditor(page);
-  const logo = await readFile(new URL('../../../public/home/quiz.png', import.meta.url));
+  const logo = await readFile(new URL('../../../public/home/radiology.png', import.meta.url));
   await logoPicker.evaluate((node, bytes) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([new Uint8Array(bytes)], 'school.png', { type: 'image/png' }));

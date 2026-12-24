@@ -198,7 +198,7 @@ export async function checkModuleLayout() {
   } else if (name === 'home') {
     assert(JSON.stringify([...space.querySelectorAll('.home-modules a')].map(link => link.getAttribute('href'))) === JSON.stringify(['/anatomy', '/radiology', '/study']), 'Show every module on Home');
     const images = [...space.querySelectorAll('.home-modules img')];
-    assert(images.length === 2 && space.querySelector('.home-module-radiology .line-md-icon'), 'Show model covers and the Radiology icon');
+    assert(images.length === 3 && space.querySelector('.home-module-radiology img[src="/home/radiology-cover.png"]'), 'Show all model covers including the Radiology projection');
     await Promise.all(images.map(image => image.decode()));
     assert(images.every(image => image.naturalWidth > 0 && image.naturalHeight > 0), 'Load every model preview successfully');
     assert(!space.querySelector('canvas'), 'Use static previews without starting a 3D viewer on Home');

@@ -4,7 +4,7 @@ import "./style.css";
 
 const modules = [
   { id: "anatomy", title: "module.anatomy", description: "home.anatomy.description", image: "/home/anatomy.png" },
-  { id: "radiology", title: "module.radiology", description: "home.radiology.description" },
+  { id: "radiology", title: "module.radiology", description: "home.radiology.description", image: "/home/radiology-cover.png" },
   { id: "study", title: "module.study", description: "home.study.description", image: "/home/lessons.png" },
 ] as const;
 
@@ -21,8 +21,7 @@ export function HomePage() {
         {modules.map(module =>
           <a key={module.id} className={`home-module home-module-${module.id}`} href={`/${module.id}`} draggable={false}>
             <div className="home-module-art" aria-hidden="true">
-              {module.id === "radiology" ? <LineIcon name="camera" size={24} />
-                : <img src={module.image} alt="" width={640} height={640} decoding="async" draggable={false} />}
+              <img src={module.image} alt="" width={640} height={640} decoding="async" draggable={false} />
             </div>
             <div className="home-module-copy">
               <strong>{t(module.title)}</strong>
