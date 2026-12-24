@@ -1,4 +1,4 @@
-import { archiveMember, bundle, modelBytes, modelDocument, modelMetadata } from '../../fixtures/model.fixture.mjs';
+import { archivePath, archiveMember, bundle, modelBytes, modelDocument, modelMetadata } from '../../fixtures/model.fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ test('Z-Anatomy preserves geometry, structure identity, names and materials', as
   assert.equal(new Set(roots.map(t => t.model.path)).size, 1);
   const stored = modelBytes();
   const archiveHash = hash(stored);
-  assert(roots.every(root => root.model.path === 'models/z-anatomy/z-anatomy.tar.br' && root.model.sha256 === archiveHash));
+  assert(roots.every(root => root.model.path === archivePath && root.model.sha256 === archiveHash));
   assert.equal(manifest.units, 'metres'); assert.equal(manifest.up_axis, 'Y');
   const inventory = new Map(), colors = new Set();
   for (const target of roots) {

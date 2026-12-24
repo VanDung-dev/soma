@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { initCatalogWasm } from '../../fixtures/catalog.fixture.mjs';
-import { bundle as payload } from '../../fixtures/model.fixture.mjs';
+import { archivePath, bundle as payload } from '../../fixtures/model.fixture.mjs';
 
 test('archive is opened once and each load prepares only its requested systems', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const original = { fetch: globalThis.fetch, Worker: globalThis.Worker, indexedDB: globalThis.indexedDB };
   const requests = [], prepared = [];
-  let extractions = 0, catalog;
+  let extractions = 0, catalog, failPreparation = false;
   try {
     const { loadModels } = await server.ssrLoadModule('/src/shared/viewer/models/loader.ts');
     const wasm = await initCatalogWasm(server);
@@ -29,7 +29,10 @@ test('archive is opened once and each load prepares only its requested systems',
           queueMicrotask(() => this.onmessage({ data: { files } }));
         } else {
           prepared.push({ files: data.packages.map(bytes => bytes[0]), ids: data.ids });
-          queueMicrotask(() => this.onmessage({ data: { prepared: [new Float32Array(), new Uint32Array(), '{}'] } }));
+          queueMicrotask(() => {
+            if (failPreparation) { failPreparation = false; this.onmessage({ data: { error: 'Invalid archive geometry' } }); }
+            else this.onmessage({ data: { prepared: [new Float32Array(), new Uint32Array(), '{}'] } });
+          });
         }
       }
       terminate() {}
@@ -40,12 +43,19 @@ test('archive is opened once and each load prepares only its requested systems',
         catalog.ingestModelMetadata(metadata);
       }
     }
-    assert.deepEqual(requests, ['/models/z-anatomy/z-anatomy.tar.br']);
+    assert.deepEqual(requests, [`/${archivePath}`]);
     assert.equal(extractions, 1);
     assert.deepEqual(prepared, [
       { files: [1], ids: [second.source_ids] },
       { files: [0, 1], ids: [first.source_ids, second.source_ids] },
     ]);
+    failPreparation = true;
+    const { bundle } = catalog.modelLoadPlan([first.root_id]);
+    for await (const { metadata } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
+      catalog.ingestModelMetadata(metadata);
+    }
+    assert.equal(extractions, 2);
+    assert.deepEqual(requests, [`/${archivePath}`, `/${archivePath}`]);
   } finally {
     catalog?.free();
     for (const [name, value] of Object.entries(original)) {

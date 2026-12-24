@@ -36,10 +36,16 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assert.equal(render('/' + name + '/'), markup);
       if (name === 'home') {
         assert(markup.includes('Khám phá giải phẫu 3D, soạn bài học và tự kiểm tra kiến thức.'));
-        assert.deepEqual([...markup.matchAll(/class="home-module[^\"]*" href="([^"]+)"/g)].map(match => match[1]), ['/anatomy', '/radiology', '/study']);
+        const cards = [...markup.matchAll(/<a\b([^>]*\sclass="home-module [^"]*"[^>]*)>([\s\S]*?)<\/a>/g)];
+        assert.deepEqual(cards.map(([, link]) => link.match(/\shref="([^"]+)"/)?.[1]), ['/anatomy', '/radiology', '/study']);
         assert.equal((markup.match(/class="home-module-art"/g) ?? []).length, 3);
         assert.equal((markup.match(/class="home-module-copy"/g) ?? []).length, 3);
-        assert.equal((markup.match(/draggable="false"/g) ?? []).length, 5);
+        for (const [, link, content] of cards) {
+          assert.match(link, /\sdraggable="false"(?:\s|$)/, 'The module link must not be draggable');
+          const image = content.match(/<img\b[^>]*>/)?.[0];
+          assert.ok(image, 'The module card must include its image');
+          assert.match(image, /\sdraggable="false"(?=[\s/>])/, 'The module image must not be draggable');
+        }
       }
     }
     for (const [route, filter] of [['/study', 'all'], ['/lessons', 'lesson'], ['/quiz', 'quiz']]) {

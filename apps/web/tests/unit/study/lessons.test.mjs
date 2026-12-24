@@ -217,6 +217,16 @@ test('rich lesson JSON keeps locale markers while legacy text remains unchanged'
   assert.doesNotThrow(() => readLesson(mediaOnly('<iframe src="https://www.youtube.com/embed/test"></iframe>')));
   assert.throws(() => readLesson(mediaOnly('<source src="https://example.com/lesson.mp4">')), /needs a title/);
   assert.throws(() => readLesson(mediaOnly('<iframe src="https://example.com/embed/test"></iframe>')), /needs a title/);
+  for (const html of [
+    '<iframe src="https://www.youtube.com/embed/test/extra"></iframe>',
+    '<iframe src="https://user@www.youtube.com/embed/test"></iframe>',
+    '<iframe src="https://player.vimeo.com/video/non-numeric"></iframe>',
+    '<video src="http://example.com/lesson.mp4">Fallback text</video>',
+    '<video><div><source src="https://example.com/lesson.mp4"></div></video>',
+    '<script>hidden content</script><style>hidden content</style>',
+    '<svg><text>hidden content</text></svg>',
+  ]) assert.throws(() => readLesson(mediaOnly(html)), /needs a title/);
+  assert.doesNotThrow(() => readLesson(mediaOnly('<iframe src="https://player.vimeo.com/video/1234/secret"></iframe>')));
 });
 
 test('authored views survive JSON serialization and reject invalid camera and explosion values', () => {

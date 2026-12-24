@@ -1,4 +1,4 @@
-import { archiveMembers, bundle, modelBytes } from '../../fixtures/model.fixture.mjs';
+import { archivePath, archiveMembers, bundle, modelBytes } from '../../fixtures/model.fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -19,10 +19,10 @@ test('Brotli rejects an invalid block switch', () => {
 });
 
 test('model storage serves a compressed TAR with nine GLBs and keeps attribution accessible', async () => {
-  const directory = new URL('../../../public/models/z-anatomy', import.meta.url);
+  const directory = new URL('../../../public/models/z-anatomy/', import.meta.url);
   const storedBytes = modelBytes();
   const files = await readdir(directory);
-  assert.deepEqual(files.filter(file => /\.(?:br|json|glb|md)$/.test(file)).sort(), ['ATTRIBUTION.md', 'z-anatomy.tar.br']);
+  assert.deepEqual(files.filter(file => /\.(?:br|json|glb|md)$/.test(file)).sort(), ['ATTRIBUTION.md', archivePath.split('/').at(-1)]);
   assert.deepEqual(archiveMembers(), ['z-anatomy/z-anatomy.json', ...bundle.manifest.models.map(model => `z-anatomy/${model.file}`)]);
   const stored = storedBytes.length;
   const decoded = brotliDecompressSync(storedBytes).length;
@@ -31,7 +31,7 @@ test('model storage serves a compressed TAR with nine GLBs and keeps attribution
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
     const base = `http://127.0.0.1:${server.address().port}`;
-    const model = { file: 'z-anatomy.tar.br', bytes: storedBytes.length };
+    const model = { file: archivePath.split('/').at(-1), bytes: storedBytes.length };
     const bytes = await readFile(new URL(model.file, directory));
     for (const encoding of ['br', 'identity']) {
       const response = await fetch(`${base}/${model.file}`, { headers: { 'Accept-Encoding': encoding } });
@@ -59,7 +59,7 @@ test('Vite serves the model archive as raw Brotli bytes', async () => {
   const server = createServer(vite.middlewares);
   try {
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-    const url = `http://127.0.0.1:${server.address().port}/models/z-anatomy/z-anatomy.tar.br`;
+    const url = `http://127.0.0.1:${server.address().port}/${archivePath}`;
     const options = { headers: { 'Accept-Encoding': 'br' } };
     const head = await fetch(url, { ...options, method: 'HEAD' });
     assert.equal(head.status, 200);

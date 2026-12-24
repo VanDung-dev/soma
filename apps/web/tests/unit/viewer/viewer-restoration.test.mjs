@@ -44,7 +44,7 @@ test('runtime delegates restoration to WASM and synchronizes completion, reduced
         return { change: 'replace', ids };
       },
     };
-    runtime.loading = false;
+    runtime.phase = "ready";
     runtime.structureIds = ['a', 'b', 'c'];
     runtime.setMoving('a');
     const tick = time => {

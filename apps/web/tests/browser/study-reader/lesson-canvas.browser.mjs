@@ -24,7 +24,7 @@ export async function checkLessonCanvas(page) {
   const blockModel = async route => { await loading; await route.continue().catch(() => {}); };
   let archiveRequests = 0;
   const countArchive = request => {
-    if (new URL(request.url()).pathname.endsWith('/models/z-anatomy/z-anatomy.tar.br')) archiveRequests++;
+    if (new URL(request.url()).pathname.match(/\/models\/z-anatomy\/z-anatomy(?:-[0-9a-f]{64})?\.tar\.br$/)) archiveRequests++;
   };
   await page.route('**/*.tar.br', blockModel);
   page.on('request', countArchive);

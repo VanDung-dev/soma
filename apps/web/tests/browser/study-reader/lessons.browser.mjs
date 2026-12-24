@@ -1,6 +1,6 @@
 import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection, openStudyEditor, openStudyReader, studyEditSwitch } from '../study-author/lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
-import { checkLessonReader } from './lesson-reader.browser.mjs';
+import { checkLessonReader, checkLessonSceneRetry } from './lesson-reader.browser.mjs';
 import { checkLessonScenes } from './lesson-scenes.browser.mjs';
 import { checkLessonEditorLayout, checkLessonResponsiveLayout } from '../study-author/lesson-editor-layout.browser.mjs';
 import { checkLessonRichText } from '../study-author/lesson-rich-text.browser.mjs';
@@ -193,7 +193,7 @@ export async function checkLessons(page) {
   const added = await savedLesson(page);
   assert.equal(added.steps[2].targetId, revised.steps[1].targetId);
   assert(await compose.isEnabled());
-  for (const check of [checkLessonResponsiveLayout, checkLessonPlayerExit, checkLessonBackgroundStability, checkLessonPlayerBackground, checkLessonBackground, checkLessonCanvas, checkLessonReader, checkLessonScenes, checkLessonEditorLayout, checkLessonRichText,
+  for (const check of [checkLessonResponsiveLayout, checkLessonPlayerExit, checkLessonBackgroundStability, checkLessonPlayerBackground, checkLessonBackground, checkLessonCanvas, checkLessonReader, checkLessonSceneRetry, checkLessonScenes, checkLessonEditorLayout, checkLessonRichText,
     checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkQuizQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
     console.log(check.name);
     await check(page);

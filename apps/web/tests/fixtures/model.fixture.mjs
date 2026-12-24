@@ -1,7 +1,9 @@
 import { createReadStream, readFileSync } from 'node:fs';
 import { brotliDecompressSync, createBrotliDecompress } from 'node:zlib';
 
-const archiveUrl = new URL('../../public/models/z-anatomy/z-anatomy.tar.br', import.meta.url);
+const catalog = JSON.parse(readFileSync(new URL('../../../../content/catalog.json', import.meta.url)));
+export const archivePath = catalog.targets.find(target => target.model).model.path;
+const archiveUrl = new URL(`../../public/${archivePath}`, import.meta.url);
 export const modelBytes = () => readFileSync(archiveUrl);
 const memberSize = (bytes, offset) => Number.parseInt(bytes.toString('utf8', offset + 124, offset + 136), 8);
 

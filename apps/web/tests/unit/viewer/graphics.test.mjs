@@ -76,7 +76,7 @@ test('viewer coalesces redraws, reacts to display scaling, and stops when idle o
     };
     runtime.scheduleRender();
     assert.equal(pending.size, 0, 'Partially uploaded anatomy must not render during loading');
-    runtime.loading = false;
+    runtime.phase = "ready";
     runtime.setGraphics({ ...runtime.graphics, grid: true });
     assert.equal(grids.at(-1), true, 'Hand camera mode must leave the scene grid preference unchanged');
     const tick = time => {

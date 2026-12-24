@@ -18,6 +18,37 @@ export async function checkLessonLibrary() {
   assert(rewritten.cover === to && rewritten.author === from && rewritten.summary.en === from
     && rewritten.summary.vi === `<p>${from}<img src="${to}" alt="${from}"><a href="${from}">Link</a></p>` && additions.size === 0,
   'Image deduplication must rewrite only the cover and actual image sources');
+  const { saveLesson, removeLesson } = await import('../../../src/study/shared/storage/source.ts');
+  const { loadLessonImages } = await import('../../../src/study/shared/storage/images.ts');
+  const draft = { ...lesson, id: `image-commit-${crypto.randomUUID()}`,
+    summary: { vi: `<p>${'nội dung '.repeat(1000)}</p>`, en: '', html: ['vi'] }, cover: from };
+  const draftKey = 'soma.lesson-v1:' + draft.id;
+  const reject = async action => {
+    try { await action(); } catch { return; }
+    throw Error('Expected draft save to fail');
+  };
+  const next = { ...draft, version: 2, cover: to };
+  try {
+    await reject(() => saveLesson(draft));
+    assert(!localStorage.getItem(draftKey), 'A missing referenced image must prevent the metadata commit');
+    await saveLesson(draft, undefined, new Map([[from, image]]));
+    const before = localStorage.getItem(draftKey);
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === draftKey) throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+      return setItem.call(this, key, value);
+    };
+    try { await reject(() => saveLesson(next, draft, new Map([[to, image]]))); }
+    finally { Storage.prototype.setItem = setItem; }
+    assert(localStorage.getItem(draftKey) === before, 'A failed save must preserve the exact metadata snapshot');
+    assert((await loadLessonImages(draft.id)).size === 1 && (await loadLessonImages(draft.id)).has(from), 'A failed save must remove staged images only');
+    await saveLesson(next, draft, new Map([[to, image]]));
+    await reject(() => saveLesson({ ...draft, version: 3 }, draft, new Map([[from, image]])));
+    assert((await loadLessonImages(draft.id)).size === 1 && (await loadLessonImages(draft.id)).has(to), 'A conflicting stale save must retain the winning image');
+    assert((await loadLessonImages(draft.id, new Set([from]))).size === 0, 'Only requested images should be returned');
+  } finally {
+    if (localStorage.getItem(draftKey)) await removeLesson(JSON.parse(localStorage.getItem(draftKey)).version === 2 ? next : draft);
+  }
   const file = value => {
     const pack = new LessonPackage(JSON.stringify(value));
     try { return new File([pack.export()], 'import.somalesson', { type: 'application/octet-stream' }); }

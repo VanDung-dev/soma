@@ -161,3 +161,42 @@ export async function checkLessonReader(page) {
     await student.getByRole('heading', { name: 'Đã hoàn thành bài học', exact: true }).waitFor();
   } finally { await studentContext.close(); }
 }
+
+export async function checkLessonSceneRetry(page) {
+  const text = vi => ({ vi, en: '' });
+  const modelId = 'collection:cc46df69f8495544';
+  const lesson = { id: 'scene-retry-check', version: 1, title: text('Kiểm tra cảnh 3D'), summary: text('Mô tả'), modelId,
+    steps: ['Quan sát', 'So sánh'].map((title, index) => ({ id: `step-${index}`, kind: 'observe', title: text(title),
+      instruction: text('Nội dung kiểm thử'), targetId: modelId })) };
+  const key = 'soma.lesson-v1:' + lesson.id;
+  await page.evaluate(({ lesson, key }) => localStorage.setItem(key, JSON.stringify(lesson)), { lesson, key });
+  await page.goto('/lessons/' + lesson.id);
+  const start = page.locator('.lesson-reader-details').getByRole('button', { name: 'Vào học', exact: true });
+  await start.waitFor();
+  await page.evaluate(async () => {
+    const { AnatomyViewer } = await (await import('/src/shared/core.ts')).getWasm();
+    const original = AnatomyViewer.prototype.apply_study_scene;
+    window.rejectNextScene = true;
+    AnatomyViewer.prototype.apply_study_scene = function (...args) {
+      if (window.rejectNextScene) { window.rejectNextScene = false; return undefined; }
+      return original.apply(this, args);
+    };
+    window.restoreSceneApply = () => { AnatomyViewer.prototype.apply_study_scene = original; };
+  });
+  try {
+    await start.click();
+    const alert = page.locator('.lesson-player-hud [role="alert"]');
+    await alert.waitFor({ timeout: 60000 });
+    const reset = page.locator('.lesson-player-reset');
+    assert(await reset.isEnabled());
+    await reset.click();
+    await alert.waitFor({ state: 'hidden' });
+    await page.evaluate(() => { window.rejectNextScene = true; });
+    await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
+    await alert.waitFor();
+    await page.getByRole('button', { name: 'Mục trước', exact: true }).click();
+    await alert.waitFor({ state: 'hidden' });
+  } finally {
+    await page.evaluate(key => { window.restoreSceneApply(); localStorage.removeItem(key); }, key);
+  }
+}
