@@ -6,13 +6,15 @@ use web_sys::{
 };
 
 use super::util::js_error;
+mod axial;
+pub(super) use axial::{AxialPlane, AxialPlaneMode};
 
 pub(crate) struct Resources {
     pub(crate) gl: Gl,
     pub(crate) program: Option<WebGlProgram>,
     pub(crate) sphere_program: Option<WebGlProgram>,
     pub(crate) outline_program: Option<WebGlProgram>,
-    pub(super) axial_plane: Option<super::axial::AxialPlane>,
+    pub(super) axial_plane: Option<AxialPlane>,
     pub(crate) buffers: Vec<WebGlBuffer>,
     pub(crate) vaos: Vec<WebGlVertexArrayObject>,
     pub(crate) framebuffer: Option<WebGlFramebuffer>,
@@ -98,11 +100,7 @@ impl Drop for Resources {
         self.gl.delete_program(self.program.as_ref());
         self.gl.delete_program(self.sphere_program.as_ref());
         self.gl.delete_program(self.outline_program.as_ref());
-        if let Some(plane) = &self.axial_plane {
-            self.gl.delete_program(Some(&plane.program));
-            self.gl.delete_vertex_array(Some(&plane.vao));
-            self.gl.delete_buffer(Some(&plane.buffer));
-        }
+        drop(self.axial_plane.take());
         self.gl.delete_framebuffer(self.framebuffer.as_ref());
         self.gl.delete_texture(self.texture.as_ref());
         self.gl.delete_renderbuffer(self.depth.as_ref());

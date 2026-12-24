@@ -1,6 +1,6 @@
 use web_sys::WebGl2RenderingContext as Gl;
 
-use super::AnatomyViewer;
+use super::super::AnatomyViewer;
 
 impl AnatomyViewer {
     pub(crate) fn draw_sphere(&self) {
@@ -8,8 +8,7 @@ impl AnatomyViewer {
         let u = &self.sphere_uniforms;
         let background = self.background_camera.as_ref().map(|camera| {
             let mut camera = camera.clone();
-            camera.yaw = self.camera.yaw;
-            camera.pitch = self.camera.pitch;
+            camera.match_orientation(&self.camera);
             camera
         });
         let camera = background.as_ref().unwrap_or(&self.camera);
@@ -21,7 +20,7 @@ impl AnatomyViewer {
                 .iter()
                 .any(|part| part.active && part.visible)
             {
-                self.camera.matrix().project_point3(self.camera.target)
+                self.camera.matrix().project_point3(self.camera.target())
             } else {
                 [0.0, 0.0, 0.0].into()
             };
@@ -132,7 +131,7 @@ impl AnatomyViewer {
                 && self.reconstruction.opacity(i) > 0.0
                 && (part.source_id == self.scene.selected
                     || self.selection.contains(&part.source_id)
-                    || part.source_id == self.connection_target)
+                    || part.source_id == self.separation.connection_target())
             {
                 let rect = screen_bounds(i);
                 region = [
@@ -183,7 +182,7 @@ impl AnatomyViewer {
             for (i, part) in self.scene.parts.iter().enumerate() {
                 let outlined = part.source_id == self.scene.selected
                     || self.selection.contains(&part.source_id)
-                    || part.source_id == self.connection_target;
+                    || part.source_id == self.separation.connection_target();
                 if self.reconstruction.opacity(i) <= 0.0
                     || if mask {
                         !part.visible || !outlined
@@ -405,7 +404,7 @@ impl AnatomyViewer {
             }
             gl.uniform4fv_with_f32_array(Some(&u.color), &color);
             let opacity = if dimmed(i) {
-                super::axial::AXIAL_CONTEXT_OPACITY
+                super::super::axial::AXIAL_CONTEXT_OPACITY
             } else {
                 1.0
             };
@@ -420,10 +419,10 @@ impl AnatomyViewer {
                 i32::from(
                     p.source_id == self.scene.selected
                         || self.selection.contains(&p.source_id)
-                        || p.source_id == self.connection_target,
+                        || p.source_id == self.separation.connection_target(),
                 ),
             );
-            let [r, g, b] = super::util::part_pick_rgb(i).map(|byte| f32::from(byte) / 255.0);
+            let [r, g, b] = ::renderer::part_pick_rgb(i).map(|byte| f32::from(byte) / 255.0);
             gl.uniform3f(Some(&u.pick_color), r, g, b);
             gl.uniform1f(Some(&u.reveal), self.reconstruction.opacity(i));
             gl.uniform3fv_with_f32_array(Some(&u.part_offset), &self.part_offset(i));

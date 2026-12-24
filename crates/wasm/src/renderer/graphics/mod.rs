@@ -1,3 +1,6 @@
+mod axial;
+mod draw;
+
 use wasm_bindgen::prelude::*;
 use web_sys::WebGl2RenderingContext as Gl;
 
@@ -5,15 +8,6 @@ use super::{AnatomyViewer, util::js_error};
 
 #[wasm_bindgen]
 impl AnatomyViewer {
-    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), JsValue> {
-        self.resize_render_targets(width, height, self.shadow_quality)?;
-        self.cancel_camera_transition();
-        self.camera.aspect = width as f32 / height as f32;
-        self.relayout_explosion()?;
-        self.center_camera()?;
-        Ok(())
-    }
-
     pub fn set_graphics(
         &mut self,
         shadow_quality: u32,
@@ -39,7 +33,7 @@ impl AnatomyViewer {
 }
 
 impl AnatomyViewer {
-    fn resize_render_targets(
+    pub(super) fn resize_render_targets(
         &mut self,
         width: u32,
         height: u32,
@@ -54,7 +48,7 @@ impl AnatomyViewer {
             return Err(js_error("Invalid viewport dimensions"));
         }
         if let Some(camera) = &mut self.background_camera {
-            camera.aspect = width as f32 / height as f32;
+            camera.resize_preserving_pose(width, height);
         }
         self.canvas.set_width(width);
         self.shadow_cached.set(false);

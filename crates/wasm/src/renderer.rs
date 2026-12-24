@@ -2,7 +2,6 @@ mod api;
 mod axial;
 mod camera;
 mod commands;
-mod draw;
 mod explosion;
 mod graphics;
 mod io;
@@ -10,6 +9,7 @@ mod resources;
 mod scene;
 mod separation;
 mod shaders;
+mod transforms;
 mod uniforms;
 mod util;
 
@@ -51,7 +51,6 @@ pub struct AnatomyViewer {
     pub(crate) explosion: Explosion,
     pub(crate) separation: Separation,
     pub(crate) selection: HashSet<String>,
-    pub(crate) connection_target: String,
     pub(crate) uniforms: Uniforms,
     pub(crate) sphere_uniforms: SphereUniforms,
     pub(crate) outline_uniforms: OutlineUniforms,
@@ -157,7 +156,6 @@ impl AnatomyViewer {
             explosion: Explosion::default(),
             separation: Separation::default(),
             selection: HashSet::new(),
-            connection_target: String::new(),
             uniforms,
             sphere_uniforms,
             outline_uniforms,
