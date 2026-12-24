@@ -6,7 +6,10 @@ import { spawnSync } from "node:child_process";
 
 const directory = mkdtempSync(join(tmpdir(), "soma-radiograph-"));
 try {
-  const archive = brotliDecompressSync(readFileSync("apps/web/public/models/z-anatomy/z-anatomy.tar.br"));
+  const catalog = JSON.parse(readFileSync("content/catalog.json", "utf8"));
+  const archivePath = catalog.targets.find(target => target.model)?.model.path;
+  if (!archivePath) throw new Error("Missing anatomy archive");
+  const archive = brotliDecompressSync(readFileSync(join("apps/web/public", archivePath)));
   const member = "z-anatomy/cardiovascular-system.glb";
   let model;
   for (let offset = 0; archive[offset];) {
@@ -20,7 +23,7 @@ try {
     offset = start + Math.ceil(size / 512) * 512;
   }
   if (!model) throw new Error(`Missing model ${member}`);
-  const heart = JSON.parse(readFileSync("content/catalog.json", "utf8")).targets
+  const heart = catalog.targets
     .find(target => target.id === "collection:2cf0b96099745444");
   if (!heart) throw new Error("Missing heart collection");
   const glb = join(directory, "cardiovascular.glb");

@@ -8,20 +8,9 @@ import { join } from 'node:path';
 import { createBrotliCompress, createBrotliDecompress, constants } from 'node:zlib';
 import { pipeline } from 'node:stream/promises';
 import validator from 'gltf-validator';
+import { formatCatalog } from './catalog-format.mjs';
 
 assert.equal(constants.BROTLI_DECODER_ERROR_FORMAT_BLOCK_SWITCH, -17, 'A Node.js release with the Brotli security fix is required');
-
-function formatJson(value, indent = 0) {
-  const space = ' '.repeat(indent);
-  if (Array.isArray(value)) {
-    return '[\n' + value.map(record => space + '  ' + JSON.stringify(record)).join(',\n') + '\n' + space + ']';
-  }
-  if (value !== null && typeof value === 'object') {
-    return '{\n' + Object.entries(value).map(([key, entry]) =>
-      space + '  ' + JSON.stringify(key) + ': ' + formatJson(entry, indent + 2)).join(',\n') + '\n' + space + '}';
-  }
-  return JSON.stringify(value);
-}
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const venvPython = join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -43,8 +32,8 @@ const stage = join(root, '.cache/z-anatomy/export');
 const output = join(root, 'apps/web/public/models/z-anatomy');
 const manifest = JSON.parse(await readFile(join(stage, 'manifest.json')));
 const catalogFile = join(root, 'content/catalog.json');
-let catalogText = await readFile(args.length ? catalogFile : join(stage, 'catalog.json'), 'utf8');
-const catalog = JSON.parse(catalogText);
+const previousCatalog = JSON.parse(await readFile(catalogFile, 'utf8'));
+const catalog = args.length ? structuredClone(previousCatalog) : JSON.parse(await readFile(join(stage, 'catalog.json'), 'utf8'));
 const modelRoot = model => catalog.targets.find(target => target.model && target.group_id === `group:${model.file.slice(0, -4)}`);
 assert.equal(manifest.models.length, 9);
 assert.equal(new Set(manifest.models.map(model => model.file)).size, 9);
@@ -140,13 +129,11 @@ async function digest(stream) {
 
 await mkdir(output, { recursive: true });
 const temporary = await mkdtemp(join(output, '.pack-'));
-const archiveName = 'z-anatomy.tar.br';
 try {
   const metadataPath = join(temporary, 'z-anatomy.json');
   const tarPath = join(temporary, 'z-anatomy.tar');
-  const archivePath = join(temporary, archiveName);
-  const metadataJson = formatJson({ manifest, metadata }) + '\n';
-  assert.deepEqual(JSON.parse(metadataJson), { manifest, metadata });
+  const archivePath = join(temporary, "z-anatomy.tar.br");
+  const metadataJson = JSON.stringify({ manifest, metadata }) + '\n';
   await writeFile(metadataPath, metadataJson);
   const tar = spawnSync(python, [
     join(root, 'scripts/models/write-model-tar.py'),
@@ -162,16 +149,21 @@ try {
   await pipeline(createReadStream(archivePath), createBrotliDecompress(), expandedHash);
   assert.equal(expandedHash.digest('hex'), await digest(createReadStream(tarPath)));
   const sha256 = await digest(createReadStream(archivePath));
+  const archiveName = `z-anatomy-${sha256}.tar.br`;
   const catalogPath = `models/z-anatomy/${archiveName}`;
   for (const target of catalog.targets.filter(target => target.model)) {
-    const previous = JSON.stringify(target.model.path) + (target.model.sha256 ? `, "sha256": ${JSON.stringify(target.model.sha256)}` : '');
-    catalogText = catalogText.replace(previous, `${JSON.stringify(catalogPath)}, "sha256": ${JSON.stringify(sha256)}`);
     target.model.path = catalogPath;
     target.model.sha256 = sha256;
   }
-  assert.deepEqual(JSON.parse(catalogText), catalog);
-  await rename(archivePath, join(output, archiveName));
-  await writeFile(catalogFile, catalogText);
+  const published = join(output, archiveName);
+  if (existsSync(published)) assert.equal(await digest(createReadStream(published)), sha256);
+  else await rename(archivePath, published);
+  const nextCatalog = join(temporary, 'catalog.json');
+  await writeFile(nextCatalog, formatCatalog(catalog));
+  await rename(nextCatalog, catalogFile);
+  const obsolete = new Set(previousCatalog.targets.map(target => target.model?.path).filter(path =>
+    path && path !== catalogPath && /^models\/z-anatomy\/z-anatomy(?:-[0-9a-f]{64})?\.tar\.br$/.test(path)));
+  for (const path of obsolete) await rm(join(root, 'apps/web/public', path), { force: true });
   for (const file of ['z-anatomy.glb.br', 'z-anatomy.json']) await rm(join(output, file), { force: true });
   console.log(`${archiveName}: ${manifest.models.length} systems, ${ids.length} structures, ${expandedSize} TAR bytes, ${(await stat(join(output, archiveName))).size} compressed bytes`);
 } finally {
