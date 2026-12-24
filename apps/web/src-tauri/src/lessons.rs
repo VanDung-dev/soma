@@ -1,11 +1,11 @@
 use crate::storage::{read_file, write_file, write_file_with_overwrite};
 use catalog::lesson::{self, IMAGE_LIMIT, JSON_LIMIT};
-use content::lessons::{check_file, check_image_collection, image_info, study_file_extension};
+use content::lessons::{check_file, image_info, study_file_extension};
 use percent_encoding::percent_decode_str;
 use sha2::{Digest, Sha256};
 use std::{
     borrow::Cow,
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io,
     path::{Path, PathBuf},
@@ -328,6 +328,7 @@ pub async fn save_lesson(
     id: String,
     json: String,
     expected: Option<String>,
+    incoming: Option<Vec<(String, Vec<u8>)>>,
 ) -> Result<(), String> {
     let value = lesson::parse(&json, true).map_err(message)?;
     if value["id"].as_str() != Some(&id) {
@@ -338,16 +339,15 @@ pub async fn save_lesson(
     let path = dir.join("lesson.json");
     check_previous(&path, expected.as_deref())?;
     let referenced = lesson::image_paths(&value);
-    let images = image_entries(&dir).map_err(message)?;
-    let retained: Vec<_> = images
-        .iter()
-        .filter(|(path, _)| referenced.contains(path))
-        .cloned()
-        .collect();
-    check_image_collection(&retained)?;
-    let image_bytes = retained.iter().map(|(_, size)| size).sum::<usize>();
-    let paths: HashSet<_> = retained.into_iter().map(|(path, _)| path).collect();
-    lesson::validate_resources(&value, &paths)?;
+    let mut images: BTreeMap<_, _> = image_entries(&dir).map_err(message)?.into_iter().collect();
+    let original_paths: BTreeSet<_> = images.keys().cloned().collect();
+    let incoming: BTreeMap<_, _> = incoming.unwrap_or_default().into_iter().collect();
+    for (path, bytes) in &incoming {
+        if !referenced.contains(path) || image_info(bytes)?.path != *path {
+            return Err("Lesson image does not match its path".into());
+        }
+        images.insert(path.clone(), bytes.len());
+    }
     let previous = expected
         .as_deref()
         .map(|json| lesson::parse(json, true))
@@ -358,13 +358,31 @@ pub async fn save_lesson(
         tables,
         retained,
         content: contents,
-    } = content::lessons::prepare_draft(value, previous, image_bytes)?;
-    for (content_path, bytes) in &contents {
-        write_file(&dir.join(content_path), bytes).map_err(message)?;
-    }
+    } = content::lessons::prepare_draft(value, previous, images.into_iter().collect())?;
     let retained_paths = retained.keys().cloned().collect();
-    stage_lesson_tables(&dir, &tables, retained).map_err(message)?;
-    write_file(&path, metadata.as_bytes()).map_err(message)?;
+    let commit = (|| -> io::Result<()> {
+        for (name, bytes) in &incoming {
+            write_file(&dir.join(name), bytes)?;
+        }
+        for (content_path, bytes) in &contents {
+            write_file(&dir.join(content_path), bytes)?;
+        }
+        stage_lesson_tables(&dir, &tables, retained)?;
+        write_file(&path, metadata.as_bytes())
+    })();
+    if let Err(error) = commit {
+        for name in incoming
+            .keys()
+            .filter(|name| !original_paths.contains(*name))
+        {
+            if let Err(cleanup) = fs::remove_file(dir.join(name))
+                && cleanup.kind() != io::ErrorKind::NotFound
+            {
+                eprintln!("Could not roll back lesson image: {cleanup}");
+            }
+        }
+        return Err(message(error));
+    }
     if let Err(error) = compact_lesson_tables(&dir, &tables, &retained_paths) {
         eprintln!("Could not compact lesson tables: {error}");
     }
@@ -437,23 +455,6 @@ pub async fn export_lesson_file(window: Window, request: Request<'_>) -> Result<
 }
 
 #[tauri::command]
-pub async fn retain_lesson_images(
-    app: AppHandle,
-    id: String,
-    keep: Vec<String>,
-    expected: Option<String>,
-) -> Result<(), String> {
-    if keep.iter().any(|path| !lesson::image_path(path)) {
-        return Err("Invalid lesson image path".into());
-    }
-    let (root, _lock) = store(&app)?;
-    let dir = directory(&root, &id);
-    check_previous(&dir.join("lesson.json"), expected.as_deref()).map_err(message)?;
-    let keep = keep.into_iter().collect();
-    retain_images(&dir, &keep).map_err(message)
-}
-
-#[tauri::command]
 pub async fn remove_lesson(app: AppHandle, id: String, expected: String) -> Result<(), String> {
     let (root, _lock) = store(&app)?;
     let dir = directory(&root, &id);
@@ -488,39 +489,4 @@ pub async fn get_lesson_image(
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Response::new(Vec::new())),
         Err(error) => Err(message(error)),
     }
-}
-
-#[tauri::command]
-pub async fn put_lesson_image(app: AppHandle, request: Request<'_>) -> Result<(), String> {
-    let header = |name| {
-        request
-            .headers()
-            .get(name)
-            .and_then(|value| value.to_str().ok())
-    };
-    let id = header("soma-lesson-id").ok_or("Missing lesson ID")?;
-    let path = header("soma-image-path").ok_or("Missing lesson image path")?;
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) => Cow::Borrowed(bytes.as_slice()),
-        InvokeBody::Json(value) => {
-            let values = value.as_array().ok_or("Expected binary lesson image")?;
-            content::lessons::check_image_size(values.len())?;
-            Cow::Owned(
-                values
-                    .iter()
-                    .map(|value| {
-                        value
-                            .as_u64()
-                            .and_then(|byte| u8::try_from(byte).ok())
-                            .ok_or("Invalid lesson image byte")
-                    })
-                    .collect::<Result<Vec<_>, _>>()?,
-            )
-        }
-    };
-    if image_info(&bytes)?.path != path {
-        return Err("Lesson image does not match its path".into());
-    }
-    let (root, _lock) = store(&app)?;
-    write_file(&directory(&root, id).join(path), &bytes).map_err(message)
 }
