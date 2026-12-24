@@ -4,10 +4,10 @@
 
 | Location | Responsibility |
 | --- | --- |
-| `crates/core` | Shared catalog types and validation, lesson validation, edit rules and progress. The Rust library is named `catalog`. |
-| `crates/content` | Catalog queries and indexes, model metadata, study drafts and `.somalesson` and `.somaquiz` packages. Exposes the content WASM module. |
-| `crates/renderer` | Geometry, camera, gesture interpretation, animation and transforms. |
-| `crates/wasm` | Browser viewer bindings, WebGL rendering and GPU resources. Uses `renderer`. |
+| `crates/core` | Shared catalog and camera pose contracts, lesson validation, edit rules and progress. The Rust library is named `catalog`. |
+| `crates/content` | Catalog hierarchy and search indexes, model metadata, study drafts and `.somalesson` and `.somaquiz` packages. Exposes the content WASM module. |
+| `crates/renderer` | Geometry, camera, gesture interpretation, separation, animation and portable axial scan state. |
+| `crates/wasm` | Browser viewer commands, Canvas capture, WebGL passes and GPU resource ownership. Uses `renderer`. |
 | `apps/web/src/app.tsx`, `apps/web/src/pages/` | Application routing, module navigation and desktop window controls. |
 | `apps/web/src/home/`, `apps/web/src/settings/` | Home and settings pages. |
 | `apps/web/src/models/` | Shared parent for model-based modules. |
@@ -45,7 +45,7 @@ Settings is a separate route. Opening it unmounts the current workspace after an
 
 Each mounted viewer uses `useViewerSession` to connect a `StudySession` to a `ViewerRuntime` and subscribe to read-only snapshots. The lesson and quiz viewer supplies a session key to retain the authoring session and recreate the reading session when its model set changes. TypeScript owns DOM input, viewport measurement, frame scheduling and cleanup. Rust applies focus, authored scenes and overview commands and returns visibility updates. It also handles drag snapshots, snapping and rollback. Anatomy restores its saved hidden structures. Lessons and Quiz apply the authored scene for the active step.
 
-The Rust catalog plans model loads and validates bundle metadata before the geometry worker processes it. The runtime commits metadata after the viewer accepts the geometry. Web fetches models over HTTP and caches compressed GLBs in IndexedDB. Packaged Tauri reads models from its resources. The lesson editor can also load metadata from combined bundles or individual model files.
+The Rust catalog plans model loads and validates bundle metadata before the geometry worker processes it. The runtime commits metadata after the viewer accepts the geometry. Web fetches models over HTTP and caches archive members or legacy GLBs in IndexedDB. A failed archive member invalidates the cached bundle and retries once. Packaged Tauri reads models from its resources. The lesson editor can also load metadata from combined bundles or individual model files. Offline model import publishes a checksum-named archive before replacing the catalog that refers to it.
 
 - Pass source structure IDs as strings through the catalog, session and runtime. Preserve attribution and model loading order. Publish command state after runtime success.
 - Preserve cancellation and reduced motion. Dispose workers, camera tracks, animation frames, listeners and GPU resources.
@@ -67,7 +67,7 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 | Web | Metadata in `localStorage`. Referenced HTML, scene and question tables, and images in IndexedDB. | Browser download |
 | Tauri | Drafts and resources under `lessons/` in app data. | Native save dialog |
 
-Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM to read and write `.somalesson` and `.somaquiz` packages. On library import, Rust deduplicates images, rewrites references and chooses which files to write. On macOS and Windows, opening an associated file starts a separate document session. Saving replaces the original package if its contents still match the last version read by Soma.
+Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM to read and write `.somalesson` and `.somaquiz` packages. The editor keeps uploaded images in its session until Save. The host checks the previous revision, validates referenced resources through Rust, stages the bytes, then commits metadata. On library import, Rust deduplicates images and rewrites references before the same save flow. On macOS and Windows, opening an associated file starts a separate document session. Saving replaces the original package if its contents still match the last version read by Soma.
 
 Rust owns lesson validation, scene and question edit rules, progress and draft preparation. TypeScript owns editor interaction, browser timers, sanitization and web storage. The reader stores progress in `localStorage` on both hosts. Learner controls affect the live viewer while authored scenes remain part of the saved lesson.
 
