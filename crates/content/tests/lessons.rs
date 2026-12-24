@@ -18,7 +18,7 @@ fn document_extensions_match_the_archived_kind() {
         (base, "somalesson", "somaquiz"),
         (quiz, "somaquiz", "somalesson"),
     ] {
-        assert!(lesson::filename(&document, "vi").ends_with(&format!(".{extension}")));
+        assert!(lessons::filename(&document, "vi").ends_with(&format!(".{extension}")));
         let bytes = Package::new(&document.to_string())
             .unwrap()
             .export()
@@ -38,11 +38,16 @@ fn draft_plan_preserves_previous_tables_and_checks_the_combined_budget() {
         json!([{"id":"step","kind":"observe","title":text,"instruction":text,"targetId":"bones"}]);
     let mut next = old.clone();
     next["steps"][0]["targetId"] = json!("jaw");
-    let plan = lessons::prepare_draft(next.clone(), Some(old), 0).unwrap();
+    let plan = lessons::prepare_draft(next.clone(), Some(old), vec![]).unwrap();
     assert!(plan.tables.contains_key("scenes.jsonl"));
     assert!(plan.retained.contains_key("scenes.jsonl"));
     assert_ne!(plan.tables["scenes.jsonl"], plan.retained["scenes.jsonl"]);
-    assert!(lessons::prepare_draft(next, None, ARCHIVE_LIMIT - 4 * 1024 * 1024).is_err());
+    let images: Vec<_> = (0..6)
+        .map(|i| (format!("images/{i:064x}.png"), IMAGE_LIMIT))
+        .collect();
+    next["summary"] = json!({"html":["vi"],"en":"","vi":images.iter().map(|(path, _)| format!("<img src=\"{path}\">" )).collect::<String>()});
+    assert!(lessons::prepare_draft(next.clone(), None, vec![]).is_err());
+    assert!(lessons::prepare_draft(next, None, images).is_err());
 }
 
 #[test]
@@ -71,7 +76,7 @@ fn authored_labels_and_question_annotations_survive_storage_and_sharing() {
     let mut invalid = lesson.clone();
     invalid["steps"][1]["modelTags"][0]["position"]["x"] = json!(1.01);
     assert!(lesson::validate(&invalid, true).is_err());
-    let plan = lessons::prepare_draft(lesson.clone(), None, 0).unwrap();
+    let plan = lessons::prepare_draft(lesson.clone(), None, vec![]).unwrap();
     let mut restored: Value = serde_json::from_str(&plan.metadata).unwrap();
     assert!(
         lessons::hydrate_lesson_tables(&mut restored, plan.tables)
@@ -320,7 +325,7 @@ fn package_round_trip_preserves_identity_and_rejects_unsupported_versions() {
     );
     assert!(Package::open("wrong.br", &bytes).is_err());
     assert_eq!(
-        lesson::filename(&pack.lesson, "vi"),
+        lessons::filename(&pack.lesson, "vi"),
         "Học giải phẫu.somalesson"
     );
 }

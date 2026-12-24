@@ -40,17 +40,12 @@ pub fn prepare_browser_lesson_draft(
         .map_err(js_error)?;
     let image_paths = lesson::image_paths(&lesson);
     let images: Vec<(String, usize)> = read(images)?;
-    let image_bytes = images
-        .iter()
-        .filter(|(path, _)| image_paths.contains(path))
-        .try_fold(0usize, |total, (_, bytes)| total.checked_add(*bytes))
-        .ok_or_else(|| js_error("Lesson resources exceed 60 MiB"))?;
     let lessons::DraftFiles {
         metadata,
         tables,
         retained,
         mut content,
-    } = lessons::prepare_draft(lesson, previous, image_bytes).map_err(js_error)?;
+    } = lessons::prepare_draft(lesson, previous, images).map_err(js_error)?;
     let paths: Vec<_> = content.keys().chain(tables.keys()).cloned().collect();
     let mut compacted = lessons::Files::new();
     content.extend(retained);
@@ -403,6 +398,6 @@ impl LessonPackage {
         self.data.export_with_models(model_ids).map_err(js_error)
     }
     pub fn file_name(&self, language: &str) -> String {
-        lesson::filename(&self.data.lesson, language)
+        lessons::filename(&self.data.lesson, language)
     }
 }
