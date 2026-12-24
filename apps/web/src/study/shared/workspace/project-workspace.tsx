@@ -26,8 +26,8 @@ export type StudyEditorProps<T extends Lesson> = {
   locale?: Language;
   onLocaleChange: (language: Language) => void;
   onSelect: (id?: string) => void;
-  onChange: (lesson: T) => Promise<boolean>;
-  onDraftChange?: (lesson: T) => void;
+  onChange: (lesson: T, images: LessonImages) => Promise<boolean>;
+  onDraftChange: (lesson: T) => void;
   onStopEditing: () => void;
   onBack: () => void;
   exitRef?: Ref<StudyEditorExitHandle>;
@@ -51,7 +51,7 @@ export type StudyWorkspaceProps<T extends Lesson> = {
     saved?: T;
     saving: boolean;
     saveFailed: boolean;
-    onSave: (lesson: T) => Promise<boolean>;
+    onSave: (lesson: T, images: LessonImages) => Promise<boolean>;
     onDraftChange: (lesson: T) => void;
     exitRef: Ref<StudyEditorExitHandle>;
   };
@@ -91,7 +91,7 @@ export function StudyProjectWorkspace<T extends Lesson>({
   }
 
   return <LessonScreen variant={variant} mode={mode}>
-    <LessonImageProvider lesson={lesson} variant={variant} fileImages={fileImages}>
+    <LessonImageProvider key={mode} lesson={lesson} variant={variant} fileImages={fileImages}>
       <LessonWorkspaceCatalog variant={variant}>{render}</LessonWorkspaceCatalog>
     </LessonImageProvider>
   </LessonScreen>;

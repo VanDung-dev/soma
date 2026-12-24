@@ -21,9 +21,13 @@ function archiveFiles(bytes: ArrayBuffer) {
   }).finally(() => worker.terminate());
 }
 
+function archiveCacheKey(path: string) {
+  return path.replace(/(?:-[0-9a-f]{64})?\.tar\.br$/, ".glb.br");
+}
+
 async function openArchive(bundle: ModelArchive, download: () => Promise<Response>) {
   let cache: IDBDatabase | undefined;
-  const cacheKey = bundle.path.replace(/\.tar\.br$/, ".glb.br");
+  const cacheKey = archiveCacheKey(bundle.path);
   try {
     try {
       if (globalThis.indexedDB && bundle.sha256) {
@@ -50,6 +54,18 @@ async function openArchive(bundle: ModelArchive, download: () => Promise<Respons
   } finally {
     cache?.close();
   }
+}
+
+export async function invalidateModelArchive(bundle: ModelArchive) {
+  opened.delete(bundle.path);
+  if (!globalThis.indexedDB || !bundle.sha256) return;
+  let cache: IDBDatabase | undefined;
+  try {
+    cache = await openModelCache();
+    const transaction = cache.transaction("models", "readwrite");
+    transaction.objectStore("models").delete(archiveCacheKey(bundle.path));
+    await transactionComplete(transaction);
+  } catch {} finally { cache?.close(); }
 }
 
 export async function readModelArchiveMember(bundle: ModelArchive, name: string, download: () => Promise<Response>, signal: AbortSignal) {

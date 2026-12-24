@@ -13,6 +13,7 @@ import type { LessonExitGuard } from "./shared/workspace/exit";
 import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./shared/workspace/project-workspace";
 import { StudyProjectWorkspace } from "./shared/workspace/project-workspace";
 import { exportLesson, importStudyDocument, removeLesson, saveImportedLesson, saveLesson } from "./shared/storage/source";
+import type { LessonImages } from "./shared/storage/images";
 import { saveStudyFile } from "./shared/storage/native-file";
 import type { OpenStudyFile } from "./shared/storage/native-file";
 import { loadStudyLibrary } from "./library/source";
@@ -124,7 +125,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     for (const key of result.invalidKeys) console.error("Saved study document could not be read", key);
   }
 
-  async function update(next: Lesson) {
+  async function update(next: Lesson, images?: LessonImages) {
     if (saveBusy.current) return false;
     saveBusy.current = true;
     setSaving(true);
@@ -135,10 +136,10 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
       revised = previous ? { ...next, version: revision.version } : next;
       const saved = { ...revised, ...revision };
       if (activeFile) {
-        await saveStudyFile(activeFile, saved, language);
+        await saveStudyFile(activeFile, saved, language, images);
         onFileSaved?.({ ...activeFile, lesson: saved });
       } else {
-        await saveLesson(saved, previous);
+        await saveLesson(saved, previous, images);
         setDocuments(current => previous ? current.map(lesson => lesson.id === saved.id ? saved : lesson) : [...current, saved]);
       }
       setPending(current => current === pending ? undefined : current);

@@ -60,14 +60,19 @@ export async function loadLessonImages(id: string, paths?: ReadonlySet<string>) 
     }
     return images;
   }
-  return loadBrowserLessonImages(id);
-}
-
-export async function loadBrowserLessonImages(id: string) {
   const images: LessonImages = new Map();
-  await scanLessonRecords(id, "images", "readonly", cursor => {
-    images.set((cursor.key as string[])[1]!, cursor.value as Blob);
-  });
+  if (paths) {
+    await withLessonStore("images", "readonly", store => {
+      for (const path of paths) {
+        const request = store.get([id, path]);
+        request.onsuccess = () => { if (request.result instanceof Blob) images.set(path, request.result); };
+      }
+    });
+  } else {
+    await scanLessonRecords(id, "images", "readonly", cursor => {
+      images.set((cursor.key as string[])[1]!, cursor.value as Blob);
+    });
+  }
   return images;
 }
 
@@ -114,15 +119,7 @@ export async function loadLessonImage(id: string, path: string) {
   } finally { db.close(); }
 }
 
-export async function storeLessonImages(id: string, images: LessonImages) {
-  if (isTauri()) {
-    for (const [path, blob] of images) {
-      await invoke("put_lesson_image", await blob.arrayBuffer(), {
-        headers: { "soma-lesson-id": id, "soma-image-path": path },
-      });
-    }
-    return;
-  }
+export function storeBrowserLessonImages(id: string, images: LessonImages) {
   return putLessonRecords(id, "images", images);
 }
 
@@ -130,11 +127,9 @@ export function removeLessonImages(id: string, canRemove: () => boolean) {
   return removeLessonRecords(id, "images", canRemove);
 }
 
-export async function retainLessonImages(id: string, paths: ReadonlySet<string>, expected?: Lesson | string) {
-  const expectedJson = typeof expected === "string" ? expected : expected ? JSON.stringify(expected) : null;
-  if (isTauri()) return invoke<void>("retain_lesson_images", { id, keep: [...paths], expected: expectedJson });
+export function retainBrowserLessonImages(id: string, paths: ReadonlySet<string>, expected: string | null) {
   const key = LESSON_STORAGE_PREFIX + id;
-  return removeLessonRecords(id, "images", () => localStorage.getItem(key) === expectedJson, paths);
+  return removeLessonRecords(id, "images", () => localStorage.getItem(key) === expected, paths);
 }
 
 export async function readLessonImage(blob: Blob, onProgress?: (stage: LessonImageStage) => void) {

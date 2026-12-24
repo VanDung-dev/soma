@@ -6,7 +6,7 @@ import { lesson_draft_matches, lesson_draft_paths, prepare_browser_lesson_draft,
 import { getContent } from "../../../shared/core";
 import { getCatalog } from "../../../shared/catalog/load";
 import type { Catalog } from "../../../shared/catalog/types";
-import { loadBrowserLessonContent, loadLessonImages, prepareImportedLesson, readLessonImageBytes, removeLessonImages, retainBrowserLessonContent, retainLessonImages, storeBrowserLessonContent, storeLessonImages } from "./images";
+import { loadBrowserLessonContent, loadLessonImages, prepareImportedLesson, readLessonImageBytes, removeLessonImages, retainBrowserLessonContent, retainBrowserLessonImages, storeBrowserLessonContent, storeBrowserLessonImages } from "./images";
 import type { LessonImages } from "./images";
 import { lessonImagePaths } from "../rich-text";
 import { lessonContentOnly } from "../sections";
@@ -62,9 +62,17 @@ export async function listStudyDocuments() {
   return { documents, invalidKeys };
 }
 
-export async function saveLesson(lesson: Lesson, previous?: Lesson) {
+export async function saveLesson(lesson: Lesson, previous?: Lesson, incoming: LessonImages = new Map()) {
   readLesson(lesson, true);
-  if (isTauri()) return invoke<void>("save_lesson", { id: lesson.id, json: JSON.stringify(lesson), expected: previous ? JSON.stringify(previous) : null });
+  const imagePaths = lessonImagePaths(lesson);
+  const additions = new Map([...incoming].filter(([path]) => imagePaths.has(path)));
+  if (isTauri()) {
+    const previousPaths = previous ? lessonImagePaths(previous) : new Set<string>();
+    const entries = [...additions].filter(([path]) => !previousPaths.has(path));
+    const images = await readLessonImageBytes(entries);
+    return invoke<void>("save_lesson", { id: lesson.id, json: JSON.stringify(lesson), expected: previous ? JSON.stringify(previous) : null,
+      incoming: images.map(([path, bytes]) => [path, Array.from(bytes)]) });
+  }
   return withLessonLock(lesson.id, async () => {
     const key = LESSON_STORAGE_PREFIX + lesson.id;
     const current = localStorage.getItem(key);
@@ -73,16 +81,27 @@ export async function saveLesson(lesson: Lesson, previous?: Lesson) {
       throw new Error("The lesson changed in another tab.");
     }
     const images = await loadLessonImages(lesson.id);
-    const { metadata, contents, compacted, paths, imagePaths } = prepare_browser_lesson_draft(JSON.stringify(lesson),
+    const previousPaths = new Set(images.keys());
+    const newImages = new Map([...additions].filter(([path]) => !previousPaths.has(path)));
+    for (const [path, blob] of newImages) images.set(path, blob);
+    const plan = prepare_browser_lesson_draft(JSON.stringify(lesson),
       previous && JSON.stringify(previous), [...images].map(([path, blob]) => [path, blob.size])) as BrowserDraft;
-    await storeBrowserLessonContent(lesson.id, new Map(contents));
-    localStorage.setItem(key, metadata);
+    const { metadata, contents, compacted, paths } = plan;
+    try {
+      await storeBrowserLessonImages(lesson.id, newImages);
+      await storeBrowserLessonContent(lesson.id, new Map(contents));
+      if (localStorage.getItem(key) !== current) throw new Error("The lesson changed in another tab.");
+      localStorage.setItem(key, metadata);
+    } catch (error) {
+      await retainBrowserLessonImages(lesson.id, previousPaths, current).catch(cleanupError => console.error("Lesson image rollback failed", cleanupError));
+      throw error;
+    }
     try {
       if (compacted.length) await storeBrowserLessonContent(lesson.id, new Map(compacted));
-      await retainBrowserLessonContent(lesson.id, new Set(paths));
+      await retainBrowserLessonContent(lesson.id, new Set(paths), () => localStorage.getItem(key) === metadata);
     }
     catch (error) { console.error("Lesson resource cleanup failed", error); }
-    try { await retainLessonImages(lesson.id, new Set(imagePaths), metadata); }
+    try { await retainBrowserLessonImages(lesson.id, new Set(plan.imagePaths), metadata); }
     catch (error) { console.error("Lesson image cleanup failed", error); }
   });
 }
@@ -128,14 +147,8 @@ export async function importStudyDocument(file: File) {
 
 export async function saveImportedLesson(lesson: Lesson, images: LessonImages, previous?: Lesson) {
   const storedImages = await loadLessonImages(lesson.id);
-  const previousPaths = new Set(storedImages.keys());
   const { importedLesson, additions } = await prepareImportedLesson(lesson, previous, storedImages, images);
-  if (additions.size) await storeLessonImages(lesson.id, additions);
-  try { await saveLesson(importedLesson, previous); }
-  catch (error) {
-    await retainLessonImages(lesson.id, previousPaths, previous).catch(cleanupError => console.error("Lesson import rollback failed", cleanupError));
-    throw error;
-  }
+  await saveLesson(importedLesson, previous, additions);
   return importedLesson;
 }
 

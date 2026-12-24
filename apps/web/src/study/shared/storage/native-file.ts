@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { lessonImagePaths } from "../rich-text";
 import { readLesson } from "../contract";
 import type { Lesson } from "../contract";
 import type { LessonImages } from "./images";
@@ -14,9 +15,13 @@ export async function readStudyFile(request: StudyFileRequest): Promise<OpenStud
   return { ...request, lesson, images };
 }
 
-export async function saveStudyFile(file: OpenStudyFile, lesson: Lesson, language: string) {
-  const result = await packStudyDocument(lesson, language, undefined, file.images);
+export async function saveStudyFile(file: OpenStudyFile, lesson: Lesson, language: string, images = file.images) {
+  const paths = lessonImagePaths(lesson);
+  const referenced = new Map([...images].filter(([path]) => paths.has(path)));
+  const result = await packStudyDocument(lesson, language, undefined, referenced);
   await invoke("save_study_file", result.bytes!, { headers: { "soma-study-file": file.id } });
+  file.images.clear();
+  for (const [path, blob] of referenced) file.images.set(path, blob);
 }
 
 export function closeStudyFile(id: string) {

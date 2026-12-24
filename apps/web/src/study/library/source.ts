@@ -1,6 +1,6 @@
 import { emptyLessonText, isLessonDocument, lessonSceneStep } from "../shared/contract";
 import type { Lesson, LessonStep, QuizDocument } from "../shared/contract";
-import { loadLessonImages, storeLessonImages } from "../shared/storage/images";
+import { loadLessonImages } from "../shared/storage/images";
 import { listLegacyQuizzes } from "./legacy-quiz-store";
 import { lessonImagePaths } from "../shared/rich-text";
 import { applySavedScene } from "../shared/sections";
@@ -37,14 +37,8 @@ export async function loadStudyLibrary() {
           return;
         }
         if (quiz.steps.some(step => step.questionRef)) throw new Error("Could not read all source questions");
-        if (sourceId) {
-          const paths = lessonImagePaths(quiz);
-          const images = await loadLessonImages(sourceId, paths);
-          const used = new Map([...images].filter(([path]) => paths.has(path)));
-          if (used.size !== paths.size) throw new Error("Could not copy all quiz images");
-          await storeLessonImages(quiz.id, used);
-        }
-        await saveLesson(quiz);
+        const images = sourceId ? await loadLessonImages(sourceId, lessonImagePaths(quiz)) : undefined;
+        await saveLesson(quiz, undefined, images);
         library.documents.push(quiz);
         existing.add(quiz.id);
         localStorage.setItem(key, "1");

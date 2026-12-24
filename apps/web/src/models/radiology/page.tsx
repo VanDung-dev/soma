@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
 import { useCatalog } from "../../shared/catalog/use-catalog";
 import { StructureSearch } from "../../shared/catalog/structure-search";
 import { useLanguage, type MessageKey } from "../../shared/i18n";
@@ -76,13 +75,17 @@ function TitleSelect<T extends string>({ id, className = "", label, value, optio
   function choose(index: number) {
     const option = options[index];
     if (!option) return;
+    menu.current?.hidePopover();
     setOpen(false);
     trigger.current?.focus();
     if (option[0] !== value) onChange(option[0]);
   }
 
   useLayoutEffect(() => {
-    if (open) menu.current?.focus();
+    if (open && menu.current) {
+      if (!menu.current.matches(":popover-open")) menu.current.showPopover();
+      menu.current.focus();
+    } else if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
   }, [open]);
   useLayoutEffect(() => {
     const list = menu.current;
@@ -94,16 +97,9 @@ function TitleSelect<T extends string>({ id, className = "", label, value, optio
   }, [active, open]);
   useEffect(() => {
     if (!open) return;
-    const dismiss = (event: PointerEvent) => {
-      if (!trigger.current?.contains(event.target as Node) && !menu.current?.contains(event.target as Node)) setOpen(false);
-    };
     const resize = () => setOpen(false);
-    document.addEventListener("pointerdown", dismiss);
     window.addEventListener("resize", resize);
-    return () => {
-      document.removeEventListener("pointerdown", dismiss);
-      window.removeEventListener("resize", resize);
-    };
+    return () => window.removeEventListener("resize", resize);
   }, [open]);
 
   const selectedText = options[selected]?.[1] ?? value;
@@ -115,7 +111,8 @@ function TitleSelect<T extends string>({ id, className = "", label, value, optio
       onKeyDown={event => {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); }
       }}><span className="radiology-title-select-label">{selectedText}</span></button>
-    {open && createPortal(<div ref={menu} id={`${id}-menu`} className="radiology-title-menu" role="listbox"
+    <div ref={menu} id={`${id}-menu`} className="radiology-title-menu" role="listbox" popover="auto"
+      onToggle={event => { if (event.newState === "closed") setOpen(false); }}
       aria-label={label} tabIndex={-1} aria-activedescendant={`${id}-option-${active}`} style={placement}
       onKeyDown={event => {
         event.stopPropagation();
@@ -133,7 +130,7 @@ function TitleSelect<T extends string>({ id, className = "", label, value, optio
       {options.map(([option, text], index) => <button key={option} id={`${id}-option-${index}`} type="button"
         role="option" aria-selected={index === selected} tabIndex={-1} data-value={option} data-active={index === active}
         onPointerMove={() => setActive(index)} onClick={() => choose(index)}>{text}</button>)}
-    </div>, document.body)}
+    </div>
   </span>;
 }
 

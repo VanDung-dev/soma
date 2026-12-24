@@ -6,7 +6,7 @@ import { lessonTextLanguage } from "./contract.ts";
 
 const lessonElements = "div span p br strong b em i u s strike del ins sub sup mark code pre h1 h2 h3 h4 h5 h6 ul ol li blockquote a table caption colgroup col thead tbody tfoot tr th td hr img figure figcaption iframe video audio source".split(" ");
 export const lessonImageAlignment = { left: "lesson-image-left", right: "lesson-image-right", center: "lesson-image-center" };
-export const lessonTextClasses = { "lesson-text-muted": "Muted text", "lesson-text-highlight": "Highlight" };
+const lessonTextClasses = ["lesson-text-muted", "lesson-text-highlight"];
 const alignments = Object.values(lessonImageAlignment);
 const lessonStyles = new Set("color background-color font-style font-weight line-height text-align text-decoration-line text-indent vertical-align margin-left margin-right margin-inline-start margin-inline-end padding-left padding-right padding-inline-start padding-inline-end list-style-type border-width border-style border-color border-top-width border-right-width border-bottom-width border-left-width border-top-style border-right-style border-bottom-style border-left-style border-top-color border-right-color border-bottom-color border-left-color border-collapse border-spacing border-radius".split(" "));
 
@@ -38,7 +38,7 @@ export function sanitizeLessonHtml(html: string, urls?: Map<string, string>, pat
   template.content.querySelectorAll<HTMLElement>("[class], [style]").forEach(element => {
     const isImageLayout = element.matches("img, figure");
     const alignment = isImageLayout && alignments.find(name => element.classList.contains(name));
-    const textClasses = element.matches("span, p, div") ? Object.keys(lessonTextClasses).filter(name => element.classList.contains(name)) : [];
+    const textClasses = element.matches("span, p, div") ? lessonTextClasses.filter(name => element.classList.contains(name)) : [];
     const supportsWidth = isImageLayout || element.matches("table, td, th, col, iframe, video");
     const width = supportsWidth && /^(\d+(?:\.\d+)?)(px|%)$/.exec(element.style.width);
     const hasCustomFont = element.style.fontFamily || element.style.fontSize;

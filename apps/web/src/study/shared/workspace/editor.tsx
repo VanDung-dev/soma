@@ -39,12 +39,12 @@ export function StudyEditor<T extends Lesson>({
   getTagAuthoring?: (base: StudyTagAuthoring, active: LessonStep, updateActive: StudySectionEditor["updateActive"]) => StudyTagAuthoring;
 }) {
   const { language, t } = useLanguage();
-  const { fileImages } = useLessonImages();
+  const { images, retain } = useLessonImages();
   const confirm = useLessonConfirm();
-  const [draft, setDraft] = useState<T>(lesson);
+  const draft = lesson;
   const [error, setError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
-  const [draftDirty, setDraftDirty] = useState(() => JSON.stringify(lesson) !== JSON.stringify(saved));
+  const draftDirty = JSON.stringify({ ...draft, version: saved.version }) !== JSON.stringify(saved);
   const [sceneDirty, setSceneDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
   const { imageUpload, imageUploading: coverUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
@@ -73,7 +73,6 @@ export function StudyEditor<T extends Lesson>({
       onLocaleChange(onlyLanguage);
     }
   }, [draft.languages, editorLanguage, onLocaleChange]);
-  useEffect(() => { setDraft(lesson); }, [lesson]);
   useEffect(() => { setModelSettingsOpen(false); setSettingsScene(undefined); settingsSceneDirty.current = false; }, [selected]);
   const { step: active, previous: previousStep, next: nextStep, position } = lessonSectionAt(draft.steps, index);
   const primaryModelId = draft.modelIds?.[0] || draft.modelId;
@@ -113,10 +112,8 @@ export function StudyEditor<T extends Lesson>({
     editRevision.current++;
     setError("");
     setSaveNotice("");
-    setDraftDirty(true);
     const edited = { ...next, preloadModelIds: undefined };
-    setDraft(edited);
-    onDraftChange?.(edited);
+    onDraftChange(edited);
     return edited;
   }
 
@@ -297,10 +294,9 @@ export function StudyEditor<T extends Lesson>({
     const capturedDraft = captureSceneDraft(captureUnchanged);
     if (!capturedDraft) return false;
     const nextDraft = capturedDraft === draft ? draft : { ...capturedDraft, preloadModelIds: undefined };
-    const success = await onChange(nextDraft);
+    const success = await onChange(nextDraft, new Map(images));
     if (!success || editRevision.current !== revision) return false;
-    setDraft(nextDraft);
-    setDraftDirty(false);
+    retain(nextDraft);
     setSceneDirty(false);
     setSaveNotice(t(variant === "quiz" ? "quiz.saved" : "lessons.lessonSaved"));
     return true;
@@ -348,7 +344,7 @@ export function StudyEditor<T extends Lesson>({
       if (!current) return;
       readLesson(current, true);
       setError("");
-      await exportLesson(current, language, catalog, fileImages);
+      await exportLesson(current, language, catalog, images);
     } catch (cause) {
       if (cause instanceof LessonValidationError) {
         select(cause.step ? draft.steps[cause.step - 1]?.id : undefined);

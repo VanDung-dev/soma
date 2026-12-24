@@ -21,7 +21,7 @@ export function sectionModelTags(step: Pick<LessonStep, "modelTags" | "labelIds"
   return step.modelTags ?? step.labelIds?.map(structureId => ({ structureId, text: emptyLessonText })) ?? [];
 }
 
-export function modelTagName(catalog: Catalog, structureId: string, language: Language) {
+function modelTagName(catalog: Catalog, structureId: string, language: Language) {
   const names = catalog.detail(structureId)?.names;
   if (!names) return;
   const nameLanguage = lessonTextLanguage(names, language, true);

@@ -1,4 +1,4 @@
-import type { Catalog, ModelLoadPlan } from "../catalog/types";
+import type { Catalog, ModelBundlePlan, ModelLoadPlan } from "../catalog/types";
 import { getWasm } from "../core";
 import type { AnatomyViewer } from "../../wasm/wasm";
 import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
@@ -16,9 +16,10 @@ export class ViewerRuntime implements StudyViewer {
   private resolution = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
   private observer: ResizeObserver;
   private unbindInput: () => void;
-  private disposed = false;
-  private failed = false;
-  private loading = true;
+  private phase: "loading" | "ready" | "model-error" | "failed" | "disposed" = "loading";
+  private get disposed() { return this.phase === "disposed"; }
+  private get failed() { return this.phase === "failed"; }
+  private get loading() { return this.phase === "loading"; }
   private animating = false;
   private renderFrame = 0;
   private resizePending = false;
@@ -32,7 +33,6 @@ export class ViewerRuntime implements StudyViewer {
   private labelIds: string[] = [];
   private structureIds: string[] = [];
   private loadedModelIds = new Set<string>();
-  private modelLoadError = false;
   private movingId = "";
   private separatedIds = new Set<string>();
   private snapTarget = "";
@@ -99,9 +99,10 @@ export class ViewerRuntime implements StudyViewer {
   }
 
   async start(catalog: Catalog, modelIds?: readonly string[]) {
+    if (this.disposed || this.failed) return;
     this.loadAbort?.abort();
     const request = this.loadAbort = new AbortController();
-    this.loading = true;
+    this.phase = "loading";
     this.autoFitScene = false;
     this.options.onState({ building: true, loadedSystems: 0, structureIds: [], selected: "", error: false, status: "loading" });
     const plan = this.planModels(catalog, modelIds);
@@ -112,7 +113,7 @@ export class ViewerRuntime implements StudyViewer {
       this.initializeBackground(wasm);
       if (this.options.background && !plan.bundle) {
         this.viewer!.set_visibility([]);
-        this.loading = false;
+        this.phase = "ready";
         this.options.onState({ building: false, status: "finishing" });
         this.scheduleRender();
         return;
@@ -122,10 +123,7 @@ export class ViewerRuntime implements StudyViewer {
       const started = performance.now();
       const animate = !this.motion.matches && this.options.animateInitialReconstruction !== false;
       if (plan.bundle) {
-        for await (const { geometry, metadata } of loadModels(catalog, plan.bundle, request.signal, loadedSystems => {
-          if (this.loadAbort !== request) return;
-          this.options.onState({ loadedSystems, status: "preparing" });
-        }, this.options.frameOverviewToWindow)) {
+        for await (const { geometry, metadata } of this.loadCurrentModels(catalog, plan.bundle, request, 0, this.options.frameOverviewToWindow)) {
           if (this.disposed || this.loadAbort !== request) return;
           if (this.viewer) this.viewer.appendPrepared(geometry, this.options.background ? performance.now() : started, animate);
           else {
@@ -144,7 +142,7 @@ export class ViewerRuntime implements StudyViewer {
       if (this.options.background) this.viewer!.set_visibility([]);
       if (this.failed) throw new Error("Model rendering failed");
       this.structureIds = catalog.finish();
-      this.loading = false; this.animating = animate;
+      this.phase = "ready"; this.animating = animate;
       this.options.onState({ structureIds: this.structureIds, building: animate, status: "finishing" });
       this.scheduleRender();
     } catch (cause) {
@@ -170,17 +168,15 @@ export class ViewerRuntime implements StudyViewer {
     if (!plan) return;
     const { bundle, loadedCount, requestedCount, explosionGroups } = plan;
     if (this.viewer && !bundle) {
-      if (!this.loading && !this.modelLoadError) return;
-      this.loading = false;
-      this.modelLoadError = false;
+      if (this.phase === "ready") return;
+      this.phase = "ready";
       this.options.onState({ building: false, loadedSystems: requestedCount, error: false, status: "finishing" });
       this.scheduleRender();
       return;
     }
 
     const request = this.loadAbort = new AbortController();
-    this.loading = true;
-    this.modelLoadError = false;
+    this.phase = "loading";
     this.options.onState({ building: true, loadedSystems: loadedCount, error: false, status: "loading" });
     let appending = false;
     try {
@@ -192,9 +188,7 @@ export class ViewerRuntime implements StudyViewer {
       if (!viewer) throw new Error("Background viewer is unavailable");
       let visibleIds: ReadonlySet<string> | undefined;
       if (bundle) {
-        for await (const { geometry, metadata } of loadModels(catalog, bundle, request.signal, loaded => {
-          if (this.loadAbort === request) this.options.onState({ loadedSystems: loadedCount + loaded, status: "preparing" });
-        })) {
+        for await (const { geometry, metadata } of this.loadCurrentModels(catalog, bundle, request, loadedCount)) {
           if (this.disposed || this.loadAbort !== request) return;
           visibleIds = getVisibleIds();
           appending = true;
@@ -211,7 +205,7 @@ export class ViewerRuntime implements StudyViewer {
       }
       if (this.disposed || this.loadAbort !== request) return;
       this.loadAbort = undefined;
-      this.loading = false;
+      this.phase = "ready";
       this.options.onState({
         building: false, loadedSystems: requestedCount, status: "finishing",
         ...(visibleIds && { structureIds: this.structureIds, selected: "" }),
@@ -228,6 +222,15 @@ export class ViewerRuntime implements StudyViewer {
     }
   }
 
+  private async *loadCurrentModels(catalog: Catalog, bundle: ModelBundlePlan, request: AbortController, loadedCount: number, overview?: boolean) {
+    for await (const prepared of loadModels(catalog, bundle, request.signal, loaded => {
+      if (this.loadAbort === request) this.options.onState({ loadedSystems: loadedCount + loaded, status: "preparing" });
+    }, overview)) {
+      if (this.disposed || this.loadAbort !== request) return;
+      yield prepared;
+    }
+  }
+
   private planModels(catalog: Catalog, modelIds?: readonly string[], loaded?: readonly string[]): ModelLoadPlan | undefined {
     try {
       return catalog.modelLoadPlan(modelIds, loaded);
@@ -238,15 +241,14 @@ export class ViewerRuntime implements StudyViewer {
   }
 
   private reportModelLoadError(cause: unknown) {
-    this.loading = false;
-    this.modelLoadError = true;
+    this.phase = "model-error";
     console.error(cause);
     this.options.onState({ building: false, error: true, status: "loadError" });
     this.scheduleRender();
   }
 
   private fail(cause: unknown, status: ViewerStatus) {
-    this.failed = true; this.animating = false;
+    this.phase = "failed"; this.animating = false;
     this.loadAbort?.abort();
     this.snapTarget = ""; this.options.onSnap?.("");
     this.stopFpsMeter();
@@ -602,7 +604,7 @@ export class ViewerRuntime implements StudyViewer {
   }
 
   dispose() {
-    this.disposed = true; this.loading = true; this.animating = false;
+    this.phase = "disposed"; this.animating = false;
     this.loadAbort?.abort(); this.observer.disconnect(); this.unbindInput();
     this.motion.removeEventListener("change", this.motionChanged);
     this.resolution.removeEventListener("change", this.resolutionChanged);

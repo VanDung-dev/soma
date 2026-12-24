@@ -134,7 +134,7 @@ export function StudyReaderWorkspace({
     [modelVisible, sceneUsable, tagsVisible, tags]);
   const viewer = useLessonViewer({ catalog, modelIds: usesModel ? modelIds : [], scene,
     sectionId: complete ? null : step.id, visible: modelVisible, sceneUsable, labelIds });
-  const { state, ready, sceneFailed, resize, applyScene } = viewer;
+  const { state, ready, canApplyScene, sceneFailed, resize, applyScene } = viewer;
   const modelMissing = modelIds.some(id => !catalog.roots.some(root => root.id === id));
   const issue = issues.get(step.id);
   const lessonTitle = lessonText(lesson.title, locale.language, locale.fallback) || t(messages.untitled);
@@ -177,7 +177,7 @@ export function StudyReaderWorkspace({
         actions: <>
           {tags.length > 0 && <button type="button" className={`${variant}-button`} aria-expanded={tagsVisible}
             disabled={!ready || !sceneUsable} onClick={() => setTagsVisible(value => !value)}>{t(tagsVisible ? "study.hideModelTags" : "study.showModelTags")}</button>}
-          <button className={`${variant}-button ${variant}-player-reset`} disabled={!ready || !sceneUsable}
+          <button className={`${variant}-button ${variant}-player-reset`} disabled={!canApplyScene || !sceneUsable}
             onClick={applyScene}>{t("lessons.resetStudyScene")}</button>
         </>,
       }} />}

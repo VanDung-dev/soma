@@ -29,7 +29,6 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   const labelNodes = useRef(new Map<string, HTMLElement>());
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
-  const [sceneFailed, setSceneFailed] = useState(false);
   const ids = useLessonSceneVisibleIds(catalog, scene);
   const view = scene?.view;
   const editing = !!authoring;
@@ -38,7 +37,11 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   const cameraChanged = useEffectEvent(() => authoring?.onCameraChange?.());
   const sessionKey = editing ? "" : modelKey;
   const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog, sessionKey);
-  const ready = !state.building && !state.error && !sceneFailed;
+  const sceneScope = useMemo(() => ({ sectionId, scene, session }), [sectionId, scene, session]);
+  const [failedScene, setFailedScene] = useState<typeof sceneScope>();
+  const sceneFailed = failedScene === sceneScope;
+  const canApplyScene = !state.building && !state.error;
+  const ready = canApplyScene && !sceneFailed;
   useCameraKeys(!modelKey || state.building || state.error, session.control, host);
   const hide = useEffectEvent((hiddenIds: string[]) => {
     if (!authoring || !visible || !session.changeVisibility(hiddenIds, false)) return false;
@@ -109,7 +112,11 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
     else void viewer.start(catalog, requestedIds);
   }, [catalog, editing, modelKey, session]);
   const resize = useCallback(() => runtime.current?.resize(), []);
-  const applyScene = useCallback(() => session.applyScene(ids, view), [session, ids, view]);
+  const applyScene = useCallback(() => {
+    const applied = session.applyScene(ids, view);
+    if (!editing) setFailedScene(applied ? undefined : sceneScope);
+    return applied;
+  }, [session, ids, view, editing, sceneScope]);
 
   useEffect(() => {
     const animation = requestAnimationFrame(resize);
@@ -121,13 +128,11 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
       if (state.structureIds.length) session.changeVisibility(state.structureIds, false, true);
       return;
     }
-    if (!ready) return;
-    const animation = requestAnimationFrame(() => {
-      if (!applyScene() && !editing) setSceneFailed(true);
-    });
+    if (!canApplyScene) return;
+    const animation = requestAnimationFrame(applyScene);
     return () => cancelAnimationFrame(animation);
-  }, [ready, visible, sceneUsable, editing, applyScene, sectionId, resetVersion, session, state.structureIds]);
+  }, [canApplyScene, visible, sceneUsable, applyScene, resetVersion, session, state.structureIds]);
 
   return { host, focusFrame, orientation, labelNodes, showAxes: graphics.showAxes, fps: graphics.showFps ? fps : undefined,
-    session, state, hold, snapTarget, ids, ready, sceneFailed, resize, applyScene };
+    session, state, hold, snapTarget, ids, ready, canApplyScene, sceneFailed, resize, applyScene };
 }

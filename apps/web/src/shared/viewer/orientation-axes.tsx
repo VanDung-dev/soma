@@ -23,7 +23,7 @@ export function ViewerOrientation({ ref, orientation, showAxes, disabled, onCont
   </div>;
 }
 
-export function OrientationAxes({ ref, disabled, onControl }: {
+function OrientationAxes({ ref, disabled, onControl }: {
   ref: Ref<OrientationAxesHandle>; disabled: boolean; onControl: (commands: CameraCommand[]) => boolean;
 }) {
   const { t } = useLanguage();
