@@ -8,7 +8,7 @@ use std::io::{Cursor, Read, Write};
 mod draft;
 mod files;
 pub use files::filename;
-use files::{LESSON_EXTENSION, QUIZ_EXTENSION, file_extension, validate_resources};
+use files::{STUDY_EXTENSION, validate_resources};
 mod import;
 mod questions;
 mod scenes;
@@ -248,10 +248,10 @@ pub fn is_content_path(path: &str) -> bool {
 
 pub fn study_file_extension(name: &str) -> Result<&'static str, String> {
     let extension = name.rsplit_once('.').map(|(_, extension)| extension);
-    [LESSON_EXTENSION, QUIZ_EXTENSION]
-        .into_iter()
-        .find(|expected| extension.is_some_and(|ext| ext.eq_ignore_ascii_case(expected)))
-        .ok_or_else(|| "Expected a .somalesson or .somaquiz file".into())
+    extension
+        .filter(|ext| ext.eq_ignore_ascii_case(STUDY_EXTENSION))
+        .map(|_| STUDY_EXTENSION)
+        .ok_or_else(|| "Expected a .somastudy file".into())
 }
 
 pub fn check_file(name: &str, size: usize) -> Result<(), String> {
@@ -444,9 +444,6 @@ impl Package {
         questions::hydrate_lesson_questions(&mut lesson, questions);
         let json = serde_json::to_string(&lesson).map_err(|cause| cause.to_string())?;
         let mut package = Self::new(&json)?;
-        if study_file_extension(name)? != file_extension(&package.lesson) {
-            return Err("The file extension does not match the document type".into());
-        }
         package.preload_model_ids = missing.is_empty().then_some(preload);
         for (path, bytes) in files {
             let image = image_info(&bytes)?;

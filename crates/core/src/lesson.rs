@@ -257,13 +257,15 @@ fn authored_questions(step: &Value) -> impl Iterator<Item = &Value> {
 }
 
 pub fn section_mode(step: &Value) -> &'static str {
-    if !has_question_ref(step) && authored_questions(step).next().is_none() {
-        "content"
-    } else if localized(&step["instruction"], true) {
-        "content_questions"
-    } else {
+    if has_question_ref(step) || authored_questions(step).next().is_some() {
         "questions"
+    } else {
+        "content"
     }
+}
+
+fn effective_section_mode(step: &Value) -> &str {
+    step["mode"].as_str().unwrap_or_else(|| section_mode(step))
 }
 
 #[derive(Serialize)]
@@ -279,8 +281,9 @@ pub fn section_display<'a>(
     fallback: bool,
 ) -> SectionDisplay<'a> {
     let instruction = &step["instruction"];
+    let mode = effective_section_mode(step);
     let other_language = if language == "vi" { "en" } else { "vi" };
-    let instruction_language = if step["mode"] == "questions" {
+    let instruction_language = if mode == "questions" {
         None
     } else if localized_content(instruction, language) {
         Some(language)
@@ -289,7 +292,7 @@ pub fn section_display<'a>(
     } else {
         None
     };
-    let question_ids = if step["mode"] == "content" || has_question_ref(step) {
+    let question_ids = if mode == "content" || has_question_ref(step) {
         Vec::new()
     } else {
         authored_questions(step)
@@ -300,11 +303,6 @@ pub fn section_display<'a>(
         instruction_language,
         question_ids,
     }
-}
-
-fn questions_enabled(step: &Value) -> bool {
-    step["mode"] != "content"
-        && (step["mode"] == "questions" || authored_questions(step).next().is_some())
 }
 
 fn question_choices(question: &Value) -> impl Iterator<Item = (&str, &Value)> {
@@ -502,17 +500,18 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
     let mut ids = HashSet::new();
     for (index, step) in lesson["steps"].as_array().unwrap().iter().enumerate() {
         let number = index + 1;
-        let requires_questions = !draft && questions_enabled(step);
+        let mode = effective_section_mode(step);
+        let requires_questions = !draft && mode == "questions";
         if !step.is_object()
             || !slug(&step["id"])
             || !matches!(step["kind"].as_str(), Some("text" | "observe"))
             || !ids.insert(step["id"].as_str().unwrap())
             || !localized(&step["title"], !draft)
-            || !localized(&step["instruction"], !draft && !requires_questions)
+            || !localized(&step["instruction"], !draft && mode != "questions")
             || step.get("mode").is_some_and(|mode| {
                 !matches!(
                     mode.as_str(),
-                    Some("content" | "questions" | "content_questions")
+                    Some("content" | "questions")
                 )
             })
             || step
