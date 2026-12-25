@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { isLessonDocument, isQuizDocument, LESSON_STORAGE_PREFIX, readLesson } from "../contract";
+import { LESSON_STORAGE_PREFIX, readLesson } from "../contract";
 import type { Lesson } from "../contract";
 import { lessonJob } from "./archive";
 import { lesson_draft_matches, lesson_draft_paths, prepare_browser_lesson_draft, restore_lesson_draft, validate_lesson_file } from "../../../content/content.js";
@@ -9,7 +9,6 @@ import type { Catalog } from "../../../shared/catalog/types";
 import { loadBrowserLessonContent, loadLessonImages, prepareImportedLesson, readLessonImageBytes, removeLessonImages, retainBrowserLessonContent, retainBrowserLessonImages, storeBrowserLessonContent, storeBrowserLessonImages } from "./images";
 import type { LessonImages } from "./images";
 import { lessonImagePaths } from "../rich-text";
-import { lessonContentOnly } from "../sections";
 
 type BrowserDraft = {
   metadata: string;
@@ -31,13 +30,11 @@ async function readStoredLesson(id: string, raw: string) {
 export async function listStudyDocuments() {
   const documents: Lesson[] = [];
   const invalidKeys: string[] = [];
-  const accepts = (value: unknown) => isLessonDocument(value) || isQuizDocument(value);
   if (isTauri()) {
     for (const [key, raw] of await invoke<[string, string | null][]>("list_saved_lessons")) {
       try {
         if (raw === null) throw new Error("Missing study document");
         const value = JSON.parse(raw);
-        if (!accepts(value)) throw new Error("Unknown study document type");
         documents.push(readLesson(value, true));
       } catch { invalidKeys.push(key); }
     }
@@ -52,7 +49,6 @@ export async function listStudyDocuments() {
         return raw === null ? undefined : readStoredLesson(id, raw);
       });
       if (!lesson) continue;
-      if (!accepts(lesson)) throw new Error("Unknown study document type");
       if (key !== LESSON_STORAGE_PREFIX + lesson.id) throw new Error("Lesson ID does not match its storage key");
       documents.push(lesson);
     } catch {
@@ -141,7 +137,6 @@ export async function importStudyDocument(file: File) {
   await getContent();
   validate_lesson_file(file.name, file.size);
   const { lesson, images } = await unpackStudyDocument(file.name, new Uint8Array(await file.arrayBuffer()));
-  if (!isLessonDocument(lesson) && !isQuizDocument(lesson)) throw new Error("Unknown study document type");
   return { lesson: readLesson(lesson, true), images };
 }
 
@@ -164,8 +159,7 @@ export async function packStudyDocument(lesson: Lesson, language: string, catalo
 }
 
 export async function exportLesson(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
-  const exportedLesson = isQuizDocument(lesson) ? lesson : lessonContentOnly(lesson);
-  const result = await packStudyDocument(exportedLesson, language, catalog, fileImages);
+  const result = await packStudyDocument(lesson, language, catalog, fileImages);
   if (isTauri()) return invoke<void>("export_lesson_file", result.bytes!, {
     headers: { "soma-lesson-filename": encodeURIComponent(result.name!) },
   });

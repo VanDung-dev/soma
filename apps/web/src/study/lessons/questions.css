@@ -1,5 +1,12 @@
+.quiz-fields > p { margin: 6px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.quiz-fields label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.quiz-fields :is(textarea, select, input:not([type=radio]):not([type=checkbox])) { width: 100%; min-width: 0; min-height: 38px; padding: 6px; border: 1px solid var(--line-strong); border-radius: var(--detail-radius); color: var(--text); background: var(--surface); font: inherit; }
+.quiz-fields textarea { min-height: 66px; resize: vertical; }
+.quiz-reader-questions { display: grid; gap: var(--panel-padding); margin-block-start: var(--panel-padding); }
 .quiz-choices { --quiz-answer-result-strength: 21%; min-width: 0; margin: 0; padding: 0; border: 0; }
 :root[data-theme="dark"] .quiz-choices { --quiz-answer-result-strength: 29%; }
+.quiz-choice-hint { margin: 0 0 6px; color: var(--muted); font-size: 13px; }
+.quiz-choice-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 12px; }
 .quiz-choices legend { max-width: 100%; margin-bottom: 6px; padding: 0; font-weight: 650; overflow-wrap: anywhere; }
 .quiz-choices label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border-radius: var(--quiz-question-inner-radius); }
 .quiz-choices label[data-answer-result="correct"] { background-color: color-mix(in oklab, #638968 var(--quiz-answer-result-strength), var(--panel-bg)); }
@@ -7,9 +14,6 @@
 .quiz-choices label > span { min-width: 0; overflow-wrap: anywhere; }
 .quiz-answer-explanation { display: grid; gap: 4px; padding: var(--panel-padding); border: 1px solid var(--accent); border-radius: var(--quiz-question-inner-radius); background: var(--selected-bg); }
 .quiz-answer-explanation > h4 { margin: 0; color: var(--accent); font: 650 14px/1.4 var(--font-ui); }
-.quiz-editor-scene > .quiz-structure-tools .quiz-part-actions { justify-content: flex-start; }
-:is(.quiz-author-document, .quiz-step-tab-panel) > :is(.quiz-details-form, .quiz-question-editor) { flex: 1; min-height: 100px; align-content: start; overflow-y: auto; }
-.quiz-management-actions .quiz-button, .quiz-step-tabs .quiz-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
 .quiz-fields .quiz-choices { margin: 0; }
 .quiz-fields .quiz-choices legend { font-size: 13px; }
 .quiz-question-editor, .quiz-questions { display: grid; gap: 12px; }
@@ -34,7 +38,7 @@
   .quiz-choice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .quiz-question { --quiz-question-border-width: 1px; --quiz-question-inner-radius: max(0px, calc(var(--inner-radius) - var(--panel-padding) - var(--quiz-question-border-width))); display: grid; gap: 10px; min-width: 0; margin: 0; padding: var(--panel-padding); border: var(--quiz-question-border-width) solid var(--line); border-radius: var(--inner-radius); }
-.quiz-player .quiz-question > h3 { margin: 0; color: var(--muted-dark); font: 650 14px/1.4 var(--font-ui); }
+.lesson-player .quiz-question > h3 { margin: 0; color: var(--muted-dark); font: 650 14px/1.4 var(--font-ui); }
 .quiz-question-editor {
   --quiz-question-editor-bg: var(--highlight);
   --quiz-question-frame-border-width: 1px;
@@ -60,7 +64,7 @@
 .quiz-answer-control input:disabled { cursor: default; }
 .quiz-answer-control input:not(:checked) + .checkbox-icon path:nth-child(2) { display: none; }
 .quiz-answer-control:has(input:focus-visible) { background: var(--selected-bg); }
-.quiz-question .quiz-button, .quiz-question-editor > .quiz-button { justify-self: start; min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.quiz-question-actions .quiz-button { min-height: 28px; height: 28px; padding: 3px 10px; font-size: 12px; }
+.quiz-question .lesson-button, .quiz-question-editor > .lesson-button { justify-self: start; min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
+.quiz-question-actions .lesson-button { min-height: 28px; height: 28px; padding: 3px 10px; font-size: 12px; }
 .quiz-question-explanation { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .quiz-fields .quiz-question-explanation textarea { min-height: 60px; padding: 6px 10px; font-size: 13px; font-weight: 400; line-height: 1.5; }

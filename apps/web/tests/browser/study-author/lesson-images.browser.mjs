@@ -138,9 +138,9 @@ export async function checkLessonImages(page) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openStudyEditor(page);
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
+  await page.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
   const download = await downloadEvent;
-  assert.equal(download.suggestedFilename(), 'Bài học có ảnh.somalesson');
+  assert.equal(download.suggestedFilename(), 'Bài học có ảnh.somastudy');
   const compressed = await readFile(await download.path());
   const tar = brotliDecompressSync(compressed);
   const files = unpackLessonTar(tar);
@@ -150,12 +150,12 @@ export async function checkLessonImages(page) {
   assert.equal([...files.keys()].filter(path => path.startsWith('images/')).length, 3);
   if (process.env.SOMA_PACKAGE_ARTIFACT) await writeFile(process.env.SOMA_PACKAGE_ARTIFACT, compressed);
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const card = page.locator('.study-card[data-kind="lesson"]').filter({ has: page.getByRole('heading', { name: 'Bài học có ảnh', exact: true }) });
+  const card = page.locator('.study-card').filter({ has: page.getByRole('heading', { name: 'Bài học có ảnh', exact: true }) });
   const confirm = page.getByRole('dialog', { name: 'Xác nhận' });
   await card.getByRole('button', { name: 'Xóa', exact: true }).click();
   await confirm.getByRole('button', { name: 'Xóa', exact: true }).click();
   await card.waitFor({ state: 'hidden' });
-  const upload = { name: 'renamed.somalesson', mimeType: 'application/octet-stream', buffer: compressed };
+  const upload = { name: 'renamed.somastudy', mimeType: 'application/octet-stream', buffer: compressed };
   await page.locator('input[type=file]').setInputFiles(upload);
   await card.waitFor();
   await card.getByRole('button', { name: 'Vào học', exact: true }).click();

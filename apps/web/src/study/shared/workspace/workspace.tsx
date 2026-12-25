@@ -5,17 +5,17 @@ import { useLanguage } from "../../../shared/i18n";
 import type { Language } from "../../../shared/i18n";
 import { WorkspaceLayout, WorkspaceMenu } from "../../../shared/ui/workspace-layout";
 import { SettingsSwitch } from "../../../shared/ui/controls";
-import type { Lesson, LessonStep, StudyDocumentKind, LessonLocale } from "../contract";
+import type { Lesson, LessonStep, LessonLocale } from "../contract";
 import type { LessonWorkspaceMode } from "./screen";
 import { studyFileExtension } from "../contract";
 import { lessonSectionTitle } from "../sections";
 import { LessonTimestamps } from "./timestamps";
 import "./workspace.css";
 
-const StudyWorkspaceContext = createContext<{ mode: LessonWorkspaceMode; variant: StudyDocumentKind }>({ mode: "edit", variant: "lesson" });
+const StudyWorkspaceContext = createContext<LessonWorkspaceMode>("edit");
 
-export function useStudyOutline(variant: StudyDocumentKind, mode: LessonWorkspaceMode, initiallyOpen = false) {
-  const id = `${variant}-${mode === "edit" ? "author" : "reader"}-outline`;
+export function useStudyOutline(mode: LessonWorkspaceMode, initiallyOpen = false) {
+  const id = `lesson-${mode === "edit" ? "author" : "reader"}-outline`;
   const [open, setOpen] = useState(initiallyOpen);
   const panel = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -37,7 +37,7 @@ export function useStudyOutline(variant: StudyDocumentKind, mode: LessonWorkspac
     else setOpen(true);
   }
 
-  return { variant, id, open, panel, trigger, close, toggle };
+  return { id, open, panel, trigger, close, toggle };
 }
 
 type StudyOutlineControl = ReturnType<typeof useStudyOutline>;
@@ -64,11 +64,10 @@ export function StudyWorkspaceLayout({
   inspector?: ReactNode;
 }) {
   const { t } = useLanguage();
-  const { variant } = outlineControl;
   const editing = mode === "edit";
   const ModelRegion = editing ? "div" : "section";
-  return <StudyWorkspaceContext value={{ mode, variant }}>
-    <WorkspaceLayout className={`${variant}-workspace-shell ${editing ? `${variant}-editor study-shell` : `${variant}-player`}`}
+  return <StudyWorkspaceContext value={mode}>
+    <WorkspaceLayout className={`lesson-workspace-shell ${editing ? `lesson-editor study-shell` : `lesson-player`}`}
       data-study-mode={mode} onKeyDown={event => {
         if (!outlineControl.open || event.defaultPrevented || event.nativeEvent.isComposing || event.key !== "Escape") return;
         event.preventDefault();
@@ -84,17 +83,17 @@ export function StudyWorkspaceLayout({
       }}>
       {background}
       {header}
-      <div className={`${variant}-workspace-body ${editing ? `${variant}-author-workspace` : `${variant}-player-body`}`}
+      <div className={`lesson-workspace-body ${editing ? `lesson-author-workspace` : `lesson-player-body`}`}
         data-model={modelVisible} ref={bodyRef}>
         <LessonOutlinePanel control={outlineControl}>{outline}</LessonOutlinePanel>
         {beforeContent}
-        <div className={`${variant}-workspace-main ${editing ? `${variant}-author-center` : `${variant}-workspace`}`}
+        <div className={`lesson-workspace-main ${editing ? `lesson-author-center` : `lesson-workspace`}`}
           data-step={hasStep} data-model={modelVisible} onScroll={onScroll}>
           {notices}
-          <ModelRegion className={`${variant}-model ${editing ? `${variant}-scene-region` : `${variant}-model-surface`}`}
+          <ModelRegion className={`lesson-model ${editing ? `lesson-scene-region` : `lesson-model-surface`}`}
             id={modelRegionId} hidden={!modelVisible} inert={!modelVisible} aria-hidden={!modelVisible}
             aria-label={editing ? undefined : t("viewer.section.label")}>
-            {editing ? <div className={`${variant}-scene-viewport`} ref={sceneHostRef}>{scene}</div> : scene}
+            {editing ? <div className="lesson-scene-viewport" ref={sceneHostRef}>{scene}</div> : scene}
           </ModelRegion>
           {document}
           {inspector}
@@ -120,21 +119,21 @@ function StudyHeader({
   actions: ReactNode;
 }) {
   const { t } = useLanguage();
-  const { mode, variant } = useContext(StudyWorkspaceContext);
+  const mode = useContext(StudyWorkspaceContext);
   const editing = mode === "edit";
-  return <WorkspaceMenu className={`${variant}-header ${editing ? `${variant}-author-bar` : `${variant}-player-header`}`} layout="inline"
-    actionsClassName={editing ? `${variant}-author-actions` : undefined}
+  return <WorkspaceMenu className={`lesson-header ${editing ? `lesson-author-bar` : `lesson-player-header`}`} layout="inline"
+    actionsClassName={editing ? `lesson-author-actions` : undefined}
     navigation={<>
-      <button className={`controls-info ${variant}-exit`} aria-label={t("lessons.exit")} title={t("lessons.exit")} disabled={backDisabled} onClick={onBack}>
+      <button className="controls-info lesson-exit" aria-label={t("lessons.exit")} title={t("lessons.exit")} disabled={backDisabled} onClick={onBack}>
         <LineIcon name="arrow-small-left" size={18} />
         {t("lessons.exit")}
       </button>
       {navigation}
     </>}
-    title={<div className={`${variant}-heading ${editing ? `${variant}-author-heading` : `${variant}-player-heading`}`}>
+    title={<div className={`lesson-heading ${editing ? `lesson-author-heading` : `lesson-player-heading`}`}>
       <h1 className={editing ? "app-menu-title" : undefined} ref={headingRef} tabIndex={headingRef ? -1 : undefined}>{title}</h1>
       {subtitle}
-      <LessonTimestamps lesson={lesson} variant={variant} />
+      <LessonTimestamps lesson={lesson} />
     </div>}
     actions={actions} />;
 }
@@ -148,12 +147,11 @@ function StudyEditModeSwitch({ checked, disabled, onToggle }: { checked: boolean
 
 function StudyExportButton({ exporting, disabled, onExport }: { exporting: boolean; disabled?: boolean; onExport: () => void }) {
   const { t } = useLanguage();
-  const { variant } = useContext(StudyWorkspaceContext);
-  const label = t("lessons.export", { extension: studyFileExtension(variant) });
-  return <button type="button" className={`${variant}-button`} aria-label={label} disabled={exporting || disabled}
+  const label = t("lessons.export", { extension: studyFileExtension });
+  return <button type="button" className="lesson-button" aria-label={label} disabled={exporting || disabled}
     aria-busy={exporting} onClick={onExport}>
-    <span className={`${variant}-action-full`}>{label}</span>
-    <span className={`${variant}-action-short`}>{t("lessons.exportShort")}</span>
+    <span className="lesson-action-full">{label}</span>
+    <span className="lesson-action-short">{t("lessons.exportShort")}</span>
   </button>;
 }
 
@@ -172,18 +170,16 @@ export function StudyEditorHeader({
   onStopEditing: () => void;
 }) {
   const { t } = useLanguage();
-  const { variant } = useContext(StudyWorkspaceContext);
-  const saveKey = variant === "quiz" ? "quiz.save" : "lessons.saveLesson";
-  const saveLabel = t(dirty ? saveKey : "lessons.savedShort");
+  const saveLabel = t(dirty ? "lessons.saveLesson" : "lessons.savedShort");
   return <StudyHeader {...header}
-    subtitle={<p className={`${variant}-writing-language`} role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
-    navigation={<button className={`${variant}-button ${variant}-primary`} aria-label={saveLabel}
+    subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
+    navigation={<button className="lesson-button lesson-primary" aria-label={saveLabel}
       data-saved={!dirty} disabled={!dirty || saving || actionsBlocked} aria-busy={saving} onClick={onSave}>
-      <span className={`${variant}-action-full`}>{saveLabel}</span>
-      <span className={`${variant}-action-short`}>{t(dirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
+      <span className="lesson-action-full">{saveLabel}</span>
+      <span className="lesson-action-short">{t(dirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
     </button>}
     actions={<>
-      <div className={`${variant}-languages`} role="group" aria-label={t("lessons.writingLanguage")}>
+      <div className="lesson-languages" role="group" aria-label={t("lessons.writingLanguage")}>
         {(["vi", "en"] as const).map(value => {
           const label = value === "vi" ? "Tiếng Việt" : "English";
           const enabled = !languages || languages.includes(value);
@@ -205,10 +201,9 @@ export function StudyReaderHeader({ subtitle, model, onEdit, exporting, onExport
   onExport: () => void;
 }) {
   const { t } = useLanguage();
-  const { variant } = useContext(StudyWorkspaceContext);
   const modelLabel = t(model?.expanded ? "lessons.hideModel" : "lessons.showModel");
   return <StudyHeader {...header} subtitle={subtitle} actions={<>
-    {model && <button className={`controls-info ${variant}-player-model-toggle`} aria-controls={model.id} aria-expanded={model.expanded}
+    {model && <button className="controls-info lesson-player-model-toggle" aria-controls={model.id} aria-expanded={model.expanded}
       aria-label={modelLabel} title={modelLabel} onClick={model.onToggle}><LineIcon name="sidebar" size={18} /></button>}
     <StudyExportButton exporting={exporting} onExport={onExport} />
     <StudyEditModeSwitch checked={false} onToggle={onEdit} />
@@ -220,11 +215,11 @@ function LessonOutlinePanel({ control, children }: {
   children: ReactNode;
 }) {
   const { t } = useLanguage();
-  const { mode, variant } = useContext(StudyWorkspaceContext);
+  const mode = useContext(StudyWorkspaceContext);
   const name = t("lessons.outline");
   const contentId = `${control.id}-content`;
   const toggleLabel = t(control.open ? "panels.hide" : "panels.show", { name });
-  return <nav className={`workspace-panel-surface ${variant}-outline-panel ${variant}-${mode === "edit" ? "author" : "reader"}-outline`}
+  return <nav className={`workspace-panel-surface lesson-outline-panel lesson-${mode === "edit" ? "author" : "reader"}-outline`}
     ref={control.panel} id={control.id} data-expanded={control.open} aria-label={name}>
     <div className="study-outline-header">
       <button type="button" className="study-outline-toggle" ref={control.trigger}
@@ -244,20 +239,18 @@ function LessonOutlineRow({ label, indicator, ...props }: ButtonHTMLAttributes<H
   label: string;
   indicator?: ReactNode;
 }) {
-  const { variant } = useContext(StudyWorkspaceContext);
-  return <button className={`${variant}-outline-row`} {...props}>
+  return <button className="lesson-outline-row" {...props}>
     {indicator}
-    <strong className={`${variant}-outline-label`}>{label}</strong>
+    <strong className="lesson-outline-label">{label}</strong>
   </button>;
 }
 
 export function LessonOutlineDetails({ current, onSelect }: { current: boolean; onSelect: () => void }) {
   const { t } = useLanguage();
-  const { variant } = useContext(StudyWorkspaceContext);
   const label = t("lessons.details");
-  return <button type="button" className={`${variant}-outline-row ${variant}-outline-details`} aria-current={current ? "true" : undefined}
+  return <button type="button" className="lesson-outline-row lesson-outline-details" aria-current={current ? "true" : undefined}
     title={label} onClick={onSelect}>
-    <span className={`${variant}-outline-label`}>{label}</span>
+    <span className="lesson-outline-label">{label}</span>
     <span className="study-outline-details-icon" aria-hidden="true">i</span>
   </button>;
 }
@@ -280,13 +273,12 @@ export function LessonSectionList({ steps, selected, locale, onSelect, configure
 }) {
   const { t } = useLanguage();
   const untitled = t("lessons.untitledSection");
-  const { variant } = useContext(StudyWorkspaceContext);
-  return <ol className={`${variant}-outline-list`} ref={ref} onKeyDown={onKeyDown}>
+  return <ol className="lesson-outline-list" ref={ref} onKeyDown={onKeyDown}>
     {steps.map((step, index) => {
       const current = step.id === selected;
       const label = lessonSectionTitle(step, locale, untitled);
       const { item, button, controls, indicator } = configureRow(step, index, label, current);
-      return <li key={step.id} className={`${variant}-outline-item`} {...item}>
+      return <li key={step.id} className="lesson-outline-item" {...item}>
         {controls}
         <LessonOutlineRow {...button} label={label} indicator={indicator} aria-current={current ? "true" : undefined}
           onClick={() => onSelect(step.id, index)} />
@@ -302,15 +294,14 @@ export function LessonStepNavigation({ position, onPrevious, previousDisabled, a
   actions: ReactNode;
 }) {
   const { t } = useLanguage();
-  const { mode, variant } = useContext(StudyWorkspaceContext);
-  return <div className={`${variant}-step-navigation ${variant}-editor-stepbar${mode === "edit" ? "" : ` ${variant}-player-stepbar`}`}>
-    {onPrevious && <button className={`${variant}-button ${variant}-step-previous`} disabled={previousDisabled} onClick={onPrevious}>{t("lessons.previous")}</button>}
+  const mode = useContext(StudyWorkspaceContext);
+  return <div className={`lesson-step-navigation lesson-editor-stepbar${mode === "edit" ? "" : ` lesson-player-stepbar`}`}>
+    {onPrevious && <button className="lesson-button lesson-step-previous" disabled={previousDisabled} onClick={onPrevious}>{t("lessons.previous")}</button>}
     {position && <span>{t("lessons.step", position)}</span>}
-    <div className={`${variant}-editor-stepbar-actions`}>{actions}</div>
+    <div className="lesson-editor-stepbar-actions">{actions}</div>
   </div>;
 }
 
 export function LessonContentPanel({ className, ...props }: HTMLAttributes<HTMLElement>) {
-  const { variant } = useContext(StudyWorkspaceContext);
-  return <section className={`${variant}-content-panel workspace-panel-surface ${className ?? `${variant}-step`}`} {...props} />;
+  return <section className={`lesson-content-panel workspace-panel-surface ${className ?? `lesson-step`}`} {...props} />;
 }

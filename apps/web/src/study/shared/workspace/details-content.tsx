@@ -1,8 +1,7 @@
-import type { StudyDocumentKind } from "../contract";
 import type { ReactNode, Ref } from "react";
 
-export function LessonDetailsContent({ variant = "lesson", mode, media, title, school, author, summary, languages, actions, ref }: {
-  variant?: StudyDocumentKind;
+export function LessonDetailsContent({ mode, media, title, school, author, summary, languages, actions, ref }: {
+
   mode: "edit" | "read";
   media: ReactNode;
   title: ReactNode;
@@ -13,8 +12,8 @@ export function LessonDetailsContent({ variant = "lesson", mode, media, title, s
   actions?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }) {
-  const className = mode === "edit" ? `${variant}-details-form` : `information-content ${variant}-reader-body`;
-  return <div ref={ref} className={`${variant}-details-content ${className}`}>
+  const className = mode === "edit" ? `lesson-details-form` : `information-content lesson-reader-body`;
+  return <div ref={ref} className={`lesson-details-content ${className}`}>
     {media}
     {title}
     {school}

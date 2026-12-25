@@ -47,11 +47,11 @@ export async function checkLessonEditorExperience(page) {
   assert(!details.summary.html);
   assert.match(details.cover, /^images\/[a-f0-9]{64}\.(png|jpg|webp)$/);
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const card = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Thông tin và từng bước' });
+  const card = page.locator('.study-card').filter({ hasText: 'Thông tin và từng bước' });
   await card.locator('img').waitFor();
   assert(await card.locator('img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
   assert.deepEqual(await card.locator('.study-card-content > :not(.study-card-actions)').allTextContents(), ['Thông tin và từng bước']);
-  assert.equal(await card.locator('.lesson-cover > .study-card-type').textContent(), 'Lesson');
+  assert.equal(await card.locator('.lesson-cover > .study-card-type').count(), 0);
   assert.match(await card.locator('.lesson-cover > .study-card-language').textContent(), /VI(?:\/EN)?$/);
   assert.equal(await card.locator('.lesson-school').count(), 0);
   assert.equal(await card.locator('.lesson-school-logo').count(), 0);
@@ -251,7 +251,7 @@ export async function checkLessonEditorExperience(page) {
   await saveLessonDraft(page);
   const expected = await saved();
   const downloadEvent = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
+  await page.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
   const download = await downloadEvent;
   const bytes = await readFile(await download.path());
   const files = unpackLessonTar(brotliDecompressSync(bytes));
@@ -274,13 +274,13 @@ export async function checkLessonEditorExperience(page) {
     const imported = await fresh.newPage();
     await imported.goto('/lessons');
     await imported.getByRole('status').filter({ hasText: 'Chưa có học liệu' }).waitFor();
-    await imported.locator('input[type=file]').setInputFiles({ name: 'cover.somalesson', mimeType: 'application/octet-stream', buffer: bytes });
-    const importedCard = imported.locator('.study-card[data-kind="lesson"]');
+    await imported.locator('input[type=file]').setInputFiles({ name: 'cover.somastudy', mimeType: 'application/octet-stream', buffer: bytes });
+    const importedCard = imported.locator('.study-card');
     assert(await importedCard.locator('.lesson-cover img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     await importedCard.locator('.lesson-school').getByText(schoolName, { exact: true }).waitFor();
     assert.deepEqual(await importedCard.locator('.study-card-content > :not(.study-card-actions)').allTextContents(),
       ['Thông tin và từng bước', schoolName]);
-    assert.equal(await importedCard.locator('.lesson-cover > .study-card-type').textContent(), 'Lesson');
+    assert.equal(await importedCard.locator('.lesson-cover > .study-card-type').count(), 0);
     assert.match(await importedCard.locator('.lesson-cover > .study-card-language').textContent(), /VI(?:\/EN)?$/);
     assert(await importedCard.locator('.lesson-school-logo img').evaluate(img => img.decode().then(() => img.naturalWidth > 0)));
     assert.match(await importedCard.locator('.lesson-school-logo .lesson-cover-viewport').evaluate(node => node.style.transform), /scale\(2\)/);
@@ -310,7 +310,7 @@ export async function checkLessonEditorExperience(page) {
     await openStudyReader(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
     assert.equal(new URL(imported.url()).pathname, '/study', 'Reader exit goes to the library');
-    await imported.locator('.study-card[data-kind="lesson"]:has(img)').getByRole('button', { name: 'Vào học', exact: true }).click();
+    await imported.locator('.study-card:has(img)').getByRole('button', { name: 'Vào học', exact: true }).click();
     await openStudyEditor(imported);
     await imported.getByRole('button', { name: 'Thoát', exact: true }).click();
     assert.equal(new URL(imported.url()).pathname, '/study', 'Editor exit goes to the library');

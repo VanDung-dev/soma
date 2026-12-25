@@ -1,4 +1,4 @@
-import type { StudyDocumentKind, Lesson } from "../contract";
+import type { Lesson } from "../contract";
 import { useRef, useState } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import { LessonMediaFrame, useLessonMedia } from "./cover";
@@ -20,8 +20,8 @@ const imageLabels = {
   },
 } as const;
 
-export function LessonImageEditor({ variant = "lesson", lesson, field, upload, disabled, onFile, onChange }: {
-  variant?: StudyDocumentKind;
+export function LessonImageEditor({ lesson, field, upload, disabled, onFile, onChange }: {
+
   lesson: Lesson;
   field: LessonImageField;
   upload?: LessonImageUpload;
@@ -50,16 +50,16 @@ export function LessonImageEditor({ variant = "lesson", lesson, field, upload, d
 
   const { dragging: dragOver, dropProps } = useLessonImageDrop(handleFile, disabled);
   const feedback = <>
-    {currentUpload?.stage && <LessonImageProgress variant={variant} stage={currentUpload.stage} />}
+    {currentUpload?.stage && <LessonImageProgress stage={currentUpload.stage} />}
     {currentUpload?.error && <p role="alert">{t("lessons.imageAddError")} {currentUpload.error}</p>}
   </>;
 
-  return <div className={`${variant}-image-editor ${logo ? `${variant}-school-logo-controls` : `${variant}-cover-editor`}`}>
+  return <div className={`lesson-image-editor ${logo ? `lesson-school-logo-controls` : `lesson-cover-editor`}`}>
     {path ? (
-      <div className={`${variant}-cover-preview-card`} {...dropProps}>
-        <LessonMediaFrame variant={variant} media={media} alt={t(labels.alt)} editing>
-          <div className={`${variant}-cover-actions`}>
-            <button type="button" className={`${variant}-button ${variant}-primary`} onClick={event => {
+      <div className="lesson-cover-preview-card" {...dropProps}>
+        <LessonMediaFrame media={media} alt={t(labels.alt)} editing>
+          <div className="lesson-cover-actions">
+            <button type="button" className="lesson-button lesson-primary" onClick={event => {
               event.currentTarget.focus({ preventScroll: true });
               setModalOpen(true);
             }}>
@@ -67,18 +67,18 @@ export function LessonImageEditor({ variant = "lesson", lesson, field, upload, d
             </button>
           </div>
           {dragOver && (
-            <div className={`${variant}-cover-drop-replace`} aria-hidden="true">
+            <div className="lesson-cover-drop-replace" aria-hidden="true">
               <span>{t("lessons.coverDropActive")}</span>
             </div>
           )}
         </LessonMediaFrame>
       </div>
     ) : (
-      <LessonImageDropzone variant={variant} field={field} ref={picker} label={t(labels.alt)} action={t(labels.choose)} disabled={disabled} onFile={handleFile} />
+      <LessonImageDropzone field={field} ref={picker} label={t(labels.alt)} action={t(labels.choose)} disabled={disabled} onFile={handleFile} />
     )}
     {!modalOpen && feedback}
 
-    {path && <LessonImageCropDialog variant={variant} compact={logo} title={t(labels.title)} closeLabel={t(labels.close)}
+    {path && <LessonImageCropDialog compact={logo} title={t(labels.title)} closeLabel={t(labels.close)}
       open={modalOpen} src={url} alt={t(labels.alt)} frameAspect={frameAspect} crop={crop}
       actions={{ changeLabel: t(labels.change), removeLabel: t(labels.remove), disabled,
         onFile: handleFile, onRemove: handleRemove }} feedback={feedback}

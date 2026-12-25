@@ -1,4 +1,3 @@
-import type { StudyDocumentKind } from "../contract";
 import { useRef, useState } from "react";
 import type { DragEvent, Ref } from "react";
 import { useLanguage } from "../../../shared/i18n";
@@ -44,8 +43,8 @@ export function LessonImageInput({ label, disabled, onFile, ref }: {
     }} />;
 }
 
-export function LessonImageDropzone({ variant = "lesson", label, action, field, disabled, onFile, ref }: {
-  variant?: StudyDocumentKind;
+export function LessonImageDropzone({ label, action, field, disabled, onFile, ref }: {
+
   label: string;
   action: string;
   field: LessonImageField;
@@ -59,10 +58,10 @@ export function LessonImageDropzone({ variant = "lesson", label, action, field, 
 
   return <>
     <LessonImageInput ref={input} label={label} disabled={disabled} onFile={onFile} />
-    <button ref={ref} type="button" className={`${variant}-cover-dropzone${field === "schoolLogo" ? ` ${variant}-cover-dropzone--logo` : ""}`}
+    <button ref={ref} type="button" className={`lesson-cover-dropzone${field === "schoolLogo" ? ` lesson-cover-dropzone--logo` : ""}`}
       {...dropProps} style={{ aspectRatio: lessonMediaFields[field].frameAspect }} data-dragging={dragging || undefined} disabled={disabled}
       aria-label={action} onClick={() => input.current?.click()}>
-      <span className={`${variant}-cover-dropzone-inner`}>
+      <span className="lesson-cover-dropzone-inner">
         <strong>{dragging ? t("lessons.coverDropActive") : action}</strong>
         {!dragging && <span>{t("lessons.imageDropHint")}</span>}
       </span>

@@ -1,4 +1,4 @@
-import type { StudyDocumentKind, Lesson, LessonLocale } from "../contract";
+import type { Lesson, LessonLocale } from "../contract";
 import type { ReactNode, Ref } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import { LessonCoverMedia } from "../media/cover";
@@ -7,8 +7,8 @@ import { useLessonImages } from "../media/image-context";
 import { lessonTextLanguage } from "../contract";
 import { lessonHtml } from "../rich-text";
 
-export function LessonReaderDetails({ variant = "lesson", lesson, locale: { language, fallback }, title, headingRef, ref, actions }: {
-  variant?: StudyDocumentKind;
+export function LessonReaderDetails({ lesson, locale: { language, fallback }, title, headingRef, ref, actions }: {
+
   lesson: Lesson;
   locale: LessonLocale;
   title: string;
@@ -22,21 +22,21 @@ export function LessonReaderDetails({ variant = "lesson", lesson, locale: { lang
   const titleLanguage = lessonTextLanguage(lesson.title, language, fallback);
   const summaryLanguage = lessonTextLanguage(lesson.summary, language, fallback);
 
-  return <LessonDetailsContent variant={variant} mode="read" ref={ref}
-    media={<LessonCoverMedia studyVariant={variant} variant="details" lesson={lesson} />}
-    title={<h2 id={`${variant}-details-title`} ref={headingRef} tabIndex={-1}
+  return <LessonDetailsContent mode="read" ref={ref}
+    media={<LessonCoverMedia variant="details" lesson={lesson} />}
+    title={<h2 id="lesson-details-title" ref={headingRef} tabIndex={-1}
       lang={lesson.title[titleLanguage].trim() ? titleLanguage : interfaceLanguage}>{title}</h2>}
-    school={schoolName && <div className={`${variant}-school-fields`}>
-      <p className={`${variant}-school ${variant}-details-value`}>{schoolName}</p>
+    school={schoolName && <div className="lesson-school-fields">
+      <p className="lesson-school lesson-details-value">{schoolName}</p>
     </div>}
-    author={<div className={`${variant}-details-read-field`}>
-      <p className={`${variant}-reader-author ${variant}-details-value`}>{t("lessons.author")}: {lesson.author?.trim() || t("lessons.authorUnknown")}</p>
+    author={<div className="lesson-details-read-field">
+      <p className="lesson-reader-author lesson-details-value">{t("lessons.author")}: {lesson.author?.trim() || t("lessons.authorUnknown")}</p>
     </div>}
-    summary={<div className={`${variant}-details-read-field`}>
+    summary={<div className="lesson-details-read-field">
       {lesson.summary[summaryLanguage].trim()
-        ? <div className={`${variant}-reader-summary ${variant}-rich-content`} lang={summaryLanguage}
+        ? <div className="lesson-reader-summary lesson-rich-content" lang={summaryLanguage}
           dangerouslySetInnerHTML={{ __html: lessonHtml(lesson.summary, summaryLanguage, urls, false) }} />
-        : <p className={`${variant}-reader-summary`}>{t("lessons.noDescription")}</p>}
+        : <p className="lesson-reader-summary">{t("lessons.noDescription")}</p>}
     </div>}
     actions={actions} />;
 }

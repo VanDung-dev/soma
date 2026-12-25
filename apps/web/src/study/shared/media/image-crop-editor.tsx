@@ -1,4 +1,4 @@
-import type { StudyDocumentKind, LessonImageCrop } from "../contract";
+import type { LessonImageCrop } from "../contract";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ComponentProps, PointerEvent, ReactNode } from "react";
 import { useLanguage } from "../../../shared/i18n";
@@ -6,29 +6,29 @@ import { clampImageCrop, defaultImageCrop, LessonCroppedImage } from "./image-cr
 import { LessonImageDialog, LessonImageDialogActions } from "./image-dialog";
 
 type CropEditorProps = {
-  variant?: StudyDocumentKind;
+
   src?: string;
   alt: string;
   frameAspect: number;
   crop?: LessonImageCrop;
-  actions: Omit<ComponentProps<typeof LessonImageDialogActions>, "variant">;
+  actions: ComponentProps<typeof LessonImageDialogActions>;
   feedback?: ReactNode;
   onApply: (crop: LessonImageCrop) => void;
   onClose: () => void;
 };
 
-export function LessonImageCropDialog({ variant = "lesson", open, title, closeLabel, compact, ...props }: CropEditorProps & {
+export function LessonImageCropDialog({ open, title, closeLabel, compact, ...props }: CropEditorProps & {
   open: boolean;
   title: string;
   closeLabel: string;
   compact?: boolean;
 }) {
-  return <LessonImageDialog variant={variant} open={open} title={title} closeLabel={closeLabel} compact={compact} onClose={props.onClose}>
-    {open && <ImageCropEditor variant={variant} key={props.src} {...props} />}
+  return <LessonImageDialog open={open} title={title} closeLabel={closeLabel} compact={compact} onClose={props.onClose}>
+    {open && <ImageCropEditor key={props.src} {...props} />}
   </LessonImageDialog>;
 }
 
-function ImageCropEditor({ variant = "lesson", src, alt, frameAspect, crop: savedCrop, actions, feedback, onApply, onClose }: CropEditorProps) {
+function ImageCropEditor({ src, alt, frameAspect, crop: savedCrop, actions, feedback, onApply, onClose }: CropEditorProps) {
   const { t } = useLanguage();
   const crop = savedCrop ?? defaultImageCrop;
   const [current, setCurrent] = useState(crop);
@@ -80,19 +80,19 @@ function ImageCropEditor({ variant = "lesson", src, alt, frameAspect, crop: save
   }
 
   return <>
-    {src && <div className={`${variant}-cover-modal-body`}>
-      <div className={`${variant}-cover-modal-frame`} ref={frame} style={{ aspectRatio: frameAspect }} data-dragging={dragging}
+    {src && <div className="lesson-cover-modal-body">
+      <div className="lesson-cover-modal-frame" ref={frame} style={{ aspectRatio: frameAspect }} data-dragging={dragging}
         tabIndex={0} role="region" aria-label={t("lessons.cropHelp")}
         onPointerDown={startDrag} onPointerMove={moveImage} onPointerUp={stopDrag} onPointerCancel={stopDrag}>
-        <LessonCroppedImage variant={variant} src={src} alt={alt} crop={current} frameAspect={frameAspect} onAspectChange={setAspect} />
-        <div className={`${variant}-cover-grid`} aria-hidden="true" />
-        <span className={`${variant}-cover-hint`} aria-hidden="true">
-          <span className={`${variant}-cover-hint-icon`}>✥</span>
+        <LessonCroppedImage src={src} alt={alt} crop={current} frameAspect={frameAspect} onAspectChange={setAspect} />
+        <div className="lesson-cover-grid" aria-hidden="true" />
+        <span className="lesson-cover-hint" aria-hidden="true">
+          <span className="lesson-cover-hint-icon">✥</span>
           {t("lessons.cropHelp")}
         </span>
       </div>
-      <div className={`${variant}-cover-modal-zoom`}>
-        <button type="button" className={`${variant}-button ${variant}-cover-tool`} disabled={current.zoom <= 1}
+      <div className="lesson-cover-modal-zoom">
+        <button type="button" className="lesson-button lesson-cover-tool" disabled={current.zoom <= 1}
           aria-label={t("lessons.zoomOut")} title={t("lessons.zoomOut")}
           onClick={() => setCurrent(current => zoomCrop(current, current.zoom - 0.1))}>–</button>
         <input type="range" min="1" max="3" step="0.02" value={current.zoom} aria-label={t("lessons.zoomCover")}
@@ -100,20 +100,20 @@ function ImageCropEditor({ variant = "lesson", src, alt, frameAspect, crop: save
             const zoom = Number(event.target.value);
             setCurrent(current => zoomCrop(current, zoom));
           }} />
-        <button type="button" className={`${variant}-button ${variant}-cover-tool`} disabled={current.zoom >= 3}
+        <button type="button" className="lesson-button lesson-cover-tool" disabled={current.zoom >= 3}
           aria-label={t("lessons.zoomIn")} title={t("lessons.zoomIn")}
           onClick={() => setCurrent(current => zoomCrop(current, current.zoom + 0.1))}>+</button>
-        <span className={`${variant}-cover-zoom-val`}>{Math.round(current.zoom * 100)}%</span>
+        <span className="lesson-cover-zoom-val">{Math.round(current.zoom * 100)}%</span>
       </div>
     </div>}
-    <LessonImageDialogActions variant={variant} {...actions} />
+    <LessonImageDialogActions {...actions} />
     {feedback}
-    <footer className={`${variant}-cover-modal-footer`}>
-      <button type="button" className={`${variant}-button`} disabled={!src || (current.zoom === 1 && current.x === 0 && current.y === 0)}
+    <footer className="lesson-cover-modal-footer">
+      <button type="button" className="lesson-button" disabled={!src || (current.zoom === 1 && current.x === 0 && current.y === 0)}
         onClick={() => setCurrent(defaultImageCrop)}>{t("lessons.resetCoverFraming")}</button>
-      <div className={`${variant}-cover-modal-actions`}>
-        <button type="button" className={`${variant}-button`} onClick={onClose}>{t("lessons.cancel")}</button>
-        <button type="button" className={`${variant}-button ${variant}-primary`} disabled={!src || actions.disabled} onClick={() => {
+      <div className="lesson-cover-modal-actions">
+        <button type="button" className="lesson-button" onClick={onClose}>{t("lessons.cancel")}</button>
+        <button type="button" className="lesson-button lesson-primary" disabled={!src || actions.disabled} onClick={() => {
           onApply(current);
           onClose();
         }}>{t("lessons.apply")}</button>

@@ -1,4 +1,4 @@
-import type { StudyDocumentKind, Lesson, LessonImageCrop } from "../contract";
+import type { Lesson, LessonImageCrop } from "../contract";
 import { useState } from "react";
 
 export const lessonMediaFields = {
@@ -26,8 +26,8 @@ export function clampImageCrop(crop: LessonImageCrop, imageAspect: number | unde
   return { zoom: crop.zoom, x: Math.min(x, Math.max(-x, crop.x)), y: Math.min(y, Math.max(-y, crop.y)) };
 }
 
-export function LessonCroppedImage({ variant = "lesson", src, alt, crop, frameAspect, onAspectChange }: {
-  variant?: StudyDocumentKind;
+export function LessonCroppedImage({ src, alt, crop, frameAspect, onAspectChange }: {
+
   src: string;
   alt: string;
   crop?: LessonImageCrop;
@@ -39,8 +39,8 @@ export function LessonCroppedImage({ variant = "lesson", src, alt, crop, frameAs
   const x = crop?.x ?? 0;
   const y = crop?.y ?? 0;
   const zoom = crop?.zoom ?? 1;
-  return <div className={`${variant}-cover-viewport`} style={{ transform: `translate(${x}%, ${y}%) scale(${zoom})` }}>
-    <img className={`${variant}-cover-img`} src={src} alt={alt} decoding="async" style={{ width: `${width}%`, height: `${height}%` }}
+  return <div className="lesson-cover-viewport" style={{ transform: `translate(${x}%, ${y}%) scale(${zoom})` }}>
+    <img className="lesson-cover-img" src={src} alt={alt} decoding="async" style={{ width: `${width}%`, height: `${height}%` }}
       onLoad={event => {
         const { naturalWidth, naturalHeight } = event.currentTarget;
         if (!naturalWidth || !naturalHeight) return;

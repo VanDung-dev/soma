@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import type { ReactNode, Ref } from "react";
-import type { StudyDocumentKind, Lesson, LessonScene, ModelTag } from "../contract";
+import type { Lesson, LessonScene, ModelTag } from "../contract";
 import { createPortal } from "react-dom";
 import type { Catalog } from "../../../shared/catalog/types";
 import { ExplodeControls } from "../../../shared/viewer/explode-controls";
@@ -26,7 +26,7 @@ export type StudyTagAuthoring = {
 };
 
 type SceneProps = {
-  variant: StudyDocumentKind;
+
   modelIds: string[]; scene: LessonScene; sectionId: string; frame: HTMLElement; inactive: boolean;
   settingsControlsHost: HTMLElement | null;
   settingsActionsHost: HTMLElement | null;
@@ -51,17 +51,16 @@ export function resolveEditorScene(lesson: Lesson, index: number): LessonScene |
 
 export function EditorScene(props: SceneProps) {
   const { t } = useLanguage();
-  const { variant } = props;
   const { catalog, failed } = useCatalog("Lesson scene catalog failed");
 
   if (catalog) return <Scene key={props.reloadVersion} catalog={catalog} {...props} />;
-  return createPortal(<LessonModelHud className={`${variant}-editor-hud`} variant={variant} showCredit={false}
+  return createPortal(<LessonModelHud className="lesson-editor-hud" showCredit={false}
     status={<p className={`model-status${failed ? " model-error" : ""}`} role={failed ? "alert" : "status"}>
       {t(failed ? "lessons.targetError" : "viewer.status.loading")}
     </p>} />, props.frame);
 }
 
-function Scene({ variant, catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost,
+function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsControlsHost, settingsActionsHost,
   onHideStructures, sceneRef, revealPart, onSceneChange, tagAuthoring, onReloadModel, resetVersion }: SceneProps & { catalog: Catalog }) {
   const { language, t } = useLanguage();
   const tags = tagAuthoring?.tags;
@@ -102,28 +101,28 @@ function Scene({ variant, catalog, modelIds, scene, sectionId, frame, inactive, 
         onSceneChange?.();
       }} />, settingsControlsHost)}
     {settingsActionsHost && createPortal(<>
-      <button className={`${variant}-button`} disabled={inactive || !ready}
+      <button className="lesson-button" disabled={inactive || !ready}
         onClick={() => { if (session.control([{ kind: "reset" }])) onSceneChange?.(); }}>{t("lessons.resetModelScene")}</button>
-      <button className={`${variant}-button`} disabled={inactive || !ready || separated}
+      <button className="lesson-button" disabled={inactive || !ready || separated}
         onClick={onReloadModel}>{t("lessons.reloadModel")}</button>
     </>, settingsActionsHost)}
-    {createPortal(<div className={`${variant}-editor-scene ${variant}-model-surface`} inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
-      {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(`.${variant}-editor`)!)}
+    {createPortal(<div className="lesson-editor-scene lesson-model-surface" inert={inactive} data-active={!inactive} aria-hidden={inactive} aria-label={t("viewer.section.label")} role="group">
+      {createPortal(<LessonModelCanvas viewer={viewer} inactive={inactive} />, frame.closest(`.lesson-editor`)!)}
       <LessonModelSurface viewer={viewer}
         overlay={!inactive && !state.error && !!tags?.length && <ModelTags key={tagAuthoring?.instanceKey ?? sectionId}
           tags={tags} catalog={catalog} language={tagLanguage} viewer={viewer}
           onPlace={tagAuthoring && ((id, position) =>
             tagAuthoring.onChange(tagAuthoring.tags.map(tag => tag.structureId === id ? { ...tag, position } : tag)))} />}
-        hud={{ className: `${variant}-editor-hud`, variant, state: hudState, totalSystems: modelIds.length,
+        hud={{ className: `lesson-editor-hud`, state: hudState, totalSystems: modelIds.length,
         beforeStatus: <>
           {snapPart && <p className="model-status model-snap-hint" role="status">{t("viewer.snapHint", { name: snapPart.names[language] })}</p>}
           {separated && <p className="model-status separation-status" role="status">{t("context.dragHint")}</p>}
         </>,
         actions: tagAuthoring?.controls,
       }}>
-        {ready && <StudyStructureTools key={sectionId} variant={variant} catalog={catalog} session={session} state={state} ids={ids}
+        {ready && <StudyStructureTools key={sectionId} catalog={catalog} session={session} state={state} ids={ids}
           partDetails={tagAuthoring && (id => <ModelTagEditor tags={tagAuthoring.tags} structureId={id}
-            language={tagLanguage} buttonClassName={`${variant}-button`} onChange={tagAuthoring.onChange} />)} />}
+            language={tagLanguage} buttonClassName="lesson-button" onChange={tagAuthoring.onChange} />)} />}
         {hold && <ViewerHoldProgress key={hold.action} hold={hold} />}
       </LessonModelSurface>
     </div>, frame)}

@@ -240,7 +240,7 @@ export async function checkLessonResponsiveLayout(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/lessons');
   await observeCamera();
-  await page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
+  await page.locator('.study-card').filter({ hasText: 'Bài học co giãn' }).getByRole('button', { name: 'Vào học', exact: true }).click();
   await selectLessonOutlineSection(page, 'Quan sát');
   assert.deepEqual(await measure('view'), fromEditor, 'The reader uses the same layout and camera frame from either entry point');
 }

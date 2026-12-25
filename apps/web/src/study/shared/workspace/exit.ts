@@ -40,3 +40,9 @@ export function useLessonHostExit(guard: RefObject<LessonExitGuard | null>, edit
     return () => { active = false; };
   }, [desktop, guard]);
 }
+
+export type StudyEditorExitHandle = {
+  hasUnstagedChanges: () => boolean;
+  isUploading: () => boolean;
+  save: () => Promise<boolean>;
+};

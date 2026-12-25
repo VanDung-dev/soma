@@ -48,15 +48,14 @@ test('Home and module routes share one workspace and navigation returns to Home'
         }
       }
     }
-    for (const [route, filter] of [['/study', 'all'], ['/lessons', 'lesson'], ['/quiz', 'quiz']]) {
+    for (const route of ['/study', '/lessons']) {
       const markup = render(route);
       assert.match(markup, /href="\/study" aria-current="page"/);
       assert.match(markup, /class="study-library-page"/);
-      assert.match(markup, new RegExp(`data-value="${filter}" aria-pressed="true"`));
-      assert.match(markup, /accept="\.somalesson,\.somaquiz"/);
-      assert(markup.includes('Tạo Lesson') && markup.includes('Tạo Quiz'));
+      assert.match(markup, /accept="\.somastudy"/);
+      assert(markup.includes('Tạo Lesson'));
     }
-    for (const route of ['/lessons/example-lesson', '/quiz/example-quiz/edit']) {
+    for (const route of ['/lessons/example-lesson', '/lessons/example-lesson/edit']) {
       assert.match(render(route), /href="\/study" aria-current="page"/);
     }
   } finally {
@@ -74,7 +73,7 @@ test('the production server serves module URLs and keeps missing assets as error
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     for (const route of ['/', '/home', '/home/', '/anatomy', '/study', '/study/', '/lessons', '/lessons/example-lesson', '/lessons/example-lesson/edit',
-      '/quiz', '/quiz/example-quiz', '/quiz/example-quiz/edit', '/radiology', '/anatomy/', '/settings']) {
+      '/radiology', '/anatomy/', '/settings']) {
       const response = await fetch(base + route);
       assert.equal(response.status, 200);
       assert.equal(await response.text(), '<main>Soma</main>');
@@ -85,7 +84,7 @@ test('the production server serves module URLs and keeps missing assets as error
     assert.deepEqual(await manifest.json(), { name: 'Soma' });
     assert.equal((await fetch(base + '/assets/missing.js')).status, 404);
     assert.equal((await fetch(base + '/missing')).status, 404);
-    for (const route of ['/missing', '/games', '/lessons/invalid_id/edit', '/%68ome']) {
+    for (const route of ['/missing', '/games', '/quiz', '/quiz/example-quiz/edit', '/lessons/invalid_id/edit', '/%68ome']) {
       const document404 = await fetch(base + route, { headers: { Accept: 'text/html' } });
       assert.equal(document404.status, 404);
       assert.equal(await document404.text(), '<main>Soma</main>');

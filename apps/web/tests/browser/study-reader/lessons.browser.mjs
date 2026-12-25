@@ -7,7 +7,7 @@ import { checkLessonRichText } from '../study-author/lesson-rich-text.browser.mj
 import { checkLessonOutlineTouch } from '../study-author/lesson-outline-touch.browser.mjs';
 import { checkLessonImages } from '../study-author/lesson-images.browser.mjs';
 import { checkLessonEditorExperience } from '../study-author/lesson-editor-experience.browser.mjs';
-import { checkQuizQuestions, checkLessonImageProgress } from '../study-author/lesson-questions.browser.mjs';
+import { checkLessonQuestions, checkLessonImageProgress } from '../study-author/lesson-questions.browser.mjs';
 import { checkLessonCanvas } from './lesson-canvas.browser.mjs';
 import { checkLessonBackground } from './lesson-background.browser.mjs';
 import { checkLessonPlayerBackground } from './lesson-player-background.browser.mjs';
@@ -69,7 +69,7 @@ export async function checkLessons(page) {
   await page.reload();
   assert.equal(page.url(), editorUrl.replace(/\/edit$/, ''));
   await page.getByRole('button', { name: 'Thoát', exact: true }).click();
-  const savedCard = page.locator('.study-card[data-kind="lesson"]').filter({ hasText: 'Bài kiểm thử' });
+  const savedCard = page.locator('.study-card').filter({ hasText: 'Bài kiểm thử' });
   await savedCard.waitFor();
   assert.deepEqual(await timestampsIn(savedCard), []);
   const librarySearch = page.getByRole('searchbox', { name: 'Tìm kiếm' });
@@ -78,8 +78,8 @@ export async function checkLessons(page) {
   await librarySearch.fill('bai kiem thu');
   assert.equal(await savedCard.getByRole('button').count(), 3);
   const libraryDownload = page.waitForEvent('download');
-  await savedCard.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
-  assert.equal((await libraryDownload).suggestedFilename(), 'Bài kiểm thử.somalesson');
+  await savedCard.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
+  assert.equal((await libraryDownload).suggestedFilename(), 'Bài kiểm thử.somastudy');
   await savedCard.getByRole('button', { name: 'Vào học', exact: true }).click();
   await openStudyEditor(page);
   assert.equal(page.url(), editorUrl);
@@ -194,7 +194,7 @@ export async function checkLessons(page) {
   assert.equal(added.steps[2].targetId, revised.steps[1].targetId);
   assert(await compose.isEnabled());
   for (const check of [checkLessonResponsiveLayout, checkLessonPlayerExit, checkLessonBackgroundStability, checkLessonPlayerBackground, checkLessonBackground, checkLessonCanvas, checkLessonReader, checkLessonSceneRetry, checkLessonScenes, checkLessonEditorLayout, checkLessonRichText,
-    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkQuizQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
+    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkLessonQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
     console.log(check.name);
     await check(page);
   }

@@ -4,29 +4,22 @@ import { getContent } from "../shared/core";
 import { useLanguage } from "../shared/i18n";
 import { AlertCard } from "../shared/ui/alert-card";
 import type { Catalog } from "../shared/catalog/types";
-import { emptyLessonText, isLessonDocument, isQuizDocument, lessonText, newLessonId, nextLessonRevision, studyDocumentVariant, studyFileExtensions } from "./shared/contract";
-import type { Lesson, QuizDocument, StudyDocumentKind } from "./shared/contract";
+import { emptyLessonText, lessonText, newLessonId, nextLessonRevision, studyFileExtension } from "./shared/contract";
+import type { Lesson } from "./shared/contract";
 import { StudyImportIcon, StudyLibrary } from "./library/library";
 import { LessonConfirmProvider, useLessonConfirm } from "./shared/workspace/confirm";
 import { LessonScreen } from "./shared/workspace/screen";
-import type { LessonExitGuard } from "./shared/workspace/exit";
-import type { StudyEditorExitHandle, StudyWorkspaceProps } from "./shared/workspace/project-workspace";
-import { StudyProjectWorkspace } from "./shared/workspace/project-workspace";
-import { exportLesson, importStudyDocument, removeLesson, saveImportedLesson, saveLesson } from "./shared/storage/source";
+import type { LessonExitGuard, StudyEditorExitHandle } from "./shared/workspace/exit";
+import { StudyProjectWorkspace } from "./lessons/workspace";
+import { exportLesson, importStudyDocument, listStudyDocuments, removeLesson, saveImportedLesson, saveLesson } from "./shared/storage/source";
 import type { LessonImages } from "./shared/storage/images";
 import { saveStudyFile } from "./shared/storage/native-file";
 import type { OpenStudyFile } from "./shared/storage/native-file";
-import { loadStudyLibrary } from "./library/source";
 import { studyDocumentPath } from "./routes";
 import type { StudyRoute } from "./routes";
-import { LessonEditor } from "./lessons/editor/editor";
-import { LessonPlayer } from "./lessons/view/player";
-import { QuizEditor } from "./quiz/editor/editor";
-import { QuizPlayer } from "./quiz/view/player";
-import { lessonContentOnly } from "./shared/sections";
 import "./shared/workspace/presentation.css";
 import "./lessons/style.css";
-import "./quiz/style.css";
+import "./lessons/questions.css";
 import "./shared/rich-content.css";
 import "./library/style.css";
 
@@ -38,34 +31,12 @@ type StudyPageProps = {
   onFileSaved?: (file: OpenStudyFile) => void;
 };
 
-const pageMessages = {
-  lesson: {
-    module: "module.lessons", notFound: "lessons.notFound",
-    untitled: "lessons.untitled", remove: "lessons.confirmRemove",
-  },
-  quiz: {
-    module: "module.quiz", notFound: "quiz.notFound",
-    untitled: "quiz.untitled", remove: "quiz.confirmDelete",
-  },
-} as const;
-
-function newStudyDraft(variant: StudyDocumentKind): Lesson {
-  const draft = { id: newLessonId(), version: 1, title: emptyLessonText, summary: emptyLessonText, modelId: "", steps: [] };
-  return variant === "quiz" ? { ...draft, kind: "quiz" } : draft;
+function newLesson(): Lesson {
+  return { id: newLessonId(), version: 1, title: emptyLessonText, summary: emptyLessonText, modelId: "", steps: [] };
 }
 
 export function StudyPage(props: StudyPageProps) {
   return <LessonConfirmProvider><StudyPageContent {...props} /></LessonConfirmProvider>;
-}
-
-function StudyWorkspace(props: StudyWorkspaceProps<Lesson>) {
-  const { lesson, authoring } = props;
-  if (isQuizDocument(lesson)) {
-    return <StudyProjectWorkspace<QuizDocument> key="quiz" {...props} variant="quiz" Editor={QuizEditor} Player={QuizPlayer} lesson={lesson} authoring={authoring && {
-      ...authoring, saved: isQuizDocument(authoring.saved) ? authoring.saved : undefined,
-    }} />;
-  }
-  return <StudyProjectWorkspace key="lesson" {...props} variant="lesson" Editor={LessonEditor} Player={LessonPlayer} prepareForReading={lessonContentOnly} />;
 }
 
 function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: StudyPageProps) {
@@ -73,7 +44,6 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   const confirm = useLessonConfirm();
   const [documents, setDocuments] = useState<Lesson[]>([]);
   const [unreadableCount, setUnreadableCount] = useState(0);
-  const [migrationFailures, setMigrationFailures] = useState(0);
   const [pending, setPending] = useState<Lesson>();
   const [error, setError] = useState<"load" | "save" | "import">();
   const [loading, setLoading] = useState(true);
@@ -95,7 +65,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     let active = true;
     void getContent().then(async () => {
       if (!active) return;
-      const result = await loadStudyLibrary();
+      const result = await listStudyDocuments();
       if (!active) return;
       applyLibrary(result);
     })
@@ -105,23 +75,18 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   }, []);
 
   const activeId = route.id;
-  const libraryFilter = route.id === undefined ? route.filter : "all";
-  const variant = route.id ? route.variant : "lesson";
-  const messages = pageMessages[variant];
-  const activeFile = file && file.id === activeId && studyDocumentVariant(file.lesson) === variant ? file : undefined;
+  const activeFile = file && file.id === activeId ? file : undefined;
   const editing = route.id !== undefined && route.editing;
-  const savedLesson = activeFile?.lesson ?? documents.find(item => item.id === activeId && studyDocumentVariant(item) === variant);
+  const savedLesson = activeFile?.lesson ?? documents.find(item => item.id === activeId);
   const unsavedDraft = editing && pending?.id === (activeFile?.lesson.id ?? activeId) ? pending : undefined;
   const draft = unsavedDraft ?? savedLesson;
-  const libraryWarning = [migrationFailures ? t("quiz.migrationError", { count: migrationFailures }) : "",
-    unreadableCount ? t("study.unreadable", { count: unreadableCount }) : ""].filter(Boolean).join(" ");
-  useEffect(() => { title.current?.focus(); }, [activeId, variant, editing, libraryFilter]);
+  const libraryWarning = unreadableCount ? t("study.unreadable", { count: unreadableCount }) : undefined;
+  useEffect(() => { title.current?.focus(); }, [activeId, editing]);
   useImperativeHandle(exitRef, () => ({ needsAttention: needsExitAttention, confirmExit }));
 
-  function applyLibrary(result: Awaited<ReturnType<typeof loadStudyLibrary>>) {
+  function applyLibrary(result: Awaited<ReturnType<typeof listStudyDocuments>>) {
     setDocuments(result.documents);
     setUnreadableCount(result.invalidKeys.length);
-    setMigrationFailures(result.failed);
     for (const key of result.invalidKeys) console.error("Saved study document could not be read", key);
   }
 
@@ -156,10 +121,10 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     }
   }
 
-  async function create(variant: StudyDocumentKind) {
+  async function create() {
     if (saveBusy.current || importBusy.current) return;
-    const next = newStudyDraft(variant);
-    if (await update(next)) navigate(studyDocumentPath(variant, next.id));
+    const next = newLesson();
+    if (await update(next)) navigate(studyDocumentPath(next.id));
   }
 
   async function importFile(file: File) {
@@ -170,14 +135,9 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
     try {
       const { lesson, images } = await importStudyDocument(file);
       const previous = documents.find(item => item.id === lesson.id);
-      if (previous && studyDocumentVariant(previous) !== studyDocumentVariant(lesson)) throw new Error("Study document type conflicts with an existing document");
-      if (previous && !await confirm(t("lessons.confirmReplace", { name: lessonText(previous.title, language) || t(pageMessages[studyDocumentVariant(previous)].untitled) }), t("lessons.replace"))) return;
+      if (previous && !await confirm(t("lessons.confirmReplace", { name: lessonText(previous.title, language) || t("lessons.untitled") }), t("lessons.replace"))) return;
       const importedLesson = await saveImportedLesson(lesson, images, previous);
       setDocuments(current => previous ? current.map(item => item.id === importedLesson.id ? importedLesson : item) : [...current, importedLesson]);
-      if (isLessonDocument(importedLesson) && importedLesson.steps.some(step => step.questions?.length || step.questionRef)) {
-        try { applyLibrary(await loadStudyLibrary()); }
-        catch (cause) { console.error("Quiz migration failed", cause); setMigrationFailures(count => Math.max(1, count)); }
-      }
       setError(undefined);
       return importedLesson;
     } catch (cause) {
@@ -187,7 +147,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   }
 
   async function remove(lesson: Lesson) {
-    if (!await confirm(t(pageMessages[studyDocumentVariant(lesson)].remove), t("lessons.remove"))) return;
+    if (!await confirm(t("lessons.confirmRemove"), t("lessons.remove"))) return;
     try {
       await removeLesson(lesson);
       setDocuments(current => current.filter(item => item.id !== lesson.id));
@@ -255,31 +215,31 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   async function toggleEditing() {
     if (!activeId) return;
     if (editing) {
-      if (await confirmExit()) navigate(studyDocumentPath(variant, activeId));
+      if (await confirmExit()) navigate(studyDocumentPath(activeId));
     } else {
       setError(undefined);
-      navigate(studyDocumentPath(variant, activeId, true));
+      navigate(studyDocumentPath(activeId, true));
     }
   }
 
   return <>
-    {draft ? <StudyWorkspace key={`${variant}/${activeId}`} lesson={draft} fileImages={activeFile?.images} progressId={activeFile?.progress_id}
+    {draft ? <StudyProjectWorkspace key={activeId} lesson={draft} fileImages={activeFile?.images} progressId={activeFile?.progress_id}
       onBack={leave} onToggleEditing={() => void toggleEditing()} exporting={exportingId !== undefined}
       onExport={catalog => void exportDocument(draft, catalog)}
       authoring={editing ? { saved: savedLesson, saving, saveFailed: error === "save", onSave: update, onDraftChange: stageDraft, exitRef: editorExit } : undefined} />
-      : activeId ? <LessonScreen variant={variant} mode={editing ? "edit" : "view"}>
-          <h1 ref={title} tabIndex={-1}>{t(messages.module)}</h1>
-          <p role={loading ? "status" : "alert"}>{t(loading ? "study.loading" : error === "load" ? "study.loadError" : messages.notFound)}</p>
-          <button className={`${variant}-button`} onClick={() => navigate("/study")}>{t("study.library")}</button>
+      : activeId ? <LessonScreen mode={editing ? "edit" : "view"}>
+          <h1 ref={title} tabIndex={-1}>{t("module.lessons")}</h1>
+          <p role={loading ? "status" : "alert"}>{t(loading ? "study.loading" : error === "load" ? "study.loadError" : "lessons.notFound")}</p>
+          <button className="lesson-button" onClick={() => navigate("/study")}>{t("study.library")}</button>
         </LessonScreen> : <main className="study-library-screen">
-        <StudyLibrary key={libraryFilter} initialFilter={libraryFilter} documents={documents} loading={loading} importing={importing} titleRef={title} dragging={dragging} onDraggingChange={setDragging}
+        <StudyLibrary documents={documents} loading={loading} importing={importing} titleRef={title} dragging={dragging} onDraggingChange={setDragging}
           error={error ? t(error === "load" ? "study.loadError" : error === "import" ? "study.importError" : "lessons.saveError")
             : libraryWarning || undefined}
-          saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(studyDocumentPath(studyDocumentVariant(lesson), lesson.id))}
+          saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(studyDocumentPath(lesson.id))}
           exportingId={exportingId} onExport={lesson => void exportDocument(lesson)} onRemove={remove} />
       </main>}
     {!activeId && dragging && <div className="study-library-drop-overlay" role="status">
-      <span className="study-import-symbol" aria-hidden="true"><StudyImportIcon /></span><strong>{t(importing ? "study.importing" : loading ? "study.loading" : "study.dropToImport")}</strong><span>{t("lessons.importFileHint", { extension: studyFileExtensions.join(" / ") })}</span>
+      <span className="study-import-symbol" aria-hidden="true"><StudyImportIcon /></span><strong>{t(importing ? "study.importing" : loading ? "study.loading" : "study.dropToImport")}</strong><span>{t("lessons.importFileHint", { extension: studyFileExtension })}</span>
     </div>}
     {exportFailed && <AlertCard title={t("lessons.exportShort")} message={t("lessons.exportError")}
       onCancel={() => setExportFailed(false)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setExportFailed(false) }]} />}

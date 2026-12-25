@@ -1,4 +1,3 @@
-import type { StudyDocumentKind } from "../contract";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Catalog, LessonSceneVisibilityEdit } from "../../../shared/catalog/types";
@@ -7,8 +6,8 @@ import { StructureTree } from "../../../shared/catalog/structure-tree";
 import { useLanguage } from "../../../shared/i18n";
 import { useStudyModelMetadata } from "./model-metadata";
 
-export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibleIds, selectedPart, settingsOpen, controls, onCloseSettings, onApply, onChangeScene, onSelectPart }: {
-  variant?: StudyDocumentKind;
+export function LessonModelSetup({ catalog, targetId, visibleIds, selectedPart, settingsOpen, controls, onCloseSettings, onApply, onChangeScene, onSelectPart }: {
+
   catalog: Catalog;
   targetId: string;
   visibleIds: string[];
@@ -30,7 +29,7 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
       setQuery("");
       return;
     }
-    const host = cancelButton.current?.closest<HTMLElement>(`.${variant}-model-settings`);
+    const host = cancelButton.current?.closest<HTMLElement>(`.lesson-model-settings`);
     if (!host) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
@@ -44,7 +43,7 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
       cancelButton.current?.focus({ preventScroll: true });
     });
     return () => { cancelAnimationFrame(frame); host.removeEventListener("keydown", onKeyDown); };
-  }, [settingsOpen, variant]);
+  }, [settingsOpen]);
 
   const { status, resetFailure } = useStudyModelMetadata(catalog, settingsOpen, "Lesson structure search failed");
   const ready = status === "ready";
@@ -54,22 +53,22 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
   const search = useStructureSearch(catalog, query, settingsOpen && ready);
 
   return <>
-    <header className="guide-heading"><h2 id={`${variant}-model-settings-title`}>{t("lessons.modelSettings")}</h2>
-      <div className={`${variant}-model-settings-actions`}>
-        <button className={`${variant}-button`} ref={cancelButton} onClick={onCloseSettings}>{t("lessons.cancel")}</button>
-        <button className={`${variant}-button ${variant}-primary`} disabled={!ready} onClick={onApply}>{t("lessons.apply")}</button>
+    <header className="guide-heading"><h2 id="lesson-model-settings-title">{t("lessons.modelSettings")}</h2>
+      <div className="lesson-model-settings-actions">
+        <button className="lesson-button" ref={cancelButton} onClick={onCloseSettings}>{t("lessons.cancel")}</button>
+        <button className="lesson-button lesson-primary" disabled={!ready} onClick={onApply}>{t("lessons.apply")}</button>
       </div>
     </header>
-    <div className={`catalog-tree ${variant}-scene-tree`}>
-      <div className={`${variant}-inspector-actions`}>
-        <button className={`${variant}-button`} disabled={!ready}
+    <div className="catalog-tree lesson-scene-tree">
+      <div className="lesson-inspector-actions">
+        <button className="lesson-button" disabled={!ready}
           onClick={() => onChangeScene({ kind: "showAll" })}>{t("catalog.showAll")}</button>
-        <button className={`${variant}-button`} disabled={!ready || !visibleIds.length} onClick={() => onChangeScene({ kind: "hideAll" })}>{t("catalog.hideAll")}</button>
-        <button className={`${variant}-button`} disabled={!ready || !targetId} onClick={() => onChangeScene({ kind: "focus", ids: [], target: targetId })}>{t("lessons.resetScene")}</button>
+        <button className="lesson-button" disabled={!ready || !visibleIds.length} onClick={() => onChangeScene({ kind: "hideAll" })}>{t("catalog.hideAll")}</button>
+        <button className="lesson-button" disabled={!ready || !targetId} onClick={() => onChangeScene({ kind: "focus", ids: [], target: targetId })}>{t("lessons.resetScene")}</button>
       </div>
       <StructureSearch query={query} onChange={setQuery} disabled={!ready} empty={!!search && !search.bestId} />
       {!ready && !failed && <p aria-live="polite">{t("lessons.loadingStructures")}</p>}
-      {failed && <p role="alert">{t("lessons.targetError")} <button className={`${variant}-save-retry`} onClick={resetFailure}>{t("lessons.retry")}</button></p>}
+      {failed && <p role="alert">{t("lessons.targetError")} <button className="lesson-save-retry" onClick={resetFailure}>{t("lessons.retry")}</button></p>}
       {ready && <StructureTree catalog={catalog} visibleIds={shown} selected={selectedPart ?? ""}
         targetId={catalog.target(selectedPart ?? "") ? selectedPart : targetId} reveal={reveal} disabled={false}
         search={search}
@@ -77,6 +76,6 @@ export function LessonModelSetup({ variant = "lesson", catalog, targetId, visibl
         onSelect={onSelectPart} onTarget={id => onSelectPart(id, true)}
         onFocus={(ids, target) => onChangeScene({ kind: "focus", ids, target })} />}
     </div>
-    <div className={`${variant}-model-settings-controls`}>{controls}</div>
+    <div className="lesson-model-settings-controls">{controls}</div>
   </>;
 }

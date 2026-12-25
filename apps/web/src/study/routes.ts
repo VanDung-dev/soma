@@ -1,21 +1,12 @@
-import type { StudyDocumentKind } from "./shared/contract";
-
-export type StudyFilter = "all" | StudyDocumentKind;
-export type StudyRoute = { id?: undefined; filter: StudyFilter } |
-  { id: string; variant: StudyDocumentKind; editing: boolean };
+export type StudyRoute = { id?: undefined } | { id: string; editing: boolean };
 
 export function studyRouteAtPath(path: string): StudyRoute | undefined {
-  switch (path.replace(/\/+$/, "")) {
-    case "/study": return { filter: "all" };
-    case "/lessons": return { filter: "lesson" };
-    case "/quiz": return { filter: "quiz" };
-  }
-  const match = /^\/(lessons|quiz)\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/edit)?\/?$/.exec(path);
-  if (!match) return;
-  const variant = match[1] === "quiz" ? "quiz" : "lesson";
-  return { id: match[2]!, variant, editing: !!match[3] };
+  const normalized = path.replace(/\/+$/, "");
+  if (normalized === "/study" || normalized === "/lessons") return {};
+  const match = /^\/lessons\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/edit)?$/.exec(normalized);
+  if (match) return { id: match[1]!, editing: !!match[2] };
 }
 
-export function studyDocumentPath(variant: StudyDocumentKind, id: string, editing = false) {
-  return `/${variant === "quiz" ? "quiz" : "lessons"}/${id}${editing ? "/edit" : ""}`;
+export function studyDocumentPath(id: string, editing = false) {
+  return `/lessons/${id}${editing ? "/edit" : ""}`;
 }

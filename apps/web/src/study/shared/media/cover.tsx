@@ -1,4 +1,4 @@
-import type { StudyDocumentKind, Lesson } from "../contract";
+import type { Lesson } from "../contract";
 import type { ReactNode } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import { LessonCroppedImage, lessonMediaFields } from "./image-crop";
@@ -13,8 +13,8 @@ export function useLessonMedia(lesson: Lesson, field: LessonImageField) {
   return { field, path, url, crop: lesson[cropField], cropField, frameAspect };
 }
 
-export function LessonMediaFrame({ variant = "lesson", media, alt, editing, children }: {
-  variant?: StudyDocumentKind;
+export function LessonMediaFrame({ media, alt, editing, children }: {
+
   media: ReturnType<typeof useLessonMedia>;
   alt: string;
   editing?: boolean;
@@ -23,9 +23,9 @@ export function LessonMediaFrame({ variant = "lesson", media, alt, editing, chil
   const { field, url, crop, frameAspect } = media;
   const logo = field === "schoolLogo";
   const Frame = logo && !editing ? "span" : "div";
-  const className = logo ? (editing ? `${variant}-logo-preview` : `${variant}-school-logo`) : `${variant}-cover`;
+  const className = logo ? (editing ? `lesson-logo-preview` : `lesson-school-logo`) : `lesson-cover`;
   return <Frame className={className} style={{ aspectRatio: frameAspect }}>
-    {url && <LessonCroppedImage variant={variant} src={url} alt={alt} crop={crop} frameAspect={frameAspect} />}
+    {url && <LessonCroppedImage src={url} alt={alt} crop={crop} frameAspect={frameAspect} />}
     {children}
   </Frame>;
 }
@@ -33,21 +33,20 @@ export function LessonMediaFrame({ variant = "lesson", media, alt, editing, chil
 export function LessonCoverMedia(props:
   ({ variant: "details"; lesson: Lesson }
   | { variant: "card"; lesson: Lesson; coverOverlay?: ReactNode }
-  | { variant: "edit"; renderEditor: (field: LessonImageField) => ReactNode }) & { studyVariant?: StudyDocumentKind },
+  | { variant: "edit"; renderEditor: (field: LessonImageField) => ReactNode }),
 ) {
-  const variant = props.studyVariant ?? "lesson";
-  return <div className={props.variant === "card" ? `${variant}-card-media` : `${variant}-details-cover`}>
+  return <div className={props.variant === "card" ? `lesson-card-media` : `lesson-details-cover`}>
     {props.variant === "edit" ? <>{props.renderEditor("cover")}{props.renderEditor("schoolLogo")}</>
-      : <LessonStoredMedia variant={variant} lesson={props.lesson} coverOverlay={props.variant === "card" ? props.coverOverlay : undefined} />}
+      : <LessonStoredMedia lesson={props.lesson} coverOverlay={props.variant === "card" ? props.coverOverlay : undefined} />}
   </div>;
 }
 
-function LessonStoredMedia({ variant = "lesson", lesson, coverOverlay }: { variant?: StudyDocumentKind; lesson: Lesson; coverOverlay?: ReactNode }) {
+function LessonStoredMedia({ lesson, coverOverlay }: { lesson: Lesson; coverOverlay?: ReactNode }) {
   const { t } = useLanguage();
   const cover = useLessonMedia(lesson, "cover");
   const logo = useLessonMedia(lesson, "schoolLogo");
   return <>
-    <LessonMediaFrame variant={variant} media={cover} alt="">{coverOverlay}</LessonMediaFrame>
-    {logo.url && <LessonMediaFrame variant={variant} media={logo} alt={lesson.schoolName?.trim() ? "" : t("lessons.schoolLogo")} />}
+    <LessonMediaFrame media={cover} alt="">{coverOverlay}</LessonMediaFrame>
+    {logo.url && <LessonMediaFrame media={logo} alt={lesson.schoolName?.trim() ? "" : t("lessons.schoolLogo")} />}
   </>;
 }

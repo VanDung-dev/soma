@@ -4,7 +4,6 @@ import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
 import { StudyPage } from "./study/page";
 import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
-import { studyDocumentVariant } from "./study/shared/contract";
 import { useLessonHostExit } from "./study/shared/workspace/exit";
 import type { LessonExitGuard } from "./study/shared/workspace/exit";
 import { closeStudyFile, readStudyFile } from "./study/shared/storage/native-file";
@@ -43,7 +42,7 @@ function AppRoute() {
   const editing = studyRoute?.id !== undefined && studyRoute.editing;
   const [openFile, setOpenFile] = useState<OpenStudyFile>();
   const [cannotOpenFile, setCannotOpenFile] = useState<string>();
-  const activeFile = openFile && studyRoute?.id === openFile.id && studyRoute.variant === studyDocumentVariant(openFile.lesson) ? openFile : undefined;
+  const activeFile = openFile && studyRoute?.id === openFile.id ? openFile : undefined;
   const lessonExit = useRef<LessonExitGuard>(null);
   const desktopSettingsFrom = useRef("/home");
   const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
@@ -57,7 +56,7 @@ function AppRoute() {
 
   function exitGuardFor(next: string) {
     const nextRoute = studyRouteAtPath(next);
-    if (!editing || (nextRoute?.id === studyRoute.id && nextRoute.editing && nextRoute.variant === studyRoute.variant)) return;
+    if (!editing || (nextRoute?.id === studyRoute.id && nextRoute.editing)) return;
     const guard = lessonExit.current;
     if (guard?.needsAttention()) return guard;
   }
@@ -125,7 +124,7 @@ function AppRoute() {
       const previous = openFile;
       setOpenFile(next);
       setCannotOpenFile(undefined);
-      goTo(studyDocumentPath(studyDocumentVariant(next.lesson), next.id));
+      goTo(studyDocumentPath(next.id));
       opened = true;
       if (previous) void closeStudyFile(previous.id).catch(console.error);
     } catch (error) {

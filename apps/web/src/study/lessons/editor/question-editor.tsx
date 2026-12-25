@@ -46,28 +46,28 @@ export function LessonQuestionEditor({ questions, locale, onChange, label, captu
             <input value={choice.text[locale]} lang={locale} aria-label={t("lessons.choiceNumber", { number: choiceIndex + 1 })}
               onChange={event => update({ ...question, choices: question.choices.map(value => value.id === choice.id
                 ? { ...value, text: { ...value.text, [locale]: event.target.value } } : value) })} />
-            <button className="quiz-button" onClick={() => update(removeLessonChoice(question, choice.id))}>{t("lessons.removeChoice")}</button>
+            <button className="lesson-button" onClick={() => update(removeLessonChoice(question, choice.id))}>{t("lessons.removeChoice")}</button>
           </div>)}
         </fieldset>
-        <button className="quiz-button" onClick={() => update({ ...question,
+        <button className="lesson-button" onClick={() => update({ ...question,
           choices: [...question.choices, { id: newLessonId(), text: { vi: "", en: "" } }] })}>{t("lessons.addAnswer")}</button>
         <label className="quiz-question-explanation">{t("lessons.explanation")}
           <textarea value={question.explanation[locale]} lang={locale} onChange={event => update({ ...question,
             explanation: { ...question.explanation, [locale]: event.target.value } })} />
         </label>
         {captureView && <div className="quiz-question-view">
-          <button type="button" className="quiz-button" onClick={() => {
+          <button type="button" className="lesson-button" onClick={() => {
             const view = captureView();
             if (view) update({ ...question, view });
-          }}>{t(question.view ? "quiz.replaceQuestionView" : "quiz.saveQuestionView")}</button>
-          {question.view && <button type="button" className="quiz-button"
-            onClick={() => update({ ...question, view: undefined })}>{t("quiz.removeQuestionView")}</button>}
+          }}>{t(question.view ? "lessons.replaceQuestionView" : "lessons.saveQuestionView")}</button>
+          {question.view && <button type="button" className="lesson-button"
+            onClick={() => update({ ...question, view: undefined })}>{t("lessons.removeQuestionView")}</button>}
         </div>}
-        <button className="quiz-button" onClick={async () => {
+        <button className="lesson-button" onClick={async () => {
           if (await confirm(t("lessons.confirmRemoveQuestion"), t("lessons.removeQuestion"))) onChange(questions.filter(value => value.id !== question.id));
         }}>{t("lessons.removeQuestion")}</button>
       </fieldset>;
     })}
-    <button className="quiz-button" onClick={() => onChange([...questions, newLessonQuestion()])}>{t("lessons.addQuestion")}</button>
+    <button className="lesson-button" onClick={() => onChange([...questions, newLessonQuestion()])}>{t("lessons.addQuestion")}</button>
   </section>;
 }

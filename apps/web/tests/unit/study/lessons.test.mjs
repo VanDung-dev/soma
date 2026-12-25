@@ -51,7 +51,7 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   assert.deepEqual(readLesson(lesson), lesson, 'Question-only steps need no instructions or model');
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('questions.somalesson', pack.export());
+    const reopened = LessonPackage.open('questions.somastudy', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const questions of [[], [question, question], [{ ...question, prompt: text('') }], [{ ...question, choices: question.choices.slice(0, 1) }],
@@ -62,12 +62,13 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   for (const questions of [[question, question], [{ ...question, choices: [question.choices[0], question.choices[0]] }]]) {
     assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, questions }] }, true));
   }
-  for (const mode of ['both', null, false]) assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode }] }, true));
-  assert.doesNotThrow(() => readLesson({ ...lesson, steps: [{ ...step, mode: 'content_questions' }] }));
+  for (const mode of ['both', 'content_questions', null, false]) {
+    assert.throws(() => readLesson({ ...lesson, steps: [{ ...step, mode }] }, true));
+  }
   const inactive = { ...step, mode: 'content', instruction: text('Read'), questions: [{ ...question, prompt: text(''), choices: [], answerId: '' }] };
   assert.deepEqual(readLesson({ ...lesson, steps: [inactive] }).steps[0], inactive);
-  assert.equal(lessonMode(inactive), 'content_questions');
-  assert.equal(withLessonSectionMode({ ...inactive, questions: [question] }).mode, 'content_questions');
+  assert.equal(lessonMode(inactive), 'questions');
+  assert.equal(withLessonSectionMode({ ...inactive, questions: [question] }).mode, 'questions');
   assert.deepEqual(lessonSectionDisplay({ ...inactive, questions: [question] }, 'en', true).questions, []);
 });
 
@@ -81,7 +82,7 @@ test('multiple correct answers survive archive round trips and must reference di
   assert.deepEqual(readLesson(lesson), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('multi.somalesson', pack.export());
+    const reopened = LessonPackage.open('multi.somastudy', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()), lesson); } finally { reopened.free(); }
   } finally { pack.free(); }
   for (const invalid of [{ ...question, answerIds: ['a', 'a'] }, { ...question, answerIds: ['a', 'missing'] },
@@ -105,7 +106,7 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
   assert.deepEqual(readLesson(lesson).steps[0], step);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const reopened = LessonPackage.open('whitespace.somalesson', pack.export());
+    const reopened = LessonPackage.open('whitespace.somastudy', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
   } finally { pack.free(); }
   const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
@@ -189,7 +190,7 @@ test('lesson setup preserves its scene before any steps exist and validates scen
   assert.deepEqual(readLesson(JSON.parse(JSON.stringify(lesson)), true), lesson);
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {
-    const imported = LessonPackage.open('setup.somalesson', pack.export());
+    const imported = LessonPackage.open('setup.somastudy', pack.export());
     try { assert.deepEqual(JSON.parse(imported.lesson_json()), lesson); }
     finally { imported.free(); }
   } finally { pack.free(); }

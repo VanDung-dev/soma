@@ -69,9 +69,12 @@ export async function checkLessonReader(page) {
   assert(await model.isVisible());
   assert(await canvasUnchanged());
   await openLessonOutline(page);
-  assert.equal(await outline.getByRole('button', { name: 'Nhận diện', exact: true }).count(), 0);
-  assert(await outline.getByRole('button', { name: 'Tổng kết', exact: true }).isEnabled());
-  await jump('Tổng kết');
+  assert(await outline.getByRole('button', { name: 'Tổng kết', exact: true }).isDisabled());
+  await jump('Nhận diện');
+  await page.getByRole('radio', { name: 'Cầu não', exact: true }).check();
+  await page.getByRole('button', { name: 'Kiểm tra', exact: true }).click();
+  await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).click();
+  await page.getByRole('heading', { name: 'Tổng kết', exact: true }).waitFor();
   assert(await canvasUnchanged());
   await page.setViewportSize({ width: 320, height: 700 });
   assert.equal(await lessonOutlineToggle(page).getAttribute('aria-expanded'), 'false');
@@ -96,13 +99,13 @@ export async function checkLessonReader(page) {
   await page.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), unfinished);
   await setReadingProgress(page, unfinished, 'summary');
   await page.goto('/lessons/' + unfinished.id);
-  await page.getByRole('heading', { name: 'Tổng kết', exact: true }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Kiểm tra', exact: true }).count(), 0);
-  assert(await page.getByRole('button', { name: 'Hoàn thành', exact: true }).isEnabled());
+  await page.getByRole('heading', { name: 'Nhận diện', exact: true }).waitFor();
+  assert(await page.getByRole('button', { name: 'Kiểm tra', exact: true }).isDisabled());
+  assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isDisabled());
   await openStudyEditor(page);
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Xuất .somalesson', exact: true }).click();
-  assert((await download).suggestedFilename().endsWith('.somalesson'), 'Unfinished drafts can be exported as portable packages for testing');
+  await page.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
+  assert((await download).suggestedFilename().endsWith('.somastudy'), 'Unfinished drafts can be exported as portable packages for testing');
   assert.deepEqual(await page.evaluate(id => JSON.parse(localStorage.getItem('soma.lesson-v1:' + id)), unfinished.id), unfinished);
 
   const studentContext = await page.context().browser().newContext({ baseURL: new URL(page.url()).origin });
@@ -112,7 +115,7 @@ export async function checkLessonReader(page) {
     const study = { ...lesson, id: 'reader-progress-check', modelId: '', steps: [lesson.steps[0], lesson.steps[2], lesson.steps[6]] };
     await student.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), study);
     await student.goto('/lessons');
-    const start = student.locator('.study-card[data-kind="lesson"]').getByRole('button', { name: 'Vào học', exact: true });
+    const start = student.locator('.study-card').getByRole('button', { name: 'Vào học', exact: true });
     await start.click();
     const studentDetails = student.locator('.lesson-reader-details');
     const savedProgress = () => student.evaluate(id => localStorage.getItem(`soma.lesson-progress-v1:${id}`), study.id);

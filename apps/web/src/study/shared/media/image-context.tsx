@@ -38,10 +38,10 @@ export function useLessonImageUrl(id: string, path?: string) {
   return cached ?? (stored && stored.id === id && stored.path === path ? stored.url : undefined);
 }
 
-export function LessonImageProvider({ lesson, children, variant = "lesson", fileImages }: {
+export function LessonImageProvider({ lesson, children, fileImages }: {
   lesson: Lesson;
   children: ReactNode;
-  variant?: "lesson" | "quiz";
+
   fileImages?: LessonImages;
 }) {
   const { t } = useLanguage();
@@ -99,9 +99,9 @@ export function LessonImageProvider({ lesson, children, variant = "lesson", file
       if (url) { URL.revokeObjectURL(url); pathsByUrl.current.delete(url); urls.current.delete(path); }
     }
   }
-  if (!ready && !failed) return <p role="status">{t(variant === "quiz" ? "quiz.loading" : "lessons.loading")}</p>;
+  if (!ready && !failed) return <p role="status">{t("lessons.loading")}</p>;
   return <>
-    {failed && <div role="alert"><p>{t("lessons.imageLoadError")}</p><button className={`${variant}-button`} onClick={() => setAttempt(value => value + 1)}>{t("lessons.retry")}</button></div>}
+    {failed && <div role="alert"><p>{t("lessons.imageLoadError")}</p><button className="lesson-button" onClick={() => setAttempt(value => value + 1)}>{t("lessons.retry")}</button></div>}
     <context.Provider value={{ urls: urls.current, paths: pathsByUrl.current, images: blobs.current, embedded: !!fileImages, retain, add: (blob, onProgress) => add.current(blob, onProgress) }}>{children}</context.Provider>
   </>;
 }

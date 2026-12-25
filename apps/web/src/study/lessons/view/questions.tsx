@@ -88,7 +88,7 @@ export function LessonQuestions({ stepId, questions, locale: { language, fallbac
         </p>
         {explanation && <section className="quiz-answer-explanation" aria-labelledby={`${headingId}-explanation`}>
           <h4 id={`${headingId}-explanation`}>{t("lessons.explanation")}</h4>
-          <div className="quiz-rich-content" dangerouslySetInnerHTML={{ __html: explanation }} />
+          <div className="lesson-rich-content" dangerouslySetInnerHTML={{ __html: explanation }} />
         </section>}
       </section>;
     })}
