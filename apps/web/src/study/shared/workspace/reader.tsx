@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import type { ReactNode } from "react";
 import type { Catalog } from "../../../shared/catalog/types";
 import { useLanguage } from "../../../shared/i18n";
@@ -46,7 +47,7 @@ export function useStudyReaderFrame({
   const reader = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const modelId = useId();
-  const outline = useStudyOutline("view");
+  const outline = useStudyOutline("view", isTauri());
   const [modelCollapsed, setModelCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(!hasSavedProgress);

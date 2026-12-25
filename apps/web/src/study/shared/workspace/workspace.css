@@ -57,6 +57,7 @@
   --study-outline-toggle-size: 30px;
   position: relative;
   display: grid; grid-template-columns: var(--study-outline-collapsed-width) minmax(0, 1fr) var(--study-outline-collapsed-width);
+  grid-template-rows: 1fr;
   place-items: center; flex: 0 0 40px;
 }
 .study-outline-header > .study-outline-heading {

@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import type { Ref } from "react";
 import { getContent } from "../shared/core";
 import { useLanguage } from "../shared/i18n";
@@ -124,7 +125,7 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   async function create() {
     if (saveBusy.current || importBusy.current) return;
     const next = newLesson();
-    if (await update(next)) navigate(studyDocumentPath(next.id));
+    if (await update(next)) navigate(studyDocumentPath(next.id, isTauri()));
   }
 
   async function importFile(file: File) {

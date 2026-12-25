@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import type { ReactNode, Ref } from "react";
 import type { Catalog } from "../../shared/catalog/types";
 import { useCatalog } from "../../shared/catalog/use-catalog";
@@ -34,7 +35,7 @@ export function StudyProjectWorkspace({
   lesson, fileImages, progressId, authoring, onBack, onToggleEditing, exporting, onExport,
 }: StudyWorkspaceProps) {
   const [selected, setSelected] = useState<string>();
-  const [editorOutlineOpen, setEditorOutlineOpen] = useState(false);
+  const [editorOutlineOpen, setEditorOutlineOpen] = useState(isTauri());
   const [locale, setLocale] = useState<Language>();
   const mode = authoring ? "edit" : "view";
 
