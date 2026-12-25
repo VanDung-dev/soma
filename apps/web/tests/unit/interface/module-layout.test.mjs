@@ -8,6 +8,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createWebServer } from '../../../scripts/serve.mjs';
 
+function assertCurrentLink(markup, href) {
+  const links = markup.match(/<a\s[^>]*>/g) ?? [];
+  assert.ok(
+    links.some(link => link.includes(' href="' + href + '"') && link.includes(' aria-current="page"')),
+    'Expected the link to ' + href + ' to have aria-current="page"'
+  );
+}
+
 test('Home and module routes share one workspace and navigation returns to Home', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   const previousWindow = globalThis.window;
@@ -27,7 +35,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);
       assert(markup.includes(`data-page="${name}"`));
-      assert(markup.includes(`href="/${name}" aria-current="page"`));
+      assertCurrentLink(markup, '/' + name);
       if (name === 'radiology') assert(markup.includes('Lát cắt ngang · Đầu') && markup.includes('class="workspace-shell radiology-workspace"') && !markup.includes('radiology-library'));
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
@@ -50,13 +58,13 @@ test('Home and module routes share one workspace and navigation returns to Home'
     }
     for (const route of ['/study', '/lessons']) {
       const markup = render(route);
-      assert.match(markup, /href="\/study" aria-current="page"/);
+      assertCurrentLink(markup, '/study');
       assert.match(markup, /class="study-library-page"/);
       assert.match(markup, /accept="\.somastudy"/);
       assert(markup.includes('Tạo Lesson'));
     }
     for (const route of ['/lessons/example-lesson', '/lessons/example-lesson/edit']) {
-      assert.match(render(route), /href="\/study" aria-current="page"/);
+      assertCurrentLink(render(route), '/study');
     }
   } finally {
     if (previousWindow === undefined) delete globalThis.window; else globalThis.window = previousWindow;
