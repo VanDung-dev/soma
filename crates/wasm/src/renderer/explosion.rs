@@ -1,5 +1,4 @@
-use ::renderer::{Bounds, Explosion};
-use std::collections::HashSet;
+use ::renderer::Explosion;
 use wasm_bindgen::prelude::*;
 
 use super::{AnatomyViewer, util::js_error};
@@ -29,7 +28,7 @@ impl AnatomyViewer {
         }
         if let Some(mut camera) = self.explosion_camera.take() {
             self.cancel_camera_transition();
-            camera.aspect = self.camera.aspect;
+            camera.match_viewport(&self.camera);
             self.camera = camera;
         }
         self.explosion.clear();
@@ -160,11 +159,6 @@ impl AnatomyViewer {
         Ok(())
     }
 
-    pub(super) fn stop_explosion_follow(&mut self) {
-        self.explosion_target.clear();
-        self.explosion_camera = None;
-    }
-
     fn tracks_selected_structure(&self, ids: &[String]) -> bool {
         matches!(ids, [id] if !id.is_empty() && id == &self.scene.selected)
     }
@@ -173,51 +167,20 @@ impl AnatomyViewer {
         let Some(original) = &self.explosion_camera else {
             return Ok(());
         };
-        let ids: HashSet<_> = self.explosion_target.iter().map(String::as_str).collect();
-        let parts = self.scene.parts.iter().enumerate().filter(|(_, part)| {
-            part.active && part.visible && (ids.is_empty() || ids.contains(part.source_id.as_str()))
-        });
-        let bounds = parts
-            .clone()
-            .map(|(i, part)| part.bounds.translated(self.explosion.offset(i)))
-            .reduce(Bounds::union);
-        let Some(bounds) = bounds else {
+        let Some(goal) = self
+            .explosion
+            .follow_camera(
+                &self.scene,
+                &self.reconstruction,
+                original,
+                &self.camera,
+                self.layout_frame,
+                &self.explosion_target,
+            )
+            .map_err(js_error)?
+        else {
             return Ok(());
         };
-        let mut goal = original.clone();
-        goal.aspect = self.camera.aspect;
-        let progress = if self.tracks_selected_structure(&self.explosion_target) {
-            1.0
-        } else {
-            let progress = (self.explosion.displayed_amount() / 0.3).clamp(0.0, 1.0);
-            progress * progress * (3.0 - 2.0 * progress)
-        };
-        if progress > 0.0 {
-            let mut separated = goal.clone();
-            if ids.is_empty() {
-                separated = self
-                    .explosion
-                    .overview_camera_revealed(
-                        &self.scene,
-                        self.camera.aspect,
-                        self.layout_frame,
-                        &self.reconstruction,
-                    )
-                    .map_err(js_error)?;
-            } else {
-                separated
-                    .contain(bounds, self.layout_frame, true)
-                    .map_err(js_error)?;
-            }
-            goal.approach(&separated, progress);
-        }
-        if progress < 1.0 {
-            let assembled = parts
-                .map(|(_, part)| part.bounds)
-                .reduce(Bounds::union)
-                .unwrap();
-            goal.target += (bounds.center() - assembled.center()) * (1.0 - progress);
-        }
         if let Some((target, _)) = self.camera_transition.as_mut() {
             *target = goal;
         } else {
@@ -230,28 +193,10 @@ impl AnatomyViewer {
         if !self.exploding {
             return Ok(());
         }
-        let aspect = self.camera.aspect * self.layout_frame[2] / self.layout_frame[3];
+        let aspect = self.camera.aspect() * self.layout_frame[2] / self.layout_frame[3];
         self.explosion
             .layout_revealed(&self.scene, aspect, &self.reconstruction);
         self.shadow_cached.set(false);
         Ok(())
-    }
-
-    pub(crate) fn display_bounds(&self, ids: &[String]) -> Result<Option<Bounds>, JsValue> {
-        self.scene.bounds_for(ids).map_err(js_error)?;
-        let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
-        let region = self.axial_bounds();
-        Ok(self
-            .scene
-            .parts
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| p.active && ids.contains(p.source_id.as_str()))
-            .map(|(i, p)| p.bounds.translated(self.part_offset(i).into()))
-            .filter_map(|bounds| match region {
-                Some(region) => bounds.intersection(region),
-                None => Some(bounds),
-            })
-            .reduce(Bounds::union))
     }
 }

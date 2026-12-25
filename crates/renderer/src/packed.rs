@@ -72,12 +72,12 @@ impl PackedScene {
     }
 }
 
-impl Scene {
-    pub fn pack(mut self) -> Result<(PackedScene, Vec<f32>, Vec<u32>), String> {
+impl PackedScene {
+    pub fn from_scene(mut scene: Scene) -> Result<(Self, Vec<f32>, Vec<u32>), String> {
         let mut vertices = Vec::new();
         let mut indices: Vec<u32> = Vec::new();
         let mut draws = Vec::new();
-        for part in &mut self.parts {
+        for part in &mut scene.parts {
             let base = u32::try_from(vertices.len() / 6).map_err(|e| e.to_string())?;
             let offset = i32::try_from(
                 indices
@@ -96,7 +96,7 @@ impl Scene {
             }
         }
         let packed = PackedScene {
-            scene: self,
+            scene,
             draws,
             vertex_count: vertices.len() / 6,
             index_count: indices.len(),

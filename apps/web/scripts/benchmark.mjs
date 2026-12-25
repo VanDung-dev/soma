@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createWebServer } from './serve.mjs';
 
-const root = fileURLToPath(new URL('../../../', import.meta.url));
+const root = fileURLToPath(new URL('../../..', import.meta.url));
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.BENCHMARK_PLAYWRIGHT_MODULE || 'playwright');
 const executablePath = process.env.BENCHMARK_BROWSER;

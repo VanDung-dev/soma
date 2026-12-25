@@ -18,6 +18,61 @@ pub enum FocusVisibility {
 
 impl Scene {
     /// Return incoming primitive indices so GPU draw ranges stay paired after deduplication.
+    pub fn display_bounds(
+        &self,
+        ids: &[String],
+        region: Option<Bounds>,
+        offset: impl Fn(usize) -> glam::Vec3,
+    ) -> Result<Option<Bounds>, String> {
+        self.bounds_for(ids)?;
+        let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
+        Ok(self
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, part)| part.active && ids.contains(part.source_id.as_str()))
+            .map(|(index, part)| part.bounds.translated(offset(index)))
+            .filter_map(|bounds| match region {
+                Some(region) => bounds.intersection(region),
+                None => Some(bounds),
+            })
+            .reduce(Bounds::union))
+    }
+
+    pub fn label_positions(
+        &self,
+        camera: &crate::Camera,
+        reveal: &crate::Reconstruction,
+        frame: [f32; 4],
+        ids: &[String],
+        offset: impl Fn(usize) -> glam::Vec3,
+    ) -> Vec<f32> {
+        let mut bounds: std::collections::HashMap<&str, Option<Bounds>> =
+            ids.iter().map(|id| (id.as_str(), None)).collect();
+        for (index, part) in self.parts.iter().enumerate() {
+            if part.active
+                && part.visible
+                && reveal.opacity(index) > 0.0
+                && let Some(current) = bounds.get_mut(part.source_id.as_str())
+            {
+                let part_bounds = part.bounds.translated(offset(index));
+                *current = Some(current.map_or(part_bounds, |other| other.union(part_bounds)));
+            }
+        }
+        let project = camera.screen_projection();
+        let [left, top, width, height] = frame;
+        ids.iter()
+            .flat_map(|id| {
+                bounds[id.as_str()]
+                    .and_then(|part| project(part.center()))
+                    .filter(|[x, y]| {
+                        *x >= left && *x <= left + width && *y >= top && *y <= top + height
+                    })
+                    .unwrap_or([f32::NAN; 2])
+            })
+            .collect()
+    }
+
     pub fn append(&mut self, incoming: Self) -> Vec<usize> {
         let known: HashSet<_> = self.parts.iter().map(|p| p.source_id.clone()).collect();
         let mut added = Vec::new();
@@ -200,7 +255,7 @@ impl Scene {
         }
     }
 
-    pub fn active_bounds(&self) -> Option<Bounds> {
+    fn active_bounds(&self) -> Option<Bounds> {
         self.parts
             .iter()
             .filter(|p| p.active)

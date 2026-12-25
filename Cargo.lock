@@ -546,10 +546,12 @@ dependencies = [
 name = "core"
 version = "0.1.0-dev3"
 dependencies = [
- "html5ever",
+ "dom_query",
+ "glam",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "url",
 ]
 
 [[package]]
@@ -3117,6 +3119,7 @@ version = "0.1.0-dev3"
 dependencies = [
  "brotli-decompressor",
  "content",
+ "core",
  "glam",
  "gltf",
  "serde",

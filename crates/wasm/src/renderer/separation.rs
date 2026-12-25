@@ -18,7 +18,7 @@ impl AnatomyViewer {
             return false;
         }
         self.separation.begin_drag(id, None);
-        self.connection_target.clear();
+        self.separation.clear_connection();
         true
     }
 
@@ -39,57 +39,47 @@ impl AnatomyViewer {
             self.separation.detach(id);
         }
         self.separation.begin_drag(id, selection);
-        self.connection_target.clear();
+        self.separation.clear_connection();
         Ok(true)
     }
 
     pub fn move_study_drag(&mut self, id: &str, x: f32, y: f32) -> Result<Option<String>, JsValue> {
-        let Some((_, grouped)) = self
+        let result = self
             .separation
-            .active_drag()
-            .filter(|(anchor, _)| *anchor == id)
-        else {
-            return Ok(None);
-        };
-        if self.exploding {
-            return Err(js_error("Return explosion to zero before dragging"));
-        }
-        if self.scene.selected != id {
-            self.select(id)?;
-        }
-        self.separation
-            .move_drag(&self.scene, &self.camera, x, y)
+            .move_study_drag(
+                &mut self.scene,
+                &self.camera,
+                id,
+                [x, y],
+                self.canvas.client_width().max(1) as u32,
+                !self.exploding,
+            )
             .map_err(js_error)?;
-        self.cancel_camera_transition();
-        self.shadow_cached.set(false);
-        if grouped {
-            Ok(Some(String::new()))
-        } else {
-            Ok(Some(self.preview_connection(id)))
+        if result.is_some() {
+            self.cancel_camera_transition();
+            self.shadow_cached.set(false);
         }
+        Ok(result)
     }
 
     pub fn finish_study_drag(&mut self, dropped: bool, moving_id: &str) -> Result<bool, JsValue> {
-        let anchor = self
+        let result = self
             .separation
-            .active_drag()
-            .filter(|(_, grouped)| dropped && !*grouped)
-            .map(|(id, _)| id.to_owned());
-        self.separation.end_drag(false);
-        let Some(id) = anchor else {
-            self.connection_target.clear();
-            return Ok(false);
-        };
-        let members = self.separation.members(&id);
-        let connected = !self.connect_structure(&id)?.is_empty();
-        Ok(connected
-            && !self.separation.moved(&id)
-            && members.iter().any(|member| member == moving_id))
+            .finish_study_drag(
+                &self.scene,
+                &self.camera,
+                dropped,
+                moving_id,
+                self.canvas.client_width().max(1) as u32,
+                !self.exploding,
+            )
+            .map_err(js_error)?;
+        self.shadow_cached.set(false);
+        Ok(result)
     }
 
     pub fn cancel_study_drag(&mut self) {
-        self.separation.end_drag(true);
-        self.connection_target.clear();
+        self.separation.cancel_study_drag();
         self.shadow_cached.set(false);
     }
 
@@ -127,14 +117,13 @@ impl AnatomyViewer {
     }
 
     pub fn preview_connection(&mut self, id: &str) -> String {
-        self.connection_target = if self.exploding || id.is_empty() {
-            String::new()
-        } else {
-            self.separation
-                .candidate(&self.scene, id, self.connection_tolerance(id))
-                .unwrap_or_default()
-        };
-        self.connection_target.clone()
+        self.separation.preview_connection(
+            &self.scene,
+            &self.camera,
+            id,
+            self.canvas.client_width().max(1) as u32,
+            !self.exploding,
+        )
     }
 
     pub fn move_structure(&mut self, id: &str, x: f32, y: f32) -> Result<(), JsValue> {
@@ -152,7 +141,7 @@ impl AnatomyViewer {
     }
 
     pub fn restore_structure(&mut self, id: &str, offset: Option<Vec<f32>>) -> Result<(), JsValue> {
-        self.connection_target.clear();
+        self.separation.clear_connection();
         if let Some(offset) = offset {
             let offset: [f32; 3] = offset
                 .try_into()
@@ -179,7 +168,7 @@ impl AnatomyViewer {
             .begin_restore_for(&self.scene, id, now, animate, moving_id)
             .map_err(js_error)?;
         self.clear_selection();
-        self.connection_target.clear();
+        self.separation.clear_connection();
         self.shadow_cached.set(false);
         Ok(outcome)
     }
@@ -220,52 +209,37 @@ impl AnatomyViewer {
         for id in ids {
             self.separation.detach(id);
         }
-        self.connection_target.clear();
+        self.separation.clear_connection();
+    }
+}
+
+#[wasm_bindgen]
+impl AnatomyViewer {
+    pub fn can_move_structures(&self) -> bool {
+        !self.exploding || self.explosion.amount() == 0.0
     }
 
-    fn connect_structure(&mut self, id: &str) -> Result<String, JsValue> {
-        let target = std::mem::take(&mut self.connection_target);
-        let tolerance = self.connection_tolerance(id);
-        if self.exploding
-            || target.is_empty()
-            || self
-                .separation
-                .candidate(&self.scene, id, tolerance)
-                .as_deref()
-                != Some(&target)
-        {
-            return Ok(String::new());
+    pub fn select_for_movement(&mut self, id: &str, selected_only: bool) -> Result<bool, JsValue> {
+        if !id.is_empty() {
+            if selected_only
+                && (self.scene.selected != id
+                    || !self
+                        .scene
+                        .parts
+                        .iter()
+                        .any(|part| part.active && part.visible && part.source_id == id))
+            {
+                return Ok(false);
+            }
+            if !self.can_move_structures() {
+                return Ok(false);
+            }
+            if self.exploding {
+                self.finish_explosion()?;
+                self.set_explode_mode(false)?;
+            }
+            self.select(id)?;
         }
-        self.separation
-            .snap(&self.scene, id, &target, tolerance)
-            .map_err(js_error)?;
-        self.shadow_cached.set(false);
-        Ok(target)
-    }
-
-    fn connection_tolerance(&self, id: &str) -> f32 {
-        let Ok(Some(bounds)) = self.scene.bounds_for(&[id.into()]) else {
-            return 0.0;
-        };
-        let matrix = self.camera.matrix();
-        let point = matrix * (bounds.center() + self.separation.offset(id)).extend(1.0);
-        if point.w <= 1e-6 {
-            return 0.0;
-        }
-        let screen = point.truncate() / point.w;
-        let inverse = matrix.inverse();
-        let mut cursor = screen;
-        cursor.x += 28.0 / self.canvas.client_width().max(1) as f32;
-        let pixels = inverse
-            .project_point3(cursor)
-            .distance(inverse.project_point3(screen));
-        pixels
-            .min(bounds.radius() * 0.3)
-            .min(self.scene.bounds.radius() * 0.025)
-    }
-
-    pub(crate) fn part_offset(&self, index: usize) -> [f32; 3] {
-        (self.explosion.offset(index) + self.separation.offset(&self.scene.parts[index].source_id))
-            .to_array()
+        Ok(true)
     }
 }

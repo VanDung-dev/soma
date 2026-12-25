@@ -48,7 +48,7 @@ fn inventory_switch_fades_in_the_final_layout_and_keeps_outgoing_parts_still() {
     let bounds = explosion.layout_revealed(&scene, 1.0, &reveal);
     let mut reference = Explosion::new(&scene, groups()).unwrap();
     reference.set(1.0, 100.0).unwrap();
-    let expected = reference.layout(&scene, 1.0);
+    let expected = reference.layout_revealed(&scene, 1.0, &Reconstruction::default());
     assert_eq!(bounds.min, expected.min);
     assert_eq!(bounds.max, expected.max);
     reference.finish();
@@ -72,15 +72,21 @@ fn overview_tracks_displayed_offsets_and_keeps_its_grid_around_the_camera() {
         .change_visibility(&["a".into(), "b".into()], false)
         .unwrap();
     let mut explosion = Explosion::new(&scene, groups()).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     let frame = [0.2, 0.1, 0.6, 0.7];
-    let before = explosion.overview_camera(&scene, 1.5, frame).unwrap();
+    let before = explosion
+        .overview_camera_revealed(&scene, 1.5, frame, &Reconstruction::default())
+        .unwrap();
     explosion.set(0.3, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
-    let pending = explosion.overview_camera(&scene, 1.5, frame).unwrap();
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
+    let pending = explosion
+        .overview_camera_revealed(&scene, 1.5, frame, &Reconstruction::default())
+        .unwrap();
     assert_eq!(pending.matrix(), before.matrix());
     explosion.advance(16.0, scene.bounds.radius()).unwrap();
-    let moving = explosion.overview_camera(&scene, 1.5, frame).unwrap();
+    let moving = explosion
+        .overview_camera_revealed(&scene, 1.5, frame, &Reconstruction::default())
+        .unwrap();
     let bounds = scene.parts[3].bounds.translated(explosion.offset(3));
     assert_eq!(moving.enclosure_center(), bounds.center());
     assert!(moving.eye().distance(moving.enclosure_center()) < moving.enclosure_radius());
@@ -139,7 +145,7 @@ fn manual_separation_preserves_structure_identity_camera_and_original_geometry()
     let scene = scene();
     let mut camera = Camera::new(scene.bounds);
     camera.resize(1400, 900);
-    camera.rotate(0.7, -0.2).unwrap();
+    camera.rotate_around(camera.target(), 0.7, -0.2).unwrap();
     camera.pan(0.12, -0.08).unwrap();
     let matrix = camera.matrix();
     let original = scene.bounds_for(&["a".into()]).unwrap().unwrap();
@@ -182,7 +188,7 @@ fn fading_systems_keep_their_separated_positions_until_they_disappear() {
         .unwrap();
     let mut explosion = Explosion::new(&scene, groups()).unwrap();
     explosion.set(0.3, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     explosion.finish();
     let before = explosion.offset(0);
     scene.change_visibility(&["a".into()], false).unwrap();
@@ -215,7 +221,7 @@ fn thirty_percent_separates_all_nine_layers_and_fits_the_panel_space() {
     let groups = (0..9).map(|i| vec![i.to_string()]).collect();
     let mut explosion = Explosion::new(&scene, groups).unwrap();
     explosion.set(0.3, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     explosion.finish();
     let layers: Vec<_> = (0..9)
         .map(|i| scene.bounds.translated(explosion.offset(i)))
@@ -235,8 +241,10 @@ fn thirty_percent_separates_all_nine_layers_and_fits_the_panel_space() {
     }
     for aspect in [0.65, 1.6] {
         let frame = [0.27, 0.12, 0.46, 0.65];
-        let camera = explosion.overview_camera(&scene, aspect, frame).unwrap();
-        assert!(camera.distance > Camera::new(scene.bounds).distance);
+        let camera = explosion
+            .overview_camera_revealed(&scene, aspect, frame, &Reconstruction::default())
+            .unwrap();
+        assert!(camera.distance() > Camera::new(scene.bounds).distance());
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         for layer in &layers {
@@ -269,7 +277,7 @@ fn stages_preserve_systems_then_expand_before_arranging() {
     let mut explosion = Explosion::new(&scene, groups()).unwrap();
     for amount in [0.01, 0.15, 0.3] {
         explosion.set(amount, 0.0).unwrap();
-        explosion.layout(&scene, 1.0);
+        explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
         explosion.finish();
         assert_eq!(explosion.offset(0), explosion.offset(1));
         assert_eq!(
@@ -281,7 +289,7 @@ fn stages_preserve_systems_then_expand_before_arranging() {
     }
     for amount in [0.31, 0.45, 0.6] {
         explosion.set(amount, 0.0).unwrap();
-        explosion.layout(&scene, 0.5);
+        explosion.layout_revealed(&scene, 0.5, &Reconstruction::default());
         explosion.finish();
         let offsets: Vec<_> = (0..scene.parts.len())
             .map(|i| explosion.offset(i))
@@ -290,7 +298,7 @@ fn stages_preserve_systems_then_expand_before_arranging() {
             offsets[2], offsets[3],
             "Individual structures expand after 30%"
         );
-        explosion.layout(&scene, 1.5);
+        explosion.layout_revealed(&scene, 1.5, &Reconstruction::default());
         explosion.finish();
         for (i, expected) in offsets.into_iter().enumerate() {
             assert_eq!(
@@ -302,13 +310,13 @@ fn stages_preserve_systems_then_expand_before_arranging() {
     }
     for boundary in [0.3, 0.6] {
         explosion.set(boundary, 0.0).unwrap();
-        explosion.layout(&scene, 1.0);
+        explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
         explosion.finish();
         let before: Vec<_> = (0..scene.parts.len())
             .map(|i| explosion.offset(i))
             .collect();
         explosion.set(boundary + 0.0001, 0.0).unwrap();
-        explosion.layout(&scene, 1.0);
+        explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
         explosion.finish();
         for (i, offset) in before.into_iter().enumerate() {
             assert!(
@@ -318,11 +326,11 @@ fn stages_preserve_systems_then_expand_before_arranging() {
         }
     }
     explosion.set(1.0, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     explosion.finish();
     let separated = explosion.offset(0);
     explosion.set(0.0, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     assert_eq!(
         explosion.offset(0),
         separated,
@@ -346,7 +354,7 @@ fn packs_structures_without_splitting_materials_and_restores_assembled_positions
     for aspect in [0.5, 1.0, 1.5] {
         let mut explosion = Explosion::new(&scene, groups()).unwrap();
         explosion.set(1.0, 0.0).unwrap();
-        let bounds = explosion.layout(&scene, aspect);
+        let bounds = explosion.layout_revealed(&scene, aspect, &Reconstruction::default());
         explosion.finish();
         assert_eq!(explosion.offset(0), explosion.offset(1));
         let displayed: Vec<_> = [vec![0, 1], vec![2], vec![3]]
@@ -372,22 +380,27 @@ fn packs_structures_without_splitting_materials_and_restores_assembled_positions
             }
         }
         explosion.set(0.0, 1.0).unwrap();
-        explosion.layout(&scene, aspect);
+        explosion.layout_revealed(&scene, aspect, &Reconstruction::default());
         explosion.finish();
         for i in 0..scene.parts.len() {
             assert_eq!(explosion.offset(i), Vec3::ZERO);
         }
         scene.change_visibility(&["b".into()], false).unwrap();
         explosion.set(1.0, 2.0).unwrap();
-        explosion.layout(&scene, aspect);
+        explosion.layout_revealed(&scene, aspect, &Reconstruction::default());
         explosion.finish();
         assert_eq!(explosion.offset(2), Vec3::ZERO);
         scene.set_visibility(&[]).unwrap();
-        let empty = explosion.layout(&scene, aspect);
+        let empty = explosion.layout_revealed(&scene, aspect, &Reconstruction::default());
         assert!(empty.radius().is_finite());
         assert!(
             explosion
-                .overview_camera(&scene, aspect, [0.0, 0.0, 1.0, 1.0])
+                .overview_camera_revealed(
+                    &scene,
+                    aspect,
+                    [0.0, 0.0, 1.0, 1.0],
+                    &Reconstruction::default()
+                )
                 .unwrap()
                 .matrix()
                 .is_finite()
@@ -410,14 +423,14 @@ fn animates_retargets_without_jumping_and_rejects_invalid_input() {
     assert!(Explosion::new(&scene, vec![vec!["a".into(), "a".into()]]).is_err());
     assert!(Explosion::new(&scene, vec![vec!["unknown".into()]]).is_err());
     explosion.set(1.0, 0.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     let (moving, _) = explosion.advance(16.0, scene.bounds.radius()).unwrap();
     assert!(moving && explosion.offset(0) != Vec3::ZERO);
     let displayed = explosion.displayed_amount();
     assert!(displayed > 0.0 && displayed < explosion.amount());
     let previous = explosion.offset(0);
     explosion.set(0.3, 16.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     assert_eq!(explosion.offset(0), previous);
     assert_eq!(explosion.displayed_amount(), displayed);
     assert!(explosion.advance(15.0, scene.bounds.radius()).is_err());
@@ -431,7 +444,7 @@ fn animates_retargets_without_jumping_and_rejects_invalid_input() {
     assert!(!moving);
     assert_eq!(explosion.displayed_amount(), 0.3);
     explosion.set(0.0, 2400.0).unwrap();
-    explosion.layout(&scene, 1.0);
+    explosion.layout_revealed(&scene, 1.0, &Reconstruction::default());
     explosion.advance(2416.0, scene.bounds.radius()).unwrap();
     assert!(explosion.displayed_amount() > 0.0 && explosion.displayed_amount() < 0.3);
     explosion.finish();
@@ -463,11 +476,11 @@ fn inventory_camera_fits_the_available_viewport_and_remains_controllable() {
             }
         }
     }
-    let distance = camera.distance;
+    let distance = camera.distance();
     camera.zoom(1.01).unwrap();
-    assert!((camera.distance / distance - 1.01).abs() < 1e-5);
+    assert!((camera.distance() / distance - 1.01).abs() < 1e-5);
     camera.pan(0.01, 0.01).unwrap();
-    camera.rotate(0.1, 0.1).unwrap();
+    camera.rotate_around(camera.target(), 0.1, 0.1).unwrap();
     assert!(camera.matrix().is_finite());
     assert!(Camera::layout(bounds, 1.0, [0.0, 0.0, 0.0, 1.0]).is_err());
 }

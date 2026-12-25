@@ -4,11 +4,11 @@ import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { useLanguage } from "../i18n";
-import { LineIcon } from "../icons";
-import { shortcutAriaLabel, shortcutLabel, useShortcutBindings } from "../shortcuts";
+import { useLanguage } from "../shared/i18n";
+import { LineIcon } from "../shared/ui/icons";
+import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
 import type { pageAtPath } from "./routes";
-import "./workspace.css";
+import "../shared/ui/workspace.css";
 
 export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   children: ReactNode; page: ReturnType<typeof pageAtPath>; onClick?: MouseEventHandler<HTMLDivElement>;
@@ -20,6 +20,7 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   const windows = tauri && /Windows/.test(navigator.userAgent);
   const { t } = useLanguage();
   useShortcutBindings();
+  const settingsShortcut = shortcutLabels("settings");
   const settingsLink = useRef<HTMLAnchorElement>(null);
   const previousPage = useRef(page);
   const title = t(page === "settings" ? "app.settings" : page ? `module.${page}` : "app.notFound");
@@ -77,21 +78,20 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
       }
     }}>
     <header className="module-header" data-tauri-drag-region={macOS || windows ? "deep" : undefined}>
-      <a className="module-brand" href="/home" aria-label={t("home.brand.label")}>Soma</a>
+      <a className="module-brand" href="/home" draggable={false} aria-label={t("home.brand.label")}>Soma</a>
       <nav className="module-nav" aria-label={t("app.navigation.label")}>
-        <a href="/home" aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
-        <a href="/anatomy" aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
-        <a href="/lessons" aria-current={page === "lessons" ? "page" : undefined}>{t("module.lessons")}</a>
-        <a href="/quiz" aria-current={page === "quiz" ? "page" : undefined}>{t("module.quiz")}</a>
-        <a href="/radiology" aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
+        <a href="/home" draggable={false} aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
+        <a href="/anatomy" draggable={false} aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
+        <a href="/radiology" draggable={false} aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
+        <a href="/study" draggable={false} aria-current={page === "study" ? "page" : undefined}>{t("module.study")}</a>
       </nav>
       <div className="module-preferences">
-        {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates">
+        {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>
           {t("settings.updates.notice")}
         </a>}
-        <a ref={settingsLink} className="module-settings" href="/settings" aria-current={page === "settings" ? "page" : undefined}
-          aria-label={t("app.settings")} aria-keyshortcuts={shortcutAriaLabel("settings")}
-          title={`${t("app.settings")}${shortcutLabel("settings") ? ` (${shortcutLabel("settings")})` : ""}`}>
+        <a ref={settingsLink} className="module-settings" href="/settings" draggable={false} aria-current={page === "settings" ? "page" : undefined}
+          aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
+          title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
           <LineIcon name="cog" size={16} />
         </a>
       </div>

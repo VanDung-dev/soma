@@ -27,6 +27,14 @@ pub struct PreparedModelMetadata {
 
 #[wasm_bindgen]
 impl PreparedModelMetadata {
+    pub fn archive_members(&self) -> Result<JsValue, JsValue> {
+        let prepared = self
+            .data
+            .as_ref()
+            .ok_or_else(|| JsValue::from_str("Model metadata was already consumed"))?;
+        value(&prepared.archive_members())
+    }
+
     pub fn geometry_ids(&self) -> Result<JsValue, JsValue> {
         let prepared = self
             .data
@@ -53,7 +61,7 @@ impl CatalogData {
         value(&self.data.roots())
     }
     pub fn group_count(&self) -> usize {
-        self.data.catalog.groups.len()
+        self.data.group_count()
     }
     pub fn target(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.target(id))

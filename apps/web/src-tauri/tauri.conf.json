@@ -54,8 +54,7 @@
       "signingIdentity": "-",
       "minimumSystemVersion": "15.0",
       "files": {
-        "Resources/lesson-document.icns": "icons/lesson-document.icns",
-        "Resources/quiz-document.icns": "icons/quiz-document.icns"
+        "Resources/study-document.icns": "icons/study-document.icns"
       }
     },
     "windows": {

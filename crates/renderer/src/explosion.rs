@@ -62,10 +62,6 @@ impl Explosion {
         Ok(())
     }
 
-    pub fn layout(&mut self, scene: &Scene, aspect: f32) -> Bounds {
-        self.layout_revealed(scene, aspect, &Reconstruction::default())
-    }
-
     pub fn layout_revealed(
         &mut self,
         scene: &Scene,
@@ -165,15 +161,6 @@ impl Explosion {
             .unwrap_or(scene.bounds)
     }
 
-    pub fn overview_camera(
-        &self,
-        scene: &Scene,
-        aspect: f32,
-        frame: [f32; 4],
-    ) -> Result<Camera, String> {
-        self.overview_camera_revealed(scene, aspect, frame, &Reconstruction::default())
-    }
-
     pub fn overview_camera_revealed(
         &self,
         scene: &Scene,
@@ -218,6 +205,54 @@ impl Explosion {
             )?;
         }
         Ok(camera)
+    }
+
+    pub fn follow_camera(
+        &self,
+        scene: &Scene,
+        reveal: &Reconstruction,
+        original: &Camera,
+        current: &Camera,
+        frame: [f32; 4],
+        targets: &[String],
+    ) -> Result<Option<Camera>, String> {
+        let ids: HashSet<_> = targets.iter().map(String::as_str).collect();
+        let parts = scene.parts.iter().enumerate().filter(|(_, part)| {
+            part.active && part.visible && (ids.is_empty() || ids.contains(part.source_id.as_str()))
+        });
+        let Some(bounds) = parts
+            .clone()
+            .map(|(index, part)| part.bounds.translated(self.offset(index)))
+            .reduce(Bounds::union)
+        else {
+            return Ok(None);
+        };
+        let mut goal = original.clone();
+        goal.match_viewport(current);
+        let aspect = current.aspect();
+        let progress = if matches!(targets, [id] if !id.is_empty() && id == &scene.selected) {
+            1.0
+        } else {
+            let progress = (self.displayed_amount() / 0.3).clamp(0.0, 1.0);
+            progress * progress * (3.0 - 2.0 * progress)
+        };
+        if progress > 0.0 {
+            let mut separated = goal.clone();
+            if ids.is_empty() {
+                separated = self.overview_camera_revealed(scene, aspect, frame, reveal)?;
+            } else {
+                separated.contain(bounds, frame, true)?;
+            }
+            goal.approach(&separated, progress);
+        }
+        if progress < 1.0 {
+            let assembled = parts
+                .map(|(_, part)| part.bounds)
+                .reduce(Bounds::union)
+                .unwrap();
+            goal.shift_target((bounds.center() - assembled.center()) * (1.0 - progress));
+        }
+        Ok(Some(goal))
     }
 
     pub fn advance(&mut self, now: f64, scale: f32) -> Result<(bool, f32), String> {

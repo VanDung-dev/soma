@@ -23,7 +23,7 @@ impl Default for Surface {
 
 pub const MAX_DECODED_GLB_BYTES: u64 = 256 * 1024 * 1024;
 
-pub fn decompress_glb(input: impl Read, mut output: impl Write) -> Result<(), String> {
+fn decompress_glb(input: impl Read, mut output: impl Write) -> Result<(), String> {
     let mut decoder =
         brotli_decompressor::Decompressor::new(input, 4096).take(MAX_DECODED_GLB_BYTES + 1);
     let decoded = io::copy(&mut decoder, &mut output)

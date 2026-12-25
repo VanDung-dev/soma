@@ -150,11 +150,24 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    fn source_archive() -> PathBuf {
+        let catalog: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../content/catalog.json")).unwrap();
+        let archive = catalog["targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find_map(|target| target["model"]["path"].as_str())
+            .unwrap();
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../public")
+            .join(archive)
+    }
+
     #[test]
     fn reuses_members_after_expanding_the_archive_once() {
         let folder = tempfile::tempdir().unwrap();
-        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../public/models/z-anatomy/z-anatomy.tar.br");
+        let source = source_archive();
         let cached = folder.path().join("models");
         let metadata = ensure_member(&source, &cached, "z-anatomy.json").unwrap();
         assert!(metadata.is_file());
@@ -175,8 +188,7 @@ mod tests {
     #[test]
     fn repairs_missing_files_and_same_size_corruption_from_the_archive() {
         let folder = tempfile::tempdir().unwrap();
-        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../public/models/z-anatomy/z-anatomy.tar.br");
+        let source = source_archive();
         let output = folder.path().join("models");
         let member = "skeletal-system.glb";
         let glb = ensure_member(&source, &output, member).unwrap();

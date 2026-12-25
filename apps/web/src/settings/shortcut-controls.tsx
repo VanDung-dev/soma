@@ -1,10 +1,10 @@
 import { useState, type KeyboardEvent } from "react";
-import { cameraControlGroups } from "../viewer/camera-controls";
-import { useLanguage } from "../i18n";
+import { cameraControlGroups } from "../shared/keyboard/camera-controls";
+import { useLanguage } from "../shared/i18n";
 import {
-  appShortcuts, bindingFromEvent, removeShortcut, resetShortcuts, setShortcut, shortcutLabel,
+  appShortcuts, editShortcut, shortcutLabels,
   useShortcutBindings, type AppShortcut, type Shortcut,
-} from "../shortcuts";
+} from "../shared/keyboard/shortcuts";
 
 const appActions = Object.keys(appShortcuts) as AppShortcut[];
 
@@ -20,14 +20,13 @@ export function ShortcutControls() {
     event.stopPropagation();
     if (event.key === "Escape") { setRecording(undefined); return; }
     if (event.repeat || ["Control", "Meta", "Alt", "Shift"].includes(event.key)) return;
-    const binding = bindingFromEvent(event.nativeEvent);
-    const error = binding ? setShortcut(action, binding) : "invalid";
+    const error = editShortcut({ kind: "bind", action, event: event.nativeEvent });
     setStatus(error ?? "saved");
     if (!error) setRecording(undefined);
   };
 
   const row = (action: Shortcut, label: string) => {
-    const key = shortcutLabel(action);
+    const key = shortcutLabels(action).label;
     return <div key={action} className="settings-row shortcut-row">
     <span>{label}</span>
     <button type="button" className="settings-option shortcut-edit" data-shortcut={action} aria-pressed={recording === action}
@@ -39,7 +38,7 @@ export function ShortcutControls() {
     </button>
     <button type="button" className="settings-option shortcut-remove" disabled={!key}
       aria-label={t("shortcuts.removeAction", { name: label })}
-      onClick={() => { removeShortcut(action); setRecording(undefined); setStatus("removed"); }}>
+      onClick={() => { editShortcut({ kind: "remove", action }); setRecording(undefined); setStatus("removed"); }}>
       {t("shortcuts.remove")}
     </button>
   </div>;
@@ -48,7 +47,7 @@ export function ShortcutControls() {
   return <>
     <div className="shortcut-toolbar">
       <p>{t("shortcuts.instructions")}</p>
-      <button type="button" className="settings-option" onClick={() => { resetShortcuts(); setRecording(undefined); setStatus("reset"); }}>
+      <button type="button" className="settings-option" onClick={() => { editShortcut({ kind: "reset" }); setRecording(undefined); setStatus("reset"); }}>
         {t("shortcuts.resetAll")}
       </button>
     </div>

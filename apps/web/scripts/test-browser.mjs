@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { checkAnatomyOverviewResize, checkOrientationPointer } from '../tests/orientation-pointer.mjs';
-import { checkLessons } from '../tests/lessons.browser.mjs';
+import { checkAnatomyOverviewResize, checkOrientationPointer } from '../tests/browser/viewer/orientation-pointer.mjs';
+import { checkLessons } from '../tests/browser/study-reader/lessons.browser.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.BENCHMARK_PLAYWRIGHT_MODULE || 'playwright');
@@ -24,19 +24,19 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/home');
   console.log('checkDesktopUpdates', JSON.stringify(await page.evaluate(async () =>
-    (await import('/tests/desktop-updates.browser.mjs')).checkDesktopUpdates())));
+    (await import('/tests/browser/interface/desktop-updates.browser.mjs')).checkDesktopUpdates())));
   await page.goto('/anatomy');
   await page.waitForSelector('.model-canvas[aria-busy="false"]', { timeout: 60000 });
   console.log('checkAnatomyOverviewResize', JSON.stringify(await checkAnatomyOverviewResize(page)));
-  for (const [file, name] of [['orientation-axes.browser.mjs', 'checkDefaultFrontView'], ['inventory-switch.browser.mjs', 'checkInventorySwitch'], ['visibility-camera.browser.mjs', 'checkExplosionEntry'], ['visibility-camera.browser.mjs', 'checkVisibilityCamera'], ['selection.browser.mjs', 'checkSelectionOutline'], ['selection.browser.mjs', 'checkMarqueeInput'],
-    ['language.browser.mjs', 'checkLanguage'], ['theme.browser.mjs', 'checkTheme'],
-    ['orientation-axes.browser.mjs', 'checkAxesVisibility'],
-    ['orientation-axes.browser.mjs', 'checkOrientationAxes'],
-    ['sidebar.browser.mjs', 'checkSidebar'],
-    ['sidebar.browser.mjs', 'checkSidebarMotion'],
-    ['structure-tree.browser.mjs', 'checkStructureTree'], ['search.browser.mjs', 'checkStructureSearch'],
-    ['viewer-runtime.browser.mjs', 'checkViewerRuntime'], ['assembly.browser.mjs', 'checkRestoration'], ['controls.browser.mjs', 'checkControls'],
-    ['camera-devices.browser.mjs', 'checkCameraDevices'], ['hand-input.browser.mjs', 'checkHandInput']]) {
+  for (const [file, name] of [['browser/viewer/orientation-axes.browser.mjs', 'checkDefaultFrontView'], ['browser/viewer/inventory-switch.browser.mjs', 'checkInventorySwitch'], ['browser/viewer/visibility-camera.browser.mjs', 'checkExplosionEntry'], ['browser/viewer/visibility-camera.browser.mjs', 'checkVisibilityCamera'], ['browser/viewer/selection.browser.mjs', 'checkSelectionOutline'], ['browser/viewer/selection.browser.mjs', 'checkMarqueeInput'],
+    ['browser/interface/language.browser.mjs', 'checkLanguage'], ['browser/interface/theme.browser.mjs', 'checkTheme'],
+    ['browser/viewer/orientation-axes.browser.mjs', 'checkAxesVisibility'],
+    ['browser/viewer/orientation-axes.browser.mjs', 'checkOrientationAxes'],
+    ['browser/catalog/sidebar.browser.mjs', 'checkSidebar'],
+    ['browser/catalog/sidebar.browser.mjs', 'checkSidebarMotion'],
+    ['browser/catalog/structure-tree.browser.mjs', 'checkStructureTree'], ['browser/catalog/search.browser.mjs', 'checkStructureSearch'],
+    ['browser/viewer/viewer-runtime.browser.mjs', 'checkViewerRuntime'], ['browser/viewer/assembly.browser.mjs', 'checkRestoration'], ['browser/viewer/controls.browser.mjs', 'checkControls'],
+    ['browser/camera/camera-devices.browser.mjs', 'checkCameraDevices'], ['browser/camera/hand-input.browser.mjs', 'checkHandInput']]) {
     const result = await page.evaluate(async ({ file, name }) => {
       let timeout;
       try {
@@ -47,9 +47,9 @@ try {
     console.log(name, JSON.stringify(result));
     if (name === 'checkOrientationAxes') console.log('checkOrientationPointer', JSON.stringify(await checkOrientationPointer(page)));
   }
-  await page.goto('/lessons');
+  await page.goto('/study');
   console.log('checkLessonLibrary', JSON.stringify(await page.evaluate(async () =>
-    (await import('/tests/lesson-library.browser.mjs')).checkLessonLibrary())));
+    (await import('/tests/browser/study-reader/lesson-library.browser.mjs')).checkLessonLibrary())));
   await checkLessons(page);
   console.log('checkLessons passed');
   assert.deepEqual(errors, [], 'Browser checks must not raise uncaught errors');
@@ -63,7 +63,7 @@ try {
   blockedPage.on('pageerror', error => errors.push(error.message));
   await blockedPage.goto('/home');
   await blockedPage.waitForSelector('.home-page');
-  for (const [file, name] of [['language.browser.mjs', 'checkLanguage'], ['theme.browser.mjs', 'checkTheme']]) {
+  for (const [file, name] of [['browser/interface/language.browser.mjs', 'checkLanguage'], ['browser/interface/theme.browser.mjs', 'checkTheme']]) {
     console.log(name + ':blocked-storage', JSON.stringify(await blockedPage.evaluate(async ({ file, name }) =>
       (await import('/tests/' + file))[name](), { file, name })));
   }

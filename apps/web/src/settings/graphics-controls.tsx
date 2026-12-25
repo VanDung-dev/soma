@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import { useLanguage } from "../i18n";
-import type { GraphicsSettings } from "../viewer/graphics";
-import { SettingsOptions, SettingsSwitch } from "./controls";
+import { useLanguage } from "../shared/i18n";
+import type { GraphicsSettings } from "../shared/viewer/graphics";
+import { SettingsOptions, SettingsSwitch } from "../shared/ui/controls";
 
 export function GraphicsControls({ id, graphics, onChange, buttons = false }: {
   id: string; graphics: GraphicsSettings; onChange: (settings: GraphicsSettings) => void; buttons?: boolean;

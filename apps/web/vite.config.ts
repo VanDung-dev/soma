@@ -16,13 +16,14 @@ const joditFreePlugins = {
   },
 };
 
-const modelArchivePath = "models/z-anatomy/z-anatomy.tar.br";
+const modelArchivePath = /^\/models\/z-anatomy\/z-anatomy(?:-[0-9a-f]{64})?\.tar\.br$/;
 
 function serveModelArchive(directory: string): Connect.NextHandleFunction {
-  const source = join(directory, modelArchivePath);
   return (request, response, next) => {
-    if (request.url?.split("?", 1)[0] !== `/${modelArchivePath}`
+    const path = request.url?.split("?", 1)[0];
+    if (!path || !modelArchivePath.test(path)
       || (request.method !== "GET" && request.method !== "HEAD")) return next();
+    const source = join(directory, path.slice(1));
     void stat(source).then(async file => {
       if (!file.isFile()) return next();
       response.writeHead(200, {

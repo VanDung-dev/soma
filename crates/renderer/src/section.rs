@@ -15,7 +15,8 @@ pub struct AxialSection {
 }
 
 impl AxialSection {
-    pub fn new(frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(frame: AxialFrame, level: f32, surfaces: &[AxialSurface]) -> Self {
         Self::from_surfaces(frame, level, surfaces.iter().enumerate())
     }
 
@@ -33,7 +34,7 @@ impl AxialSection {
         let [horizontal, vertical, normal] = frame.basis();
         let edges = frame.region_edges();
         let limits = frame.section_limits(level);
-        let tolerance = ((frame.edges[2] - frame.edges[0]) * 0.000005).clamp(1e-7, 5e-6);
+        let tolerance = (frame.plane_width() * 0.000005).clamp(1e-7, 5e-6);
         let inward = frame.view_normal().dot(normal);
         let sample = (level - inward * tolerance * 0.25).clamp(near, far);
         let mut patches = Vec::new();

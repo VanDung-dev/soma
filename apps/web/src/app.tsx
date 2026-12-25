@@ -1,32 +1,29 @@
 import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react";
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import { LanguageProvider, useLanguage } from "./i18n";
+import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
-import { QuizPage } from "./quiz/page";
-import { quizEditId, quizViewId, quizViewPath } from "./quiz/routes";
-import { LessonsPage } from "./lessons/page";
-import { useLessonHostExit } from "./study/exit";
-import type { LessonExitGuard } from "./study/exit";
-import { lessonEditId, lessonViewId, lessonViewPath } from "./lessons/routes";
-import { closeStudyFile, readStudyFile } from "./study/native-file";
-import type { NativeStudyFile, StudyFileRequest } from "./study/native-file";
-import { AnatomyPage } from "./anatomy/page";
-import { RadiologyPage } from "./radiology/page";
-import "./viewer/style.css";
+import { StudyPage } from "./study/page";
+import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
+import { useLessonHostExit } from "./study/shared/workspace/exit";
+import type { LessonExitGuard } from "./study/shared/workspace/exit";
+import { closeStudyFile, readStudyFile } from "./study/shared/storage/native-file";
+import type { OpenStudyFile, StudyFileRequest } from "./study/shared/storage/native-file";
+import { AnatomyPage } from "./models/anatomy/page";
+import { RadiologyPage } from "./models/radiology/page";
+import "./shared/viewer/style.css";
 import { ModuleLayout } from "./pages/module-layout";
 import { pageAtPath } from "./pages/routes";
-import { PageMessage } from "./pages/workspace-layout";
-import { AlertCard } from "./pages/alert-card";
-import { ThemeProvider } from "./theme";
+import { PageMessage } from "./shared/ui/workspace-layout";
+import { AlertCard } from "./shared/ui/alert-card";
+import { ThemeProvider } from "./shared/preferences/theme";
 import { SettingsPage, settingsHref, settingsSectionAt, type SettingsSection } from "./settings/page";
-import { useFontSize } from "./settings/font-size";
+import { useFontSize } from "./shared/preferences/font-size";
 import { useDesktopUpdates } from "./settings/updates";
-import { GraphicsSettingsContext, useGraphicsSettings } from "./pages/use-graphics-settings";
-import { CameraDevicesContext, useCameraDevices } from "./anatomy/camera-devices";
-import { shortcutAction } from "./shortcuts";
+import { GraphicsSettingsContext, useGraphicsSettings } from "./shared/viewer/use-graphics-settings";
+import { CameraDevicesContext, useCameraDevices } from "./shared/camera-devices";
+import { shortcutAction } from "./shared/keyboard/shortcuts";
 
 const pages = { home: HomePage, anatomy: AnatomyPage, radiology: RadiologyPage };
-const editorId = (path: string) => lessonEditId(path) ?? quizEditId(path);
 
 function afterLessonExit(guard: LessonExitGuard | undefined, proceed: () => void) {
   if (guard) void guard.confirmExit().then(allowed => { if (allowed) proceed(); });
@@ -41,10 +38,11 @@ function AppRoute() {
   const settings = page === "settings";
   const desktop = isTauri();
   const { t } = useLanguage();
-  const editId = editorId(path);
-  const [openFile, setOpenFile] = useState<NativeStudyFile>();
+  const studyRoute = studyRouteAtPath(path);
+  const editing = studyRoute?.id !== undefined && studyRoute.editing;
+  const [openFile, setOpenFile] = useState<OpenStudyFile>();
   const [cannotOpenFile, setCannotOpenFile] = useState<string>();
-  const activeFile = openFile?.id === (editId ?? lessonViewId(path) ?? quizViewId(path)) ? openFile : undefined;
+  const activeFile = openFile && studyRoute?.id === openFile.id ? openFile : undefined;
   const lessonExit = useRef<LessonExitGuard>(null);
   const desktopSettingsFrom = useRef("/home");
   const historyPosition = useRef<number>(window.history.state?.somaPosition ?? 0);
@@ -54,10 +52,11 @@ function AppRoute() {
   const updates = useDesktopUpdates(desktop);
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || page === "anatomy");
-  useLessonHostExit(lessonExit, !!editId, desktop);
+  useLessonHostExit(lessonExit, editing, desktop);
 
   function exitGuardFor(next: string) {
-    if (!editId || (pageAtPath(next) === page && editorId(next) === editId)) return;
+    const nextRoute = studyRouteAtPath(next);
+    if (!editing || (nextRoute?.id === studyRoute.id && nextRoute.editing)) return;
     const guard = lessonExit.current;
     if (guard?.needsAttention()) return guard;
   }
@@ -125,7 +124,7 @@ function AppRoute() {
       const previous = openFile;
       setOpenFile(next);
       setCannotOpenFile(undefined);
-      goTo(next.variant === "quiz" ? quizViewPath(next.id) : lessonViewPath(next.id));
+      goTo(studyDocumentPath(next.id));
       opened = true;
       if (previous) void closeStudyFile(previous.id).catch(console.error);
     } catch (error) {
@@ -209,10 +208,8 @@ function AppRoute() {
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
-      : page === "lessons" ? <LessonsPage key={activeFile?.id} editId={editId} viewId={lessonViewId(path)} navigate={goTo} exitRef={lessonExit}
-        file={activeFile?.variant === "lesson" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "lesson" })} />
-      : page === "quiz" ? <QuizPage key={activeFile?.id} editId={editId} viewId={quizViewId(path)} navigate={goTo} exitRef={lessonExit}
-        file={activeFile?.variant === "quiz" ? activeFile : undefined} onFileSaved={file => setOpenFile({ ...file, variant: "quiz" })} />
+      : studyRoute ? <StudyPage key={activeFile?.id} route={studyRoute} navigate={goTo} exitRef={lessonExit}
+        file={activeFile} onFileSaved={setOpenFile} />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
       onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}

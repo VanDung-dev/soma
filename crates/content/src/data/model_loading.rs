@@ -1,5 +1,4 @@
 use super::{CatalogData, Structure, parse_metadata};
-use catalog::Model;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use std::collections::{HashMap, HashSet};
@@ -44,15 +43,24 @@ struct Manifest {
 
 #[derive(Deserialize)]
 struct ManifestModel {
+    #[serde(default)]
+    root_id: Option<String>,
+    #[serde(default)]
+    file: Option<String>,
     source_ids: Vec<String>,
 }
 
 pub struct PreparedModelMetadata {
     ids: Vec<String>,
     parts: Vec<Structure>,
+    archive_members: Vec<(String, Vec<String>)>,
 }
 
 impl PreparedModelMetadata {
+    pub fn archive_members(&self) -> &[(String, Vec<String>)] {
+        &self.archive_members
+    }
+
     pub fn geometry_ids(&self) -> (&[String], Vec<&str>) {
         (
             &self.ids,
@@ -65,17 +73,10 @@ impl PreparedModelMetadata {
 }
 
 impl CatalogData {
-    fn model_roots(&self) -> impl Iterator<Item = (&str, &Model)> {
-        self.catalog
-            .targets
-            .iter()
-            .filter_map(|target| Some((target.id.as_str(), target.model.as_ref()?)))
-    }
-
     pub fn model_metadata_paths(&self) -> Result<Vec<String>, String> {
         let mut seen = HashSet::new();
         let mut paths = Vec::new();
-        for (_, model) in self.model_roots() {
+        for (_, model) in self.hierarchy.model_roots() {
             let path = metadata_path(&model.path)?;
             if seen.insert(path.clone()) {
                 paths.push(path);
@@ -97,7 +98,7 @@ impl CatalogData {
             })
             .collect::<Result<_, _>>()?;
         let mut parts = Vec::new();
-        for (root, model) in self.model_roots() {
+        for (root, model) in self.hierarchy.model_roots() {
             let path = metadata_path(&model.path)?;
             let (json, metadata) = files
                 .get(path.as_str())
@@ -124,7 +125,7 @@ impl CatalogData {
         let mut loaded_count = 0;
         let mut missing = Vec::new();
         let mut explosion_groups = Vec::new();
-        for (id, model) in self.model_roots() {
+        for (id, model) in self.hierarchy.model_roots() {
             let requested = requested_ids.as_ref().is_none_or(|ids| ids.contains(id));
             let loaded = loaded_ids.contains(id);
             if requested {
@@ -175,12 +176,42 @@ impl CatalogData {
         let bundle: ModelBundle<'_> =
             serde_json::from_str(json).map_err(|_| "Invalid model bundle metadata")?;
         let mut parts = Vec::new();
+        let mut archive_members = Vec::new();
         for root in root_ids {
-            let model = self.model(root)?;
-            parts.extend(parse_metadata(
+            let model = self.hierarchy.model(root)?;
+            let parsed = parse_metadata(
                 system_metadata(&bundle.metadata, root)?,
                 &model.structure_ids,
-            )?);
+            )?;
+            if model.path.ends_with(".tar.br") {
+                let mut matching = bundle
+                    .manifest
+                    .models
+                    .iter()
+                    .filter(|entry| entry.root_id.as_ref() == Some(root));
+                let entry = matching.next().ok_or("Missing model archive system")?;
+                let file = entry
+                    .file
+                    .as_deref()
+                    .filter(|file| {
+                        file.ends_with(".glb") && crate::model_archive::is_member_name(file)
+                    })
+                    .ok_or("Invalid model archive member")?;
+                let ids: HashSet<_> = entry.source_ids.iter().map(String::as_str).collect();
+                if matching.next().is_some()
+                    || ids.len() != entry.source_ids.len()
+                    || ids.len() != parsed.len()
+                    || parsed
+                        .iter()
+                        .any(|part| !ids.contains(part.source_id.as_str()))
+                {
+                    return Err(
+                        "Model archive geometry and metadata structure IDs do not match".into(),
+                    );
+                }
+                archive_members.push((file.to_owned(), entry.source_ids.clone()));
+            }
+            parts.extend(parsed);
         }
         let ids = bundle
             .manifest
@@ -188,7 +219,11 @@ impl CatalogData {
             .into_iter()
             .flat_map(|model| model.source_ids)
             .collect();
-        Ok(PreparedModelMetadata { ids, parts })
+        Ok(PreparedModelMetadata {
+            ids,
+            parts,
+            archive_members,
+        })
     }
 
     pub fn ingest_model_metadata(&mut self, prepared: PreparedModelMetadata) {

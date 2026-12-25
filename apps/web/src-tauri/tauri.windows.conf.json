@@ -19,12 +19,10 @@
   },
   "bundle": {
     "fileAssociations": [
-      { "ext": ["somalesson"], "name": "Soma.Lesson", "description": "Soma Lesson" },
-      { "ext": ["somaquiz"], "name": "Soma.Quiz", "description": "Soma Quiz" }
+      { "ext": ["somastudy"], "name": "Soma.Study", "description": "Soma Study" }
     ],
     "resources": {
-      "icons/lesson-document.ico": "study-icons/lesson-document.ico",
-      "icons/quiz-document.ico": "study-icons/quiz-document.ico"
+      "icons/study-document.ico": "study-icons/study-document.ico"
     },
     "windows": { "nsis": { "installerHooks": "installer-assets/study-files.nsh" } }
   }

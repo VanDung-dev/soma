@@ -1,0 +1,3 @@
+.lesson-editor-scene > .lesson-structure-tools .lesson-part-actions { flex-wrap: wrap; justify-content: flex-start; }
+:is(.lesson-author-document, .lesson-step-tab-panel) > .lesson-details-form { flex: 1; min-height: 100px; align-content: start; overflow-y: auto; }
+.lesson-management-actions .lesson-button, .lesson-step-tabs .lesson-button { min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }

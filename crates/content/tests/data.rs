@@ -1,3 +1,4 @@
+use catalog::Catalog;
 use content::data::{
     CatalogData, LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit, SearchRow,
     normalize, parse_metadata,
@@ -6,11 +7,24 @@ use serde_json::json;
 use std::collections::{HashMap, HashSet};
 
 const SOURCE: &str = include_str!("../../../content/catalog.json");
+fn source_catalog() -> &'static Catalog {
+    static SOURCE_CATALOG: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    SOURCE_CATALOG.get_or_init(|| Catalog::from_json(SOURCE).unwrap())
+}
+fn archive_path() -> &'static str {
+    &source_catalog()
+        .targets
+        .iter()
+        .find_map(|target| target.model.as_ref())
+        .unwrap()
+        .path
+}
 fn bundle() -> &'static serde_json::Value {
     static BUNDLE: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
     BUNDLE.get_or_init(|| {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../apps/web/public/models/z-anatomy/z-anatomy.tar.br");
+            .join("../../apps/web/public")
+            .join(archive_path());
         let mut metadata = Vec::new();
         content::model_archive::unpack(std::fs::File::open(path).unwrap(), |name, reader| {
             if name == "z-anatomy.json" {
@@ -47,7 +61,7 @@ fn structure_id<'a>(row: &SearchRow<'a>) -> &'a str {
 
 #[test]
 fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
-    let mut data = CatalogData::from_json(SOURCE).unwrap();
+    let data = CatalogData::from_json(SOURCE).unwrap();
     let ids: Vec<_> = data
         .roots()
         .iter()
@@ -58,8 +72,9 @@ fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
     let initial = data.model_load_plan(Some(&requested), &[]).unwrap();
     let bundle = initial.bundle.unwrap();
     assert_eq!(bundle.root_ids, [ids[0].as_str(), ids[1].as_str()]);
-    assert_eq!(bundle.metadata_path, "models/z-anatomy/z-anatomy.json");
-    assert_eq!(bundle.path, "models/z-anatomy/z-anatomy.tar.br");
+    let path = archive_path();
+    assert_eq!(bundle.metadata_path, path.replace(".tar.br", ".json"));
+    assert_eq!(bundle.path, path);
     assert_eq!(initial.requested_count, 2);
     assert_eq!(initial.loaded_count, 0);
 
@@ -94,8 +109,8 @@ fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
             .is_err()
     );
 
-    let model = data
-        .catalog
+    let mut source = Catalog::from_json(SOURCE).unwrap();
+    let model = source
         .targets
         .iter_mut()
         .find(|root| root.id == ids[1])
@@ -103,7 +118,9 @@ fn model_load_plan_preserves_source_order_and_skips_loaded_geometry() {
         .model
         .as_mut()
         .unwrap();
-    model.sha256 = "different".into();
+    model.path = "models/z-anatomy/other.glb.br".into();
+    model.sha256 = "f".repeat(64);
+    let data = CatalogData::from_json(&serde_json::to_string(&source).unwrap()).unwrap();
     assert_eq!(
         data.model_load_plan(Some(&requested), &[]).unwrap_err(),
         "Model roots must share one bundle"
@@ -154,7 +171,7 @@ fn prepared_model_metadata_leaves_the_catalog_untouched_until_commit() {
 #[test]
 fn editor_metadata_ingest_requires_valid_metadata_for_every_planned_system() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
-    let bundled_path = "models/z-anatomy/z-anatomy.json".to_owned();
+    let bundled_path = archive_path().replace(".tar.br", ".json");
     assert_eq!(
         data.model_metadata_paths().unwrap().as_slice(),
         std::slice::from_ref(&bundled_path)
@@ -182,7 +199,8 @@ fn editor_metadata_ingest_requires_valid_metadata_for_every_planned_system() {
     assert!(data.detail(first_part).is_none());
 
     let legacy_path = "models/z-anatomy/legacy.json".to_owned();
-    data.catalog
+    let mut source = Catalog::from_json(SOURCE).unwrap();
+    source
         .targets
         .iter_mut()
         .find(|target| &target.id == last_root)
@@ -191,6 +209,7 @@ fn editor_metadata_ingest_requires_valid_metadata_for_every_planned_system() {
         .as_mut()
         .unwrap()
         .path = "models/z-anatomy/legacy.glb".into();
+    let mut data = CatalogData::from_json(&serde_json::to_string(&source).unwrap()).unwrap();
     assert_eq!(
         data.model_metadata_paths().unwrap(),
         [bundled_path, legacy_path.clone()]
@@ -211,8 +230,7 @@ fn editor_metadata_ingest_requires_valid_metadata_for_every_planned_system() {
 #[test]
 fn skull_search_returns_the_linked_group_without_midword_noise() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
-    let packages: Vec<_> = data
-        .catalog
+    let packages: Vec<_> = source_catalog()
         .targets
         .iter()
         .filter_map(|target| {
@@ -227,8 +245,7 @@ fn skull_search_returns_the_linked_group_without_midword_noise() {
             .unwrap();
     }
     data.finish("en-US").unwrap();
-    let skull = data
-        .catalog
+    let skull = source_catalog()
         .targets
         .iter()
         .find(|target| target.source_name == "Cranium")
@@ -381,8 +398,7 @@ fn openstax_related_readings_prefer_specific_collections_and_inherit_group_conte
         ("Cranium", "7-2-the-skull"),
         ("Vertebral body", "7-3-the-vertebral-column"),
     ] {
-        let target = data
-            .catalog
+        let target = source_catalog()
             .targets
             .iter()
             .find(|target| target.source_name == name)
@@ -409,8 +425,7 @@ fn openstax_related_readings_prefer_specific_collections_and_inherit_group_conte
 #[test]
 fn source_ties_follow_host_collation_and_invalid_locale_keeps_index() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
-    let root = data
-        .catalog
+    let root = source_catalog()
         .targets
         .iter()
         .find(|t| t.source_name == "1: Skeletal system")
@@ -445,8 +460,7 @@ fn source_ties_follow_host_collation_and_invalid_locale_keeps_index() {
 #[test]
 fn metadata_validation_preserves_all_source_fields_and_is_atomic() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
-    let root = data
-        .catalog
+    let root = source_catalog()
         .targets
         .iter()
         .find(|t| t.source_name == "1: Skeletal system")
@@ -503,8 +517,7 @@ fn metadata_validation_preserves_all_source_fields_and_is_atomic() {
 #[test]
 fn tree_snapshots_keep_display_membership_and_bound_direct_rows() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
-    let root = data
-        .catalog
+    let root = source_catalog()
         .targets
         .iter()
         .find(|t| t.source_name == "1: Skeletal system")
@@ -547,8 +560,7 @@ fn lesson_targets_keep_the_catalog_tree_order_for_each_requested_root() {
         .rev()
         .map(|root| root.id.to_owned())
         .collect();
-    let open: HashSet<_> = data
-        .catalog
+    let open: HashSet<_> = source_catalog()
         .targets
         .iter()
         .map(|target| target.id.clone())

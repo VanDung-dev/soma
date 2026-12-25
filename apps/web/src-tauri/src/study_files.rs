@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn saves_in_place_and_preserves_changes_from_another_process() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("My Lesson.somalesson");
+        let path = dir.path().join("My Lesson.somastudy");
         let before = archive("Original");
         fs::write(&path, &before).unwrap();
         let mut document = Document {

@@ -30,7 +30,7 @@ Web and desktop development share port 5173. Development and production builds c
 
 ## Source layout
 
-The web app lives in `apps/web/src/`. Anatomy and Lessons share `catalog/` and `viewer/`. The lesson editor keeps the details form and cover editing in separate components and shares cover rendering with the library. [Module ownership](ARCHITECTURE.md#ownership) · [Lesson editor](ARCHITECTURE.md#lesson-editor)
+The web app lives in `apps/web/src/`. Anatomy, Radiology and Study are its three main features. Study has a searchable library and one editor and reader. Each lesson can contain sections with content, questions or both. Shared catalog, viewer, UI, and preference logic lives in `shared/`. [Module ownership](ARCHITECTURE.md#ownership) · [Study editor and reader](ARCHITECTURE.md#study-editor-and-reader)
 
 ## Checks
 

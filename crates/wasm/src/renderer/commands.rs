@@ -1,10 +1,11 @@
-use ::renderer::FocusVisibility;
+mod axial;
+
+use ::renderer::{Camera, FocusVisibility, SceneView};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 use super::{
-    AnatomyViewer,
-    camera::SceneView,
+    AnatomyViewer, background_bounds,
     util::{js_error, read},
 };
 
@@ -16,6 +17,15 @@ struct VisibilityUpdate {
 
 #[wasm_bindgen]
 impl AnatomyViewer {
+    pub fn resize(&mut self, width: u32, height: u32) -> Result<(), JsValue> {
+        self.resize_render_targets(width, height, self.shadow_quality)?;
+        self.cancel_camera_transition();
+        self.camera.resize_preserving_pose(width, height);
+        self.relayout_explosion()?;
+        self.center_camera()?;
+        Ok(())
+    }
+
     pub fn change_study_visibility(
         &mut self,
         ids: JsValue,
@@ -158,34 +168,6 @@ impl AnatomyViewer {
         self.exploding
     }
 
-    pub fn can_move_structures(&self) -> bool {
-        !self.exploding || self.explosion.amount() == 0.0
-    }
-
-    pub fn select_for_movement(&mut self, id: &str, selected_only: bool) -> Result<bool, JsValue> {
-        if !id.is_empty() {
-            if selected_only
-                && (self.scene.selected != id
-                    || !self
-                        .scene
-                        .parts
-                        .iter()
-                        .any(|part| part.active && part.visible && part.source_id == id))
-            {
-                return Ok(false);
-            }
-            if !self.can_move_structures() {
-                return Ok(false);
-            }
-            if self.exploding {
-                self.finish_explosion()?;
-                self.set_explode_mode(false)?;
-            }
-            self.select(id)?;
-        }
-        Ok(true)
-    }
-
     pub fn set_study_explosion(
         &mut self,
         amount: f32,
@@ -219,5 +201,239 @@ impl AnatomyViewer {
             self.set_explode_mode(false)?;
         }
         Ok(animating)
+    }
+}
+
+#[wasm_bindgen]
+impl AnatomyViewer {
+    pub fn inspect(&mut self, action: &str, now: Option<f64>) -> Result<(), JsValue> {
+        if now.is_some_and(|time| !time.is_finite() || time < 0.0) {
+            return Err(js_error("Invalid camera transition timestamp"));
+        }
+        if action == "focus-exploded-selection" {
+            return self.focus_exploded_selection(now);
+        }
+        let before = self.camera.clone();
+        self.cancel_camera_transition();
+        self.explosion_camera = None;
+        if action == "reset" {
+            if let Some(camera) = self.axial_cut_camera()? {
+                self.camera = camera;
+            } else if self.exploding && self.explosion.amount() > 0.0 {
+                let aspect = self.camera.aspect() * self.layout_frame[2] / self.layout_frame[3];
+                self.explosion
+                    .layout_revealed(&self.scene, aspect, &self.reconstruction);
+                self.explosion.finish();
+                self.camera = self
+                    .explosion
+                    .overview_camera_revealed(
+                        &self.scene,
+                        self.camera.aspect(),
+                        self.layout_frame,
+                        &self.reconstruction,
+                    )
+                    .map_err(js_error)?;
+            } else {
+                self.explosion.finish();
+                self.camera = Camera::new(self.scene.bounds);
+                self.camera
+                    .resize(self.canvas.width(), self.canvas.height());
+                let ids: std::collections::HashSet<_> = self
+                    .scene
+                    .parts
+                    .iter()
+                    .filter(|part| part.active && part.visible)
+                    .map(|part| part.source_id.clone())
+                    .collect();
+                if let Some(bounds) = self
+                    .axial_bounds()
+                    .or(self.display_bounds(&ids.into_iter().collect::<Vec<_>>())?)
+                {
+                    if self.background_camera.is_some() {
+                        self.camera =
+                            Camera::layout(bounds, self.camera.aspect(), self.layout_frame)
+                                .map_err(js_error)?;
+                    } else {
+                        self.camera
+                            .focus(bounds, self.layout_frame)
+                            .map_err(js_error)?;
+                    }
+                }
+                if let Some((framing, window)) = self.overview_framing.zip(self.overview_window)
+                    && self.separation.is_empty()
+                    && self
+                        .scene
+                        .parts
+                        .iter()
+                        .all(|part| part.active && part.visible)
+                {
+                    self.camera.fit_overview(framing, window);
+                }
+            }
+        } else {
+            let bounds = self.scene.inspect(action).map_err(js_error)?;
+            self.reconstruction
+                .set_visibility(&self.scene.parts, None)
+                .map_err(js_error)?;
+            if let Some(bounds) = bounds {
+                self.relayout_explosion()?;
+                self.explosion.finish();
+                let ids: std::collections::HashSet<_> = if action == "all" {
+                    self.scene
+                        .parts
+                        .iter()
+                        .filter(|p| p.visible)
+                        .map(|p| p.source_id.clone())
+                        .collect()
+                } else {
+                    [self.scene.selected.clone()].into_iter().collect()
+                };
+                self.camera.fit(
+                    self.display_bounds(&ids.into_iter().collect::<Vec<_>>())?
+                        .unwrap_or(bounds),
+                );
+            }
+        }
+        self.center_camera()?;
+        self.transition_camera(before, now);
+        self.shadow_cached.set(false);
+        Ok(())
+    }
+
+    pub fn capture_view(&mut self) -> Result<JsValue, JsValue> {
+        serde_wasm_bindgen::to_value(&self.capture_scene_view()?).map_err(js_error)
+    }
+
+    pub fn apply_scene(
+        &mut self,
+        ids: JsValue,
+        view: Option<JsValue>,
+        now: Option<f64>,
+    ) -> Result<(), JsValue> {
+        let ids: Vec<String> = super::util::read(ids)?;
+        let view: Option<SceneView> = view.map(super::util::read).transpose()?;
+        self.apply_scene_view(&ids, view, now)
+    }
+
+    pub fn focus(
+        &mut self,
+        ids_json: JsValue,
+        left: f32,
+        top: f32,
+        width: f32,
+        height: f32,
+    ) -> Result<(), JsValue> {
+        let ids: Vec<String> = super::util::read(ids_json)?;
+        self.focus_ids(&ids, [left, top, width, height])
+    }
+}
+
+impl AnatomyViewer {
+    pub(super) fn capture_scene_view(&mut self) -> Result<SceneView, JsValue> {
+        self.finish_explosion()?;
+        self.finish_camera_transition();
+        Ok(SceneView {
+            camera: self.camera.pose(),
+            explosion: self.explosion.amount() * 100.0,
+        })
+    }
+
+    pub(super) fn apply_scene_view(
+        &mut self,
+        ids: &[String],
+        view: Option<SceneView>,
+        now: Option<f64>,
+    ) -> Result<(), JsValue> {
+        if now.is_some_and(|time| !time.is_finite() || time < 0.0) {
+            return Err(js_error("Invalid scene timestamp"));
+        }
+        if let Some(view) = &view {
+            view.validate().map_err(js_error)?;
+        }
+        self.scene.set_visibility(ids).map_err(js_error)?;
+        let before = self.camera.clone();
+        let previous_explosion = self.explosion.displayed_amount();
+        self.clear_selection();
+        self.view_center = None;
+        self.uncentered_camera = None;
+        self.restore_structure("", None)?;
+        self.set_explode_mode(false)?;
+        self.reconstruction
+            .set_visibility(&self.scene.parts, None)
+            .map_err(js_error)?;
+        self.camera = Camera::new(self.scene.bounds);
+        self.camera
+            .resize(self.canvas.width(), self.canvas.height());
+        self.camera.reframe(self.layout_frame).map_err(js_error)?;
+        if !ids.is_empty() {
+            self.focus_ids(ids, self.layout_frame)?;
+        }
+        let amount = view.as_ref().map_or(0.0, |view| view.explosion / 100.0);
+        if amount > 0.0 {
+            self.set_explode_mode(true)?;
+            self.set_explode(amount, now.unwrap_or(0.0), false, Some(true), None)?;
+        }
+        self.stop_explosion_follow();
+        if let Some(view) = &view {
+            self.camera.apply_pose(&view.camera).map_err(js_error)?;
+        }
+        if let Some(now) = now
+            && (amount > 0.0 || previous_explosion > 0.0)
+        {
+            self.set_explode_mode(true)?;
+            self.set_explode(previous_explosion, now, false, Some(false), None)?;
+            self.set_explode(amount, now, true, Some(false), None)?;
+        }
+        if let Some(camera) = &mut self.background_camera {
+            let mut reset = Camera::new(background_bounds());
+            reset.match_viewport(camera);
+            *camera = reset;
+        }
+        self.transition_camera(before, now);
+        self.shadow_cached.set(false);
+        Ok(())
+    }
+
+    pub(super) fn focus_with_transition(
+        &mut self,
+        ids: &[String],
+        frame: [f32; 4],
+        now: Option<f64>,
+    ) -> Result<(), JsValue> {
+        if let Some(now) = now {
+            if !now.is_finite() || now < 0.0 {
+                return Err(js_error("Invalid focus timestamp"));
+            }
+            let before = self.camera.clone();
+            self.focus_ids(ids, frame)?;
+            self.transition_camera(before, Some(now));
+            Ok(())
+        } else {
+            self.focus_ids(ids, frame)
+        }
+    }
+
+    fn focus_ids(&mut self, ids: &[String], frame: [f32; 4]) -> Result<(), JsValue> {
+        self.scene.bounds_for(ids).map_err(js_error)?;
+        Camera::layout(self.scene.bounds, self.camera.aspect(), frame).map_err(js_error)?;
+        self.scene.change_visibility(ids, true).map_err(js_error)?;
+        self.reconstruction
+            .set_visibility(&self.scene.parts, None)
+            .map_err(js_error)?;
+        self.cancel_camera_transition();
+        self.explosion_camera = None;
+        self.relayout_explosion()?;
+        self.explosion.finish();
+        if let Some(bounds) = self.display_bounds(ids)? {
+            if self.exploding && self.explosion.amount() == 1.0 {
+                self.camera =
+                    Camera::layout(bounds, self.camera.aspect(), frame).map_err(js_error)?;
+            } else {
+                self.camera.focus(bounds, frame).map_err(js_error)?;
+            }
+            self.shadow_cached.set(false);
+        }
+        self.center_camera()?;
+        Ok(())
     }
 }
