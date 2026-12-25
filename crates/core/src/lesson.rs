@@ -508,12 +508,9 @@ pub fn validate(lesson: &Value, draft: bool) -> Result<(), ValidationError> {
             || !ids.insert(step["id"].as_str().unwrap())
             || !localized(&step["title"], !draft)
             || !localized(&step["instruction"], !draft && mode != "questions")
-            || step.get("mode").is_some_and(|mode| {
-                !matches!(
-                    mode.as_str(),
-                    Some("content" | "questions")
-                )
-            })
+            || step
+                .get("mode")
+                .is_some_and(|mode| !matches!(mode.as_str(), Some("content" | "questions")))
             || step
                 .get("showModel")
                 .is_some_and(|value| !value.is_boolean())
