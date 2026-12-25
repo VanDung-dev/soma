@@ -18,7 +18,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: Existing version tag to build, e.g. v0.1.0-dev3 (optional when running from a tag)
+        description: Existing version tag to build, e.g. v0.1.0-dev4 (optional when running from a tag)
         required: false
         type: string
 
