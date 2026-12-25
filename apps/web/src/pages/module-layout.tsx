@@ -78,18 +78,18 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
       }
     }}>
     <header className="module-header" data-tauri-drag-region={macOS || windows ? "deep" : undefined}>
-      <a className="module-brand" href="/home" aria-label={t("home.brand.label")}>Soma</a>
+      <a className="module-brand" href="/home" draggable={false} aria-label={t("home.brand.label")}>Soma</a>
       <nav className="module-nav" aria-label={t("app.navigation.label")}>
-        <a href="/home" aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
-        <a href="/anatomy" aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
-        <a href="/radiology" aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
-        <a href="/study" aria-current={page === "study" ? "page" : undefined}>{t("module.study")}</a>
+        <a href="/home" draggable={false} aria-current={page === "home" ? "page" : undefined}>{t("module.home")}</a>
+        <a href="/anatomy" draggable={false} aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
+        <a href="/radiology" draggable={false} aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
+        <a href="/study" draggable={false} aria-current={page === "study" ? "page" : undefined}>{t("module.study")}</a>
       </nav>
       <div className="module-preferences">
-        {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates">
+        {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>
           {t("settings.updates.notice")}
         </a>}
-        <a ref={settingsLink} className="module-settings" href="/settings" aria-current={page === "settings" ? "page" : undefined}
+        <a ref={settingsLink} className="module-settings" href="/settings" draggable={false} aria-current={page === "settings" ? "page" : undefined}
           aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
           title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
           <LineIcon name="cog" size={16} />
