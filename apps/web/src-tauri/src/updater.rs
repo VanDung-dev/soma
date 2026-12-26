@@ -1,6 +1,8 @@
 use crate::{
     settings,
-    update_releases::{Availability, Candidate, MANIFEST, availability, latest_release},
+    update_releases::{
+        Availability, Candidate, MANIFEST, availability, latest_release, localized_notes,
+    },
 };
 use reqwest::{Client, Url};
 use serde::Serialize;
@@ -144,6 +146,7 @@ pub async fn check_for_update(
     app: AppHandle,
     state: State<'_, UpdateState>,
     on_startup: bool,
+    language: String,
 ) -> Result<Option<UpdateResult>, String> {
     let mut pending = state
         .pending
@@ -171,7 +174,7 @@ pub async fn check_for_update(
     }
     let result = UpdateResult::Available {
         version: candidate.version.to_string(),
-        notes: candidate.notes,
+        notes: localized_notes(candidate.notes.as_deref(), &language),
     };
     if !can_install {
         return Ok(Some(result));

@@ -71,6 +71,7 @@ function ReleaseNotes({ notes }: { notes: string }) {
 }
 
 export function useDesktopUpdates(desktop: boolean) {
+  const { language } = useLanguage();
   const [settings, setSettings] = useState<UpdateSettings>();
   const [result, setResult] = useState<CheckResult>();
   const [activity, setActivity] = useState<"loading" | "checking">();
@@ -116,7 +117,7 @@ export function useDesktopUpdates(desktop: boolean) {
     setError(undefined);
     setActivity("checking");
     try {
-      setResult((await invoke<CheckResult | null>("check_for_update", { onStartup })) ?? undefined);
+      setResult((await invoke<CheckResult | null>("check_for_update", { onStartup, language })) ?? undefined);
     } catch {
       setResult(undefined);
       setError("checkError");
@@ -131,7 +132,7 @@ export function useDesktopUpdates(desktop: boolean) {
 export function UpdateControls({ updates }: {
   updates: ReturnType<typeof useDesktopUpdates>;
 }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { settings, result, saving, error, load, check, setPreferences } = updates;
   const [installActivity, setInstallActivity] = useState<InstallActivity>();
   const [installFailed, setInstallFailed] = useState(false);
@@ -179,6 +180,7 @@ export function UpdateControls({ updates }: {
     : error === "checkError" ? t("settings.updates.checkError")
     : result && "version" in result ? t(`settings.updates.${result.status}`, { version: result.version })
     : t("settings.updates.current");
+  const releaseNotes = available?.notes?.trim();
   const message = activity === "downloading" && progress !== undefined
     ? t("settings.updates.progress", { progress })
     : activity && !checking ? t(`settings.updates.${activity}`)
@@ -221,8 +223,8 @@ export function UpdateControls({ updates }: {
       variant={checking ? "pending" : upToDate ? "success" : "alert"}
       details={!checking && available && <>
         <div className="update-release-content">
-          {available.notes?.trim()
-            ? <ReleaseNotes notes={available.notes.trim()} />
+          {releaseNotes
+            ? <ReleaseNotes notes={releaseNotes} />
             : <p>{t("settings.updates.noReleaseNotes")}</p>}
         </div>
       </>}
