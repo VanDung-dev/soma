@@ -41,7 +41,6 @@ async function openArchive(bundle: ModelArchive, download: () => Promise<Respons
       }
     } catch {}
     const response = await download();
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const files = await archiveFiles(await response.arrayBuffer());
     if (cache) {
       try {

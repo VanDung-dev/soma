@@ -4,7 +4,7 @@ import type { SceneView } from "../../shared/viewer/contracts";
 
 export const LESSON_STORAGE_PREFIX = "soma.lesson-v1:";
 
-export type LessonText = { vi: string; en: string; html?: ("vi" | "en")[] };
+export type LessonText = { vi: string; en: string; html?: Language[] };
 export const emptyLessonText: LessonText = { vi: "", en: "" };
 export type LessonMode = "content" | "questions";
 export type ModelTagPosition = { x: number; y: number };
@@ -52,7 +52,7 @@ export type Lesson = {
   scene?: LessonScene;
   sceneRef?: string;
   steps: LessonStep[];
-  languages?: ("vi" | "en")[];
+  languages?: Language[];
 };
 
 export function nextLessonRevision(version: number, previous: Lesson | undefined, now: number): Pick<Lesson, "version" | "createdAt" | "updatedAt"> {
@@ -83,7 +83,7 @@ export function lessonText(value: LessonText, language: Language, fallback = tru
   return value[lessonTextLanguage(value, language, fallback)].trim();
 }
 
-export function lessonLanguageTag(lesson: Lesson): "vi" | "en" | "vi/en" {
+export function lessonLanguageTag(lesson: Lesson): Language | "vi/en" {
   const first = lesson.languages?.[0];
   if (first && lesson.languages?.length === 1) {
     return first;

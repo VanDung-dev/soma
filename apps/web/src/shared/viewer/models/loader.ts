@@ -41,7 +41,6 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
     async function prepareMetadata() {
       const source = archived ? await archiveMember("z-anatomy.json")
         : await fetchModelAsset(bundle.metadataPath, { signal: downloadAbort.signal, cache: "no-cache" });
-      if (source instanceof Response && !source.ok) throw new Error(`HTTP ${source.status}`);
       const json = await source.text();
       signal.throwIfAborted();
       return catalog.prepareModelMetadata(bundle.rootIds, json);
@@ -104,7 +103,6 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
       let downloaded: Blob | undefined;
       if (!result) {
         const response = await fetchModelAsset(bundle.path, { signal: downloadAbort.signal, cache: "no-cache" });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         if (cache) downloaded = await response.blob();
         const bytes = await (downloaded ?? response).arrayBuffer();
         signal.throwIfAborted();

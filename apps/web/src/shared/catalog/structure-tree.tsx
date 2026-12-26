@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Catalog, FolderView } from "./types";
+import type { AnatomyNames, Catalog, FolderView } from "./types";
 import { useLanguage } from "../i18n";
-import { LineIcon } from "../ui/icons";
+import { CheckboxIcon, LineIcon } from "../ui/icons";
 import "./structure.css";
 
 interface TreeSearch {
@@ -42,7 +42,7 @@ function VisibilityCheckbox({ count, total, label, disabled, onChange }: {
     <input ref={ref} type="checkbox" aria-label={t("tree.showStructure", { name: label })} checked={checked}
       disabled={disabled || !total} onClick={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}
       onChange={event => onChange(event.target.checked)} />
-    <span className="checkbox-icon visibility-checkbox-icon" aria-hidden="true"><LineIcon name={checked ? "square-to-confirm-square-twotone-transition" : "confirm-square-twotone-to-square-transition"} size={24} /></span>
+    <CheckboxIcon checked={checked} />
   </label>;
 }
 
@@ -107,7 +107,7 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
   revealId?: string;
   revealTarget?: string;
 }) {
-  const { language, t } = useLanguage();
+  const { language, otherLanguage, t } = useLanguage();
   const { target } = folder;
   const { search } = props;
   const opened = open.includes(target.id);
@@ -121,9 +121,17 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
     observer.observe(more.current);
     return () => observer.disconnect();
   }, [folder.more, folder.limit, folder.total, target.id, grow, searching]);
-  const otherLanguage = language === "vi" ? "en" : "vi";
-  const title = target.names[language], otherName = target.names[otherLanguage];
+  const title = target.names[language];
   const highlight = search?.highlight;
+  function renderNames(names: AnatomyNames) {
+    const primary = names[language];
+    const secondary = names[otherLanguage];
+    return <>
+      {highlight?.(primary) ?? primary}
+      {secondary !== primary && <small lang={otherLanguage}>{highlight?.(secondary) ?? secondary}</small>}
+    </>;
+  }
+
   const current = props.targetId === target.id;
   const children = search ? folder.children.filter(child => search.folders.has(child.target.id)) : folder.children;
   const structures = search ? folder.structures.filter(part => search.structures.get(part.source_id) === target.id) : folder.structures;
@@ -141,16 +149,16 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
         data-search-best={search?.bestId === target.id || undefined}
         aria-keyshortcuts={target.count ? "Shift+Enter" : undefined} title={target.count ? t("tree.focusHint", { name: title }) : undefined}
         onKeyDown={event => { if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); focusFolder(); } }}>
-        {highlight?.(title) ?? title}{otherName !== title && <small lang={otherLanguage}>{highlight?.(otherName) ?? otherName}</small>}
+        {renderNames(target.names)}
       </button>
       <small className="tree-count">{target.count ? <><span>{target.count}</span>{" "}<span>{t(language === "en" && target.count === 1 ? "tree.structureCount.one" : "tree.structureCount.other")}</span></> : t("tree.noModel")}</small>
     </div>
     {opened && <ul>
       {children.map(child => <Folder key={child.target.id} folder={child} props={props} open={open} grow={grow} toggle={toggle} revealRow={revealRow} revealId={revealId} revealTarget={revealTarget} />)}
       {structures.map((part, index) => {
-        const id = part.source_id, title = part.names[language], otherName = part.names[otherLanguage];
+        const id = part.source_id, title = part.names[language];
         const current = props.selected === id;
-        const latin = part.latin !== title && part.latin !== otherName ? highlight?.(part.latin) : undefined;
+        const latin = part.latin !== title && part.latin !== part.names[otherLanguage] ? highlight?.(part.latin) : undefined;
         return <li key={id} ref={revealId === id && target.id === revealTarget ? revealRow : undefined}
           className={`tree-row part-row${current ? " is-selected" : ""}`} data-structure-id={id}
           onDoubleClick={() => { if (!props.disabled) props.onFocus([id]); }}>
@@ -164,7 +172,8 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
               if (searching) return;
               if (index >= folder.limit - 10 && folder.more) grow(target.id, Math.min(folder.limit + 40, folder.total));
               if (event.currentTarget.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard") props.onSelect(id);
-            }}>{highlight?.(title) ?? title}{otherName !== title && <small lang={otherLanguage}>{highlight?.(otherName) ?? otherName}</small>}
+            }}>
+            {renderNames(part.names)}
             {latin && <small lang="la">{latin}</small>}</button>
         </li>;
       })}

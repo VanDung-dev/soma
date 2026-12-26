@@ -209,10 +209,24 @@ export async function checkModuleLayout() {
     }
   } else if (name === 'radiology') {
     const workspace = space.querySelector('.radiology-workspace');
-    assert(workspace?.querySelector('h1')?.getAttribute('aria-label') === 'Lát cắt ngang · Đầu' && !space.querySelector('.radiology-library'), 'Open the head scan region directly');
+    const title = workspace.querySelector('.app-menu-title');
+    assert(title.textContent === 'Không gian chẩn đoán hình ảnh' && !title.querySelector('button'), 'Show the fixed diagnostic imaging workspace title');
+    assert(workspace.querySelector('.app-menu-history [aria-controls="radiology-regions-panel"]')
+      && workspace.querySelector('.app-menu-actions [aria-controls="radiology-scan-panel"]'), 'Place the panel toggles on either side of the title');
     const scanPanel = workspace.querySelector('#radiology-scan-panel');
     const regionsPanel = workspace.querySelector('#radiology-regions-panel');
-    const toolsPanel = workspace.querySelector('.model-hud .radiology-scan-tools');
+    const toolsPanel = scanPanel.querySelector('.radiology-scan-tools');
+    const regionSelect = regionsPanel.querySelector('#radiology-region');
+    const plane = workspace.querySelector('.radiology-focus-frame #radiology-plane');
+    const technique = scanPanel.querySelector('#radiology-technique');
+    assert(!technique.querySelector('.graphics-options-label') && !regionSelect.querySelector('.graphics-options-label'), 'Keep technique and region controls free of visible group labels');
+    assert(technique.querySelector('[role="group"]').getAttribute('aria-label') === 'Kỹ thuật'
+      && regionSelect.querySelector('[role="group"]').getAttribute('aria-label') === 'Vùng khảo sát', 'Keep accessible names on unlabeled controls');
+    assert(technique.querySelector('[data-value="radiograph"]').textContent === 'X-quang', 'Show the localized X-ray option');
+    assert(plane.getAttribute('aria-label') === 'Kiểu lát cắt và hướng nhìn'
+      && [...plane.querySelectorAll('.graphics-options button')].map(option => option.textContent).join(',') === 'Lát ngang,Lát trán,Lát dọc'
+      && plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn Từ phía đầu'
+      && plane.querySelector('.radiology-reverse-direction').textContent === 'Đổi hướng', 'Show three slice types and the current viewing direction');
     const range = workspace.querySelector('.radiology-position input[type="range"]');
     const image = workspace.querySelector('.radiology-scan canvas');
     assert(range && image && !workspace.querySelector('.radiology-scan img'), 'Use a horizontal range with live simulated images');
@@ -258,12 +272,14 @@ export async function checkModuleLayout() {
       assert(regionsPanel.contains(list) && search.getBoundingClientRect().bottom <= list.getBoundingClientRect().top, 'Place structure search above the list');
       assert(regionsBounds.right <= frameBounds.left && frameBounds.right <= scanBounds.left, 'Reserve the center between the two panels for the model');
       const workspaceWidth = workspace.getBoundingClientRect().width;
-      assert(Math.abs(regionsBounds.width - Math.max(250, workspaceWidth * 0.1953125)) <= 1, 'Scale the custom Radiology structures panel from 250px');
+      assert(Math.abs(regionsBounds.width - Math.max(250, workspaceWidth * 0.224)) <= 1, 'Allow room for the three-column region selector');
       assert(Math.abs(scanBounds.width - workspaceWidth * 0.46875) <= 2, 'Allocate twice the shared panel width to the scan');
-      assert(!scanPanel.contains(toolsPanel) && workspace.querySelector('.radiology-focus-frame .model-hud').contains(toolsPanel), 'Keep scan controls in the model HUD');
+      const toolsBounds = toolsPanel.getBoundingClientRect();
+      assert(image.getBoundingClientRect().bottom <= toolsBounds.top && toolsBounds.bottom <= scanBounds.bottom, 'Place the scan controls below the image inside the scan panel');
       assert(Math.abs(image.getBoundingClientRect().width - image.getBoundingClientRect().height) < 1, 'Keep the scan image square');
       const position = range.closest('.radiology-position').getBoundingClientRect();
-      assert(position.left >= frameBounds.left && position.right <= frameBounds.right && Math.abs(position.bottom - frameBounds.bottom) < 1, 'Place the slice position at the bottom of the model viewport');
+      const controls = plane.closest('.radiology-hud-controls').getBoundingClientRect();
+      assert(position.left >= frameBounds.left && position.right <= frameBounds.right && Math.abs(controls.bottom - frameBounds.bottom) < 1, 'Place the slice controls at the bottom of the model viewport');
     }
     const listTop = list.getBoundingClientRect().top;
     const scanHeight = scanPanel.getBoundingClientRect().height;
@@ -292,44 +308,40 @@ export async function checkModuleLayout() {
     assert(scanPanel.hidden && document.activeElement === toggle, 'Close the scan panel and return focus to its toggle');
     flushSync(() => toggle.click());
     assert(!scanPanel.hidden && range.value === '60', 'Reopen the scan panel with the current position');
-    const regionSelect = workspace.querySelector('#radiology-region');
+    const selectedOption = control => control.querySelector('button[aria-pressed="true"]')?.dataset.value;
     const selectOption = (control, value) => {
-      flushSync(() => control.click());
-      const option = document.querySelector(`#${control.id}-menu [data-value="${value}"]`);
+      const option = control.querySelector(`button[data-value="${value}"]`);
       assert(option, 'Offer the chosen scan option');
       flushSync(() => option.click());
-      assert(control.dataset.value === value, 'Select the chosen scan option');
+      assert(selectedOption(control) === value, 'Select the chosen scan option');
     };
-    flushSync(() => regionSelect.click());
-    assert([...document.querySelectorAll('#radiology-region-menu [role="option"]')].map(option => option.dataset.value).join(',') === 'head,neck,thorax,abdomen,pelvis,right-upper-limb,left-upper-limb,right-lower-limb,left-lower-limb', 'Offer the nine spatial scan regions without isolated organs');
-    flushSync(() => regionSelect.click());
+    assert([...regionSelect.querySelectorAll('button')].map(option => option.dataset.value).join(',') === 'head,neck,thorax,abdomen,pelvis,right-upper-limb,left-upper-limb,right-lower-limb,left-lower-limb', 'Offer the nine spatial scan regions without isolated organs');
     assert(!toolsPanel.querySelector('input[type="search"]'), 'Keep the scan controls independent from the anatomy catalog');
     const selectRegion = id => {
+      if (regionsPanel.hidden) flushSync(() => workspace.querySelector('[aria-controls="radiology-regions-panel"]').click());
       selectOption(regionSelect, id);
-      assert(scanPanel.querySelector('canvas') === image && workspace.querySelector('.model-canvas') === model && !range.disabled, 'Recut the resident body without replacing the scan canvas or viewer');
+      assert(!scanPanel.hidden && scanPanel.querySelector('canvas') === image && workspace.querySelector('.model-canvas') === model && !range.disabled, 'Show the new region on the same scan canvas and viewer');
     };
     selectRegion('thorax');
-    assert(workspace.querySelector('h1').getAttribute('aria-label').includes('Ngực') && range.value === '50' && !clip.checked && focus.disabled, 'Move to the chest field of view');
+    assert(title.textContent === 'Không gian chẩn đoán hình ảnh' && range.value === '50' && !clip.checked && focus.disabled, 'Move to the chest field of view without changing the workspace title');
     assert(list.textContent.includes('Left ventricle') && list.textContent.includes('lung') && list.textContent.includes('rib'), 'Include the heart, lungs and skeletal structures in the same thoracic slice');
     selectRegion('head');
-    assert(workspace.querySelector('h1').getAttribute('aria-label') === 'Lát cắt ngang · Đầu' && image.toDataURL() === pixels, 'Return to the original head field of view');
-    const plane = workspace.querySelector('.app-menu-title #radiology-plane');
-    const technique = workspace.querySelector('.app-menu-title #radiology-technique');
+    assert(title.textContent === 'Không gian chẩn đoán hình ảnh' && image.toDataURL() === pixels, 'Return to the original head field of view');
     const currentImage = scanPanel.querySelector('canvas');
-    flushSync(() => plane.click());
-    assert([...document.querySelectorAll('#radiology-plane-menu [role="option"]')].map(option => option.dataset.value).join(',') === 'axial,axial-inferior,coronal,coronal-posterior,sagittal,sagittal-right', 'Keep every paired anatomical direction selectable');
-    flushSync(() => plane.click());
+    assert([...plane.querySelectorAll('.graphics-options button')].map(option => option.dataset.value).join(',') === 'axial,coronal,sagittal', 'Offer only the three slice types');
     const axialImage = currentImage.toDataURL();
-    selectOption(plane, 'axial-inferior');
+    const reverseDirection = () => flushSync(() => plane.querySelector('.radiology-reverse-direction').click());
+    reverseDirection();
     assert(currentImage.toDataURL() !== axialImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Phải', 'Render the reverse axial view from inferior with matching side labels');
     selectOption(plane, 'coronal');
     const coronalImage = currentImage.toDataURL();
     assert(coronalImage !== axialImage && !workspace.querySelector('.radiology-position .viewer-range-endpoints'), 'Render the coronal section without endpoint labels');
-    selectOption(plane, 'coronal-posterior');
+    assert(plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn Từ phía trước', 'Start each slice type at its default direction');
+    reverseDirection();
     assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trái', 'Render the reverse coronal view from posterior with matching side labels');
     selectOption(plane, 'sagittal');
     assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trước', 'Render sagittal sections in their anatomical orientation');
-    selectOption(plane, 'sagittal-right');
+    reverseDirection();
     assert(currentImage.toDataURL() !== axialImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Sau', 'Render the reverse sagittal view from the right with matching side labels');
     selectOption(plane, 'axial');
     assert(currentImage.toDataURL() === axialImage, 'Recover the original axial section');

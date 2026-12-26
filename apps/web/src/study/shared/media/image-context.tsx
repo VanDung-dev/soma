@@ -60,17 +60,22 @@ export function LessonImageProvider({ lesson, children, fileImages }: {
     pathsByUrl.current = currentPaths;
     const currentBlobs: LessonImages = new Map();
     blobs.current = currentBlobs;
+    function registerImage(path: string, blob: Blob) {
+      currentBlobs.set(path, blob);
+      const existing = current.get(path);
+      if (existing) return existing;
+      const url = URL.createObjectURL(blob);
+      current.set(path, url);
+      currentPaths.set(url, path);
+      return url;
+    }
+
     setReady(false); setFailed(false);
     void (async () => {
       const paths = lessonImagePaths(lesson);
       const images = fileImages ?? (paths.size ? await loadLessonImages(lesson.id, paths) : new Map<string, Blob>());
       if (!active) return;
-      for (const [path, blob] of images) {
-        currentBlobs.set(path, blob);
-        const url = URL.createObjectURL(blob);
-        current.set(path, url);
-        currentPaths.set(url, path);
-      }
+      for (const [path, blob] of images) registerImage(path, blob);
       add.current = async (blob, onProgress) => {
         onProgress?.("preparing");
         const image = await readLessonImage(blob, onProgress);
@@ -78,13 +83,7 @@ export function LessonImageProvider({ lesson, children, fileImages }: {
         onProgress?.("saving");
         const stored = new Map(currentBlobs).set(image.path, image.blob);
         checkImageCollection(stored);
-        currentBlobs.set(image.path, image.blob);
-        const existing = current.get(image.path);
-        if (existing) return existing;
-        const url = URL.createObjectURL(image.blob);
-        current.set(image.path, url);
-        currentPaths.set(url, image.path);
-        return url;
+        return registerImage(image.path, image.blob);
       };
       setReady(true);
     })().catch(error => { if (active) { console.error("Lesson images failed", error); setFailed(true); } });

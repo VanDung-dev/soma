@@ -1,14 +1,18 @@
 import type { Language, MessageKey, MessageValues } from "../../../shared/i18n";
 import { translateMessage } from "../../../shared/i18n";
 import type { LessonQuestion } from "../../shared/contract";
-import { lessonQuestionDisplay, newLessonId, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../../shared/contract";
+import { emptyLessonText, lessonQuestionDisplay, newLessonId, removeLessonChoice, selectLessonAnswer, updateLessonAnswerIds } from "../../shared/contract";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { useLessonConfirm } from "../../shared/workspace/confirm";
 import type { SceneView } from "../../../shared/viewer/contracts";
 
+function newLessonChoice() {
+  return { id: newLessonId(), text: { ...emptyLessonText } };
+}
+
 function newLessonQuestion(): LessonQuestion {
-  return { id: newLessonId(), prompt: { vi: "", en: "" }, explanation: { vi: "", en: "" }, answerId: "",
-    choices: Array.from({ length: 2 }, () => ({ id: newLessonId(), text: { vi: "", en: "" } })) };
+  return { id: newLessonId(), prompt: { ...emptyLessonText }, explanation: { ...emptyLessonText }, answerId: "",
+    choices: [newLessonChoice(), newLessonChoice()] };
 }
 
 export function LessonQuestionEditor({ questions, locale, onChange, label, captureView }: {
@@ -50,7 +54,7 @@ export function LessonQuestionEditor({ questions, locale, onChange, label, captu
           </div>)}
         </fieldset>
         <button className="lesson-button" onClick={() => update({ ...question,
-          choices: [...question.choices, { id: newLessonId(), text: { vi: "", en: "" } }] })}>{t("lessons.addAnswer")}</button>
+          choices: [...question.choices, newLessonChoice()] })}>{t("lessons.addAnswer")}</button>
         <label className="quiz-question-explanation">{t("lessons.explanation")}
           <textarea value={question.explanation[locale]} lang={locale} onChange={event => update({ ...question,
             explanation: { ...question.explanation, [locale]: event.target.value } })} />

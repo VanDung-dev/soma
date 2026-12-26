@@ -156,8 +156,6 @@ dialog .lesson-cover-modal-header h2 {
 }
 .lesson-cover-modal-image-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-:is(.lesson-cover-actions, .lesson-cover-modal-footer, .lesson-cover-modal-image-actions) .lesson-button { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; height: 28px; padding: 3px 10px; border-radius: var(--inner-radius); font-size: 12px; white-space: nowrap; }
-
 .lesson-details-cover .lesson-cover-dropzone { display: grid; place-items: center; min-width: 0; padding: 0; border: 0; box-shadow: inset 0 0 0 1px var(--line-strong); }
 .lesson-cover-dropzone:not(:disabled):hover { background: var(--control-hover); }
 .lesson-cover-dropzone:is(:focus-visible, [data-dragging]) { background: var(--selected-bg); }

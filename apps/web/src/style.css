@@ -62,6 +62,10 @@ button { color: inherit; }
 :root { --workspace-bg: radial-gradient(ellipse at 48% 35%, var(--gradient-center) 0%, var(--gradient-middle) 60%, var(--gradient-edge) 100%); }
 .line-md-icon { display: inline-flex; flex: 0 0 14px; align-items: center; justify-content: center; width: 14px; height: 14px; }
 .line-md-icon svg { display: block; width: 100%; height: 100%; }
+:is(.visibility-checkbox, .quiz-answer-control) { position: relative; display: inline-grid; place-items: center; }
+:is(.visibility-checkbox, .quiz-answer-control) input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; opacity: 0; cursor: pointer; }
+:is(.visibility-checkbox, .quiz-answer-control) input:disabled { cursor: default; }
+:is(.visibility-checkbox, .quiz-answer-control):has(input:focus-visible) { background: var(--selected-bg); }
 :is(.checkbox-icon, .radio-icon) { --selection-stroke: #000; --selection-fill: color-mix(in srgb, var(--accent) 50%, white); display: block; width: 24px; height: 24px; }
 :root[data-theme="dark"] :is(.checkbox-icon, .radio-icon) { --selection-stroke: #fff; --selection-fill: color-mix(in srgb, var(--accent) 80%, black); }
 .checkbox-icon path:first-child, .radio-icon circle { stroke: var(--selection-stroke); stroke-width: 1.36; }

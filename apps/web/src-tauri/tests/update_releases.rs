@@ -3,7 +3,56 @@ mod update_releases;
 
 use semver::Version;
 use serde_json::{Value, json};
-use update_releases::{Availability, availability, latest_release};
+use update_releases::{Availability, availability, latest_release, localized_notes};
+
+const LOCALIZED_NOTES: &str = r#"# English
+
+<!-- soma:locale en -->
+
+## Radiology
+
+- Explore CT anatomy.
+
+<!-- /soma:locale -->
+
+---
+
+# Tiếng Việt
+
+<!-- soma:locale vi -->
+
+## Chẩn đoán hình ảnh
+
+- Khám phá giải phẫu CT.
+
+<!-- /soma:locale -->
+
+---
+
+**Full Changelog**: https://example.com/changelog"#;
+
+#[test]
+fn selects_only_notes_for_requested_locale() {
+    assert_eq!(
+        localized_notes(Some(LOCALIZED_NOTES), "en").as_deref(),
+        Some("## Radiology\n\n- Explore CT anatomy.")
+    );
+    assert_eq!(
+        localized_notes(Some(LOCALIZED_NOTES), "vi").as_deref(),
+        Some("## Chẩn đoán hình ảnh\n\n- Khám phá giải phẫu CT.")
+    );
+}
+
+#[test]
+fn localized_notes_falls_back_to_english_and_requires_markers() {
+    let english_only = "<!-- soma:locale en -->\nNotes\n<!-- /soma:locale -->";
+    assert_eq!(
+        localized_notes(Some(english_only), "vi").as_deref(),
+        Some("Notes")
+    );
+    assert_eq!(localized_notes(Some("Unmarked notes"), "en"), None);
+    assert_eq!(localized_notes(None, "en"), None);
+}
 
 fn release(tag: &str, prerelease: bool, draft: bool, manifest: bool) -> Value {
     json!({

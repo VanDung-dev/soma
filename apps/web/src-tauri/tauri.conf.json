@@ -52,6 +52,7 @@
     "license": "Soma Community and Commercial Use License 1.0",
     "macOS": {
       "signingIdentity": "-",
+      "entitlements": "Entitlements.plist",
       "minimumSystemVersion": "15.0",
       "files": {
         "Resources/study-document.icns": "icons/study-document.icns"

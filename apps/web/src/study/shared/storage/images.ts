@@ -52,15 +52,14 @@ function removeLessonRecords(id: string, storeName: LessonStore, canRemove: () =
 }
 
 export async function loadLessonImages(id: string, paths?: ReadonlySet<string>) {
+  const images: LessonImages = new Map();
   if (isTauri()) {
-    const images: LessonImages = new Map();
     for (const path of paths ?? await invoke<string[]>("list_lesson_images", { id })) {
       const blob = await loadLessonImage(id, path);
       if (blob) images.set(path, blob);
     }
     return images;
   }
-  const images: LessonImages = new Map();
   if (paths) {
     await withLessonStore("images", "readonly", store => {
       for (const path of paths) {

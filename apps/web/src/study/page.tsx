@@ -19,7 +19,6 @@ import type { OpenStudyFile } from "./shared/storage/native-file";
 import { studyDocumentPath } from "./routes";
 import type { StudyRoute } from "./routes";
 import "./shared/workspace/presentation.css";
-import "./lessons/style.css";
 import "./lessons/questions.css";
 import "./shared/rich-content.css";
 import "./library/style.css";

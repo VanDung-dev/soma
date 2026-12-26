@@ -40,3 +40,8 @@ export function LineIcon({ name, size = 14 }: { name: keyof typeof icons; size?:
   return <span className="line-md-icon" style={{ width: size, height: size, flexBasis: size }} aria-hidden="true"
     dangerouslySetInnerHTML={{ __html: icons[name] }} />;
 }
+
+export function CheckboxIcon({ checked }: { checked: boolean }) {
+  const name = checked ? "square-to-confirm-square-twotone-transition" : "confirm-square-twotone-to-square-transition";
+  return <span className="checkbox-icon" aria-hidden="true"><LineIcon name={name} size={24} /></span>;
+}

@@ -25,6 +25,51 @@ pub struct Candidate {
     pub notes: Option<String>,
 }
 
+pub fn localized_notes(notes: Option<&str>, language: &str) -> Option<String> {
+    let notes = notes?;
+    let mut english = Vec::new();
+    let mut vietnamese = Vec::new();
+    let mut active_locale = None;
+    let mut has_locale_sections = false;
+
+    for line in notes.lines() {
+        let marker = line.trim();
+        if marker == "<!-- /soma:locale -->" {
+            active_locale = None;
+            continue;
+        }
+        if let Some(locale) = marker
+            .strip_prefix("<!-- soma:locale ")
+            .and_then(|locale| locale.strip_suffix(" -->"))
+        {
+            active_locale = match locale {
+                "en" => Some("en"),
+                "vi" => Some("vi"),
+                _ => None,
+            };
+            has_locale_sections |= active_locale.is_some();
+            continue;
+        }
+        match active_locale {
+            Some("en") => english.push(line),
+            Some("vi") => vietnamese.push(line),
+            _ => {}
+        }
+    }
+
+    if !has_locale_sections {
+        return None;
+    }
+    let english = english.join("\n");
+    let vietnamese = vietnamese.join("\n");
+    let selected = match language {
+        "vi" if !vietnamese.trim().is_empty() => vietnamese,
+        _ if !english.trim().is_empty() => english,
+        _ => vietnamese,
+    };
+    (!selected.trim().is_empty()).then(|| selected.trim().to_owned())
+}
+
 pub fn latest_release(
     releases: &[Value],
     include_prerelease: bool,

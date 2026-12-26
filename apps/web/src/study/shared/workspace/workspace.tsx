@@ -1,7 +1,7 @@
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ButtonHTMLAttributes, HTMLAttributes, KeyboardEventHandler, ReactNode, Ref, UIEventHandler } from "react";
 import { LineIcon } from "../../../shared/ui/icons";
-import { useLanguage } from "../../../shared/i18n";
+import { languageNames, useLanguage } from "../../../shared/i18n";
 import type { Language } from "../../../shared/i18n";
 import { WorkspaceLayout, WorkspaceMenu } from "../../../shared/ui/workspace-layout";
 import { SettingsSwitch } from "../../../shared/ui/controls";
@@ -172,7 +172,7 @@ export function StudyEditorHeader({
   const { t } = useLanguage();
   const saveLabel = t(dirty ? "lessons.saveLesson" : "lessons.savedShort");
   return <StudyHeader {...header}
-    subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{language === "vi" ? "Tiếng Việt" : "English"}</strong></p>}
+    subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{languageNames[language]}</strong></p>}
     navigation={<button className="lesson-button lesson-primary" aria-label={saveLabel}
       data-saved={!dirty} disabled={!dirty || saving || actionsBlocked} aria-busy={saving} onClick={onSave}>
       <span className="lesson-action-full">{saveLabel}</span>
@@ -181,7 +181,7 @@ export function StudyEditorHeader({
     actions={<>
       <div className="lesson-languages" role="group" aria-label={t("lessons.writingLanguage")}>
         {(["vi", "en"] as const).map(value => {
-          const label = value === "vi" ? "Tiếng Việt" : "English";
+          const label = languageNames[value];
           const enabled = !languages || languages.includes(value);
           return <button key={value} type="button" aria-pressed={language === value} disabled={!enabled}
             aria-label={label} title={enabled ? label : t("lessons.languageDisabled")}

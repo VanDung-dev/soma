@@ -122,7 +122,7 @@ function Scene({ catalog, modelIds, scene, sectionId, frame, inactive, settingsC
       }}>
         {ready && <StudyStructureTools key={sectionId} catalog={catalog} session={session} state={state} ids={ids}
           partDetails={tagAuthoring && (id => <ModelTagEditor tags={tagAuthoring.tags} structureId={id}
-            language={tagLanguage} buttonClassName="lesson-button" onChange={tagAuthoring.onChange} />)} />}
+            language={tagLanguage} onChange={tagAuthoring.onChange} />)} />}
         {hold && <ViewerHoldProgress key={hold.action} hold={hold} />}
       </LessonModelSurface>
     </div>, frame)}

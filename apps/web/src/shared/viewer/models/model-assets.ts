@@ -5,11 +5,17 @@ import { invalidateModelArchive, readModelArchiveMember, type ModelArchive } fro
 
 export const usesBundledModels = import.meta.env.MODE === "desktop";
 
+async function fetchModelResponse(url: string, init: RequestInit) {
+  const response = await fetch(url, init);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response;
+}
+
 export async function fetchModelAsset(path: string, init: RequestInit): Promise<Response> {
   const url = usesBundledModels
     ? convertFileSrc(await resolveResource(path))
     : `${import.meta.env.BASE_URL}${path}`;
-  return fetch(url, init);
+  return fetchModelResponse(url, init);
 }
 
 export async function fetchModelArchiveMember(bundle: ModelArchive, member: string, signal: AbortSignal) {
@@ -17,8 +23,7 @@ export async function fetchModelArchiveMember(bundle: ModelArchive, member: stri
     signal.throwIfAborted();
     const file = await invoke<string>("expanded_model_member_path", { path: bundle.path, member });
     signal.throwIfAborted();
-    const response = await fetch(convertFileSrc(file), { signal, cache: "no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const response = await fetchModelResponse(convertFileSrc(file), { signal, cache: "no-store" });
     return response.blob();
   }
   return readModelArchiveMember(bundle, member, () => fetchModelAsset(bundle.path, { cache: "no-cache" }), signal);
@@ -47,7 +52,6 @@ export async function loadModelMetadata(catalog: Catalog, signal: AbortSignal) {
       return (await fetchModelArchiveMember(archive, "z-anatomy.json", signal)).text();
     }
     const response = await fetchModelAsset(path, { signal });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.text();
   }, signal);
   if (archive) await retryModelArchive(archive, signal, load);
