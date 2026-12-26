@@ -46,9 +46,21 @@
 .hand-camera-error-message p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .alert-card-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 dialog.alert-card-dialog { width: min(440px, calc(100vw - var(--panel-padding) * 2)); max-width: none; max-height: calc(var(--scaled-viewport-height) - var(--panel-padding) * 2); padding: 0; border: 0; border-radius: var(--panel-radius); background: var(--panel-bg); color: var(--text); box-shadow: 0 12px 32px rgba(var(--shadow-rgb), .24), inset 0 0 0 1px var(--line-strong); pointer-events: auto; }
+dialog.alert-card-dialog:has(.update-release-content) { width: min(760px, calc(100vw - var(--panel-padding) * 2)); }
 dialog.alert-card-dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .hand-camera-error { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; padding: calc(var(--panel-padding) * 2); text-align: center; }
 .alert-card-button { min-width: 104px; min-height: 28px; padding: 3px 14px; border: 1px solid var(--line); border-radius: var(--inner-radius); background: var(--surface); color: var(--text); font: 600 12px var(--font-ui); }
 .alert-card-button:not(:disabled):hover { background: var(--control-hover); }
 .alert-card-primary { border-color: var(--accent); background: var(--accent); color: var(--panel-bg); }
 .alert-card-primary:not(:disabled):hover { background: var(--accent); filter: brightness(1.1); }
+.update-release-content { width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); text-align: start; }
+.hand-camera-error-message:has(.update-release-content) { width: 100%; max-width: none; }
+.update-release-content > p { margin-block: 0 8px; }
+.update-release-notes { max-height: min(52vh, 480px); overflow: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding-inline: 4px; text-align: start; }
+.update-release-notes h3 { margin: 14px 0 6px; font-size: 14px; line-height: 1.4; }
+.update-release-notes h3:first-child { margin-top: 0; }
+.update-release-notes p { margin: 0 0 8px; }
+.update-release-notes ul { margin: 0 0 10px; padding-inline-start: 20px; }
+.update-release-notes li + li { margin-top: 4px; }
+.update-release-notes a { color: var(--accent); }
+.update-release-notes code { padding: 1px 4px; border-radius: var(--detail-radius); background: var(--control-hover); }

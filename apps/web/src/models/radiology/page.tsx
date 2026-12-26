@@ -30,7 +30,8 @@ const sideLabels: Record<SlicePlane, [MessageKey, MessageKey]> = {
   sagittal: ["radiology.anterior", "radiology.posterior"],
   "sagittal-right": ["radiology.posterior", "radiology.anterior"],
 };
-const planeGroups: { label: MessageKey; options: readonly [SlicePlane, SlicePlane] }[] = [
+type PlaneGroup = { label: MessageKey; options: readonly [SlicePlane, SlicePlane] };
+const planeGroups: readonly [PlaneGroup, ...PlaneGroup[]] = [
   { label: "radiology.planeAxial", options: ["axial", "axial-inferior"] },
   { label: "radiology.planeCoronal", options: ["coronal", "coronal-posterior"] },
   { label: "radiology.planeSagittal", options: ["sagittal", "sagittal-right"] },

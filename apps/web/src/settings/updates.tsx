@@ -11,6 +11,65 @@ type CheckResult = { status: "noRelease" | "current" } | { status: "ahead"; vers
 type InstallActivity = "downloading" | "installing";
 type UpdateError = "loadError" | "saveError" | "checkError";
 
+type ReleaseBlock = { type: "heading" | "paragraph"; text: string } | { type: "list"; items: string[] };
+
+function releaseBlocks(notes: string): ReleaseBlock[] {
+  const blocks: ReleaseBlock[] = [];
+  let paragraph: string[] = [];
+  let items: string[] = [];
+  const flushParagraph = () => {
+    if (paragraph.length) blocks.push({ type: "paragraph", text: paragraph.join(" ") });
+    paragraph = [];
+  };
+  const flushItems = () => {
+    if (items.length) blocks.push({ type: "list", items });
+    items = [];
+  };
+
+  for (const line of notes.split(/\r?\n/)) {
+    const heading = line.match(/^#{1,6}\s+(.+)$/);
+    const item = line.match(/^\s*[-*+]\s+(.+)$/);
+    if (heading?.[1]) {
+      flushParagraph();
+      flushItems();
+      blocks.push({ type: "heading", text: heading[1] });
+    } else if (item?.[1]) {
+      flushParagraph();
+      items.push(item[1]);
+    } else if (!line.trim()) {
+      flushParagraph();
+      flushItems();
+    } else {
+      flushItems();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph();
+  flushItems();
+  return blocks;
+}
+
+function ReleaseInlineText({ text }: { text: string }) {
+  const parts = text.split(/(\[[^\]]+\]\(https?:\/\/[^\s)]+\)|`[^`]+`|\*\*[^*]+\*\*)/g);
+  return <>{parts.map((part, index) => {
+    const link = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link?.[1] && link[2]) return <a key={index} href={link[2]} target="_blank" rel="noreferrer">{link[1]}</a>;
+    if (part.startsWith("`") && part.endsWith("`")) return <code key={index}>{part.slice(1, -1)}</code>;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    return part;
+  })}</>;
+}
+
+function ReleaseNotes({ notes }: { notes: string }) {
+  return <div className="update-release-notes">
+    {releaseBlocks(notes).map((block, index) => block.type === "heading"
+      ? <h3 key={index}><ReleaseInlineText text={block.text} /></h3>
+      : block.type === "list"
+        ? <ul key={index}>{block.items.map((item, itemIndex) => <li key={itemIndex}><ReleaseInlineText text={item} /></li>)}</ul>
+        : <p key={index}><ReleaseInlineText text={block.text} /></p>)}
+  </div>;
+}
+
 export function useDesktopUpdates(desktop: boolean) {
   const [settings, setSettings] = useState<UpdateSettings>();
   const [result, setResult] = useState<CheckResult>();
@@ -87,6 +146,10 @@ export function UpdateControls({ updates }: {
     return () => { active.current = false; };
   }, []);
 
+  useEffect(() => {
+    if (result?.status === "available" && updates.activity !== "checking") setShowCheckDialog(true);
+  }, [result, updates.activity]);
+
   async function install(version: string) {
     setInstallFailed(false);
     setProgress(undefined);
@@ -147,8 +210,6 @@ export function UpdateControls({ updates }: {
             }}>
             {t("settings.updates.checkButton")}
           </button>
-          {settings.supported && available && <button className="settings-option" type="button" disabled={!!activity}
-            onClick={() => { void install(available.version); }}>{t("settings.updates.install")}</button>}
         </div>
       </SettingsRow>
     </>}
@@ -159,11 +220,14 @@ export function UpdateControls({ updates }: {
     {showCheckDialog && <AlertCard title={t("settings.updates.check")} message={checkMessage} onCancel={closeCheckDialog}
       variant={checking ? "pending" : upToDate ? "success" : "alert"}
       details={!checking && available && <>
-        {available.notes && <p className="settings-update-notes">{available.notes}</p>}
-        {!settings?.supported && <p>{t("settings.updates.unsupported")}</p>}
+        <div className="update-release-content">
+          {available.notes?.trim()
+            ? <ReleaseNotes notes={available.notes.trim()} />
+            : <p>{t("settings.updates.noReleaseNotes")}</p>}
+        </div>
       </>}
       actions={[
-        { label: t("settings.updates.close"), onClick: closeCheckDialog },
+        { label: t("settings.updates.later"), onClick: closeCheckDialog },
         ...(!checking && settings?.supported && available ? [{
           label: t("settings.updates.install"), primary: true, onClick: () => {
             setShowCheckDialog(false);
