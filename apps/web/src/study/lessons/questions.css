@@ -59,12 +59,8 @@
 .quiz-question-choices legend { margin-bottom: 8px; font-size: 12px; }
 .quiz-question-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
 .quiz-fields .quiz-question-choice input:not([type=radio], [type=checkbox]) { min-height: 28px; height: 28px; padding: 4px 10px; font-size: 13px; }
-.quiz-answer-control { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; }
-.quiz-answer-control input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; opacity: 0; cursor: pointer; }
-.quiz-answer-control input:disabled { cursor: default; }
+.quiz-answer-control { width: 24px; height: 24px; flex: none; }
 .quiz-answer-control input:not(:checked) + .checkbox-icon path:nth-child(2) { display: none; }
-.quiz-answer-control:has(input:focus-visible) { background: var(--selected-bg); }
-.quiz-question .lesson-button, .quiz-question-editor > .lesson-button { justify-self: start; min-height: 28px; padding: 6px 10px; border-radius: var(--inner-radius); font-size: 12px; }
-.quiz-question-actions .lesson-button { min-height: 28px; height: 28px; padding: 3px 10px; font-size: 12px; }
+.quiz-question .lesson-button, .quiz-question-editor > .lesson-button { justify-self: start; }
 .quiz-question-explanation { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
 .quiz-fields .quiz-question-explanation textarea { min-height: 60px; padding: 6px 10px; font-size: 13px; font-weight: 400; line-height: 1.5; }

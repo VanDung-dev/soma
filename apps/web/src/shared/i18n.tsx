@@ -3,12 +3,14 @@ import type { ReactNode } from "react";
 import translations from "../../../../content/ui-translations.json";
 import { readSetting, writeSetting } from "./preferences/storage";
 
-export type Language = "vi" | "en";
+export const languageNames = { vi: "Tiếng Việt", en: "English" } as const;
+export type Language = keyof typeof languageNames;
 export type MessageKey = keyof typeof translations.messages;
 export type MessageValues = Record<string, string | number>;
 
 interface LanguageContextValue {
   language: Language;
+  otherLanguage: Language;
   setLanguage: (language: Language) => void;
   t: (key: MessageKey, values?: MessageValues) => string;
 }
@@ -29,6 +31,7 @@ export function translateMessage(key: MessageKey, language: Language, values: Me
 
 const LanguageContext = createContext<LanguageContextValue>({
   language: "vi",
+  otherLanguage: "en",
   setLanguage: () => {},
   t: (key, values) => translateMessage(key, "vi", values),
 });
@@ -41,6 +44,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [language]);
   const value = useMemo<LanguageContextValue>(() => ({
     language,
+    otherLanguage: language === "vi" ? "en" : "vi",
     setLanguage,
     t: (key, values) => translateMessage(key, language, values),
   }), [language]);

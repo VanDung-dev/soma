@@ -3,11 +3,10 @@ import { translateMessage } from "../../../shared/i18n";
 import { emptyLessonText } from "../contract";
 import type { ModelTag } from "../contract";
 
-export function ModelTagEditor({ tags, structureId, language, buttonClassName, onChange }: {
+export function ModelTagEditor({ tags, structureId, language, onChange }: {
   tags: readonly ModelTag[];
   structureId: string;
   language: Language;
-  buttonClassName: string;
   onChange: (tags: ModelTag[]) => void;
 }) {
   const tag = tags.find(note => note.structureId === structureId);
@@ -19,7 +18,7 @@ export function ModelTagEditor({ tags, structureId, language, buttonClassName, o
   }
 
   return <div className="model-tag-editor">
-    <button type="button" className={buttonClassName} onClick={toggleTag}>
+    <button type="button" className="lesson-button" onClick={toggleTag}>
       {translateMessage(tag ? "study.removeModelTag" : "study.addModelTag", language)}
     </button>
     {tag && <label>{translateMessage("study.modelTagNote", language)}

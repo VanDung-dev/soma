@@ -383,6 +383,7 @@ export function StudyEditor({
     && catalog.lessonSceneModels(draft, previousScene).length > 0;
   const tagAuthoring = useQuestionTagAuthoring({ tags, language: editorLanguage, onChange: updateModelTags }, active, updateActive);
   const saveError = t("lessons.saveError");
+  const addStepButton = <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>;
   return <StudyWorkspaceLayout mode="edit" modelVisible={renderScene} hasStep={!!active} sceneHostRef={setSceneFrame}
     outlineControl={outline}
     onScroll={() => sceneHandle.current?.resize()}
@@ -431,7 +432,7 @@ export function StudyEditor({
             onPrevious={() => select(previousStep?.id)} previousDisabled={!previousStep}
             actions={nextStep
               ? <button className={`lesson-button`} onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>
-              : <button type="button" className={`lesson-button`} onClick={add}>{t("lessons.addStep")}</button>} />
+              : addStepButton} />
           <label className="sr-only" htmlFor={`lesson-write-title`} lang={editorLanguage}>{writingText("lessons.stepTitle")}</label>
           <input id={`lesson-write-title`} className={`lesson-write-title`} ref={titleField} value={active.title[editorLanguage]}
             placeholder={writingText("lessons.stepTitle")} lang={editorLanguage}
@@ -440,7 +441,7 @@ export function StudyEditor({
           imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
         {active && <LessonSectionEditor key={active.id} active={active} editorLanguage={editorLanguage} showModel={showModel}
           updateActive={updateActive} captureModelView={captureModelView} setContentImageUploading={setContentImageUploading} />}
-        {!active && <LessonStepNavigation actions={<button type="button" className={`lesson-button`} onClick={add}>{t("lessons.addStep")}</button>} />}
+        {!active && <LessonStepNavigation actions={addStepButton} />}
         {!draft.steps.length && <p className={`lesson-document-hint`}>{t("lessons.firstBlock")}</p>}
         {active && <div className={`lesson-management-actions`}>
           <button type="button" className={`lesson-button lesson-model-settings-trigger`} ref={modelSettingsTrigger}

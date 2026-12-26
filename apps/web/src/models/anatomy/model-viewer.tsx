@@ -23,7 +23,7 @@ import { shortcutAction } from "../../shared/keyboard/shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./storage";
 
 export function ModelViewer({ catalog }: { catalog: Catalog }) {
-  const { language, t } = useLanguage();
+  const { language, otherLanguage, t } = useLanguage();
   const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
@@ -150,9 +150,9 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const referenceName = canReadReference ? selectedPart.source_name : target?.source_name;
   const openstaxId = selectedPart?.source_id ?? target?.id ?? "";
   const openstaxReference = useMemo(() => catalog.openstaxReference(openstaxId), [catalog, openstaxId, structureIds]);
-  const otherLanguage = language === "vi" ? "en" : "vi";
-  const heading = selectedPart ? selectedPart.names[language] : target ? target.names[language] : t("information.defaultTitle");
-  const otherHeading = selectedPart ? selectedPart.names[otherLanguage] : target ? target.names[otherLanguage] : "";
+  const names = selectedPart?.names ?? target?.names;
+  const heading = names?.[language] ?? t("information.defaultTitle");
+  const otherHeading = names?.[otherLanguage];
   const readerToggleLabel = t(readerExpanded ? "information.collapse" : "information.expand");
   const panelToggle = (target: "catalog" | "information", name: string) => {
     const expanded = isOpen(target);

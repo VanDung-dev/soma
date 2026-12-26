@@ -1,7 +1,7 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { CameraDevicesContext } from "../shared/camera-devices";
-import { useLanguage } from "../shared/i18n";
+import { languageNames, useLanguage } from "../shared/i18n";
 import { useTheme } from "../shared/preferences/theme";
 import { SettingsOptions, SettingsRow } from "../shared/ui/controls";
 import { ControlsGuide } from "./guide";
@@ -99,7 +99,7 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
           {section === "shortcuts" ? <ShortcutControls /> : <div className="settings-scroll">
           {section === "interface" && <>
             <SettingsOptions id="settings-language" labelId="settings-language" label={t("language.selector.label")} value={language} buttons
-              options={[["vi", "Tiếng Việt", "vi"], ["en", "English", "en"]]} onChange={setLanguage} />
+              options={[["vi", languageNames.vi, "vi"], ["en", languageNames.en, "en"]]} onChange={setLanguage} />
             <SettingsOptions id="settings-theme" labelId="settings-theme" label={t("settings.theme")} value={theme} buttons buttonClassName="theme-toggle"
               options={(["auto", "light", "dark"] as const).map(option => [option, t(`appearance.mode.${option}`)])} onChange={setTheme} />
             <SettingsRow label={t("settings.fontSize")} htmlFor="settings-font-size" className="graphics-options-row settings-font-size-row">

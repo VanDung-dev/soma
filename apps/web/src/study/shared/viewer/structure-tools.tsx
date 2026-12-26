@@ -12,12 +12,11 @@ export function StudyStructureTools({ catalog, session, state, ids, partDetails 
   ids: string[];
   partDetails?: (id: string) => ReactNode;
 }) {
-  const { language, t } = useLanguage();
+  const { language, otherLanguage, t } = useLanguage();
   const id = state.readingId;
   const detail = useMemo(() => ids.includes(id) ? catalog.detail(id) : undefined, [catalog, id, ids, state.structureIds]);
   const part = state.visibleIds.has(id) ? detail : undefined;
   const isolated = state.visibleIds.size === 1 && ids.length > 1;
-  const otherLanguage = language === "vi" ? "en" : "vi";
   const title = part?.names[language];
   const otherName = part?.names[otherLanguage];
   const restoreRegion = () => {
@@ -25,7 +24,13 @@ export function StudyStructureTools({ catalog, session, state, ids, partDetails 
     if (part) session.browseStructure(part.source_id);
   };
 
-  const card = part && <section className="lesson-part-card"
+  const restoreButton = isolated && <button className="lesson-button lesson-restore-region" type="button" onClick={restoreRegion}>
+    {t("lessons.restoreRegion")}
+  </button>;
+
+  return <div className="lesson-structure-tools">
+    <span className="sr-only" role="status">{title}</span>
+    {part ? <section className="lesson-part-card"
       aria-label={t("information.panel.label")} data-structure-id={part.source_id}>
       <div className="lesson-part-names">
         <h3>{title}</h3>
@@ -36,13 +41,8 @@ export function StudyStructureTools({ catalog, session, state, ids, partDetails 
         <button className="lesson-button" type="button"
           onClick={() => session.focus([part.source_id])}>{t("lessons.isolatePart")}</button>
       </div>}
-      {isolated && <button className="lesson-button lesson-restore-region" type="button" onClick={restoreRegion}>{t("lessons.restoreRegion")}</button>}
+      {restoreButton}
       {partDetails?.(part.source_id)}
-    </section>;
-
-  return <div className="lesson-structure-tools">
-    <span className="sr-only" role="status">{title}</span>
-    {card}
-    {isolated && !part && <button className="lesson-button lesson-restore-region" type="button" onClick={restoreRegion}>{t("lessons.restoreRegion")}</button>}
+    </section> : restoreButton}
   </div>;
 }

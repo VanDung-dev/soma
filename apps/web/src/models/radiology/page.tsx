@@ -135,7 +135,7 @@ function TitleSelect<T extends string>({ id, className = "", label, value, optio
 }
 
 export function RadiologyPage() {
-  const { language, t } = useLanguage();
+  const { language, otherLanguage, t } = useLanguage();
   const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
   const [region, setRegion] = useState(initialRadiologyRegion);
   const [slice, setSlice] = useState<AxialSnapshot>();
@@ -156,7 +156,6 @@ export function RadiologyPage() {
   const technique = slice?.technique ?? "ct";
   const projection = technique !== "ct" && technique !== "mri";
   const imageLabel = t(projection ? "radiology.projectionImage" : "radiology.ctImage");
-  const otherLanguage = language === "vi" ? "en" : "vi";
   const pinIds = new Set(slice?.pins);
   const name = t(region.label);
   const title = projection
