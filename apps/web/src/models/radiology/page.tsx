@@ -1,15 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useCatalog } from "../../shared/catalog/use-catalog";
 import { StructureSearch } from "../../shared/catalog/structure-search";
 import { useLanguage, type MessageKey } from "../../shared/i18n";
 import { SidebarToggle, WorkspaceMenu } from "../../shared/ui/workspace-layout";
-import { useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
-import { SettingsSwitch } from "../../shared/ui/controls";
+import { desktopPanelQuery, useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { SettingsOptions, SettingsSwitch } from "../../shared/ui/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../../shared/viewer/contracts";
 import { ViewerRangeControl } from "../../shared/viewer/range-control";
 import { ModelWorkspace } from "../shared/workspace";
 import { RadiologyModel, type RadiologyControls } from "./model";
-import { initialRadiologyRegion, radiologyRegions, type RadiologyRegion } from "./regions";
+import { initialRadiologyRegion, radiologyRegions } from "./regions";
 import "./style.css";
 
 type Panel = "regions" | "scan";
@@ -43,97 +43,6 @@ const techniqueLabels: Record<ImagingTechnique, MessageKey> = {
   mammogram: "radiology.mammogram",
 };
 
-function TitleSelect<T extends string>({ id, className = "", label, value, options, disabled, onChange }: {
-  id: string; className?: string; label: string; value: T; options: readonly (readonly [T, string])[];
-  disabled: boolean; onChange: (value: T) => void;
-}) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const [placement, setPlacement] = useState({ left: 0, top: 0, width: 0, maxHeight: 0 });
-  const selected = options.findIndex(([option]) => option === value);
-
-  function show() {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (!rect || disabled) return;
-    const width = Math.min(Math.max(rect.width, 160), window.innerWidth - 16);
-    const height = Math.min(options.length * 34 + 12, 320);
-    const below = window.innerHeight - rect.bottom - 8;
-    const above = rect.top - 8;
-    const down = below >= height || below >= above;
-    const maxHeight = Math.max(34, Math.min(height, down ? below : above));
-    setPlacement({
-      left: Math.max(8, Math.min(rect.left + (rect.width - width) / 2, window.innerWidth - width - 8)),
-      top: down ? rect.bottom + 4 : rect.top - maxHeight - 4,
-      width, maxHeight,
-    });
-    setActive(Math.max(0, selected));
-    setOpen(true);
-  }
-
-  function choose(index: number) {
-    const option = options[index];
-    if (!option) return;
-    menu.current?.hidePopover();
-    setOpen(false);
-    trigger.current?.focus();
-    if (option[0] !== value) onChange(option[0]);
-  }
-
-  useLayoutEffect(() => {
-    if (open && menu.current) {
-      if (!menu.current.matches(":popover-open")) menu.current.showPopover();
-      menu.current.focus();
-    } else if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
-  }, [open]);
-  useLayoutEffect(() => {
-    const list = menu.current;
-    const item = list?.children[active] as HTMLElement | undefined;
-    if (!list || !item) return;
-    if (item.offsetTop < list.scrollTop) list.scrollTop = item.offsetTop;
-    else if (item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight)
-      list.scrollTop = item.offsetTop + item.offsetHeight - list.clientHeight;
-  }, [active, open]);
-  useEffect(() => {
-    if (!open) return;
-    const resize = () => setOpen(false);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, [open]);
-
-  const selectedText = options[selected]?.[1] ?? value;
-  return <span className={`radiology-title-select ${className}`.trim()}>
-    {options.map(([option, text]) => <span key={option} aria-hidden="true">{text}</span>)}
-    <button ref={trigger} id={id} type="button" data-value={value} aria-label={`${label}: ${selectedText}`} aria-haspopup="listbox"
-      aria-expanded={open} aria-controls={open ? `${id}-menu` : undefined} disabled={disabled}
-      onClick={() => open ? setOpen(false) : show()}
-      onKeyDown={event => {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); }
-      }}><span className="radiology-title-select-label">{selectedText}</span></button>
-    <div ref={menu} id={`${id}-menu`} className="radiology-title-menu" role="listbox" popover="auto"
-      onToggle={event => { if (event.newState === "closed") setOpen(false); }}
-      aria-label={label} tabIndex={-1} aria-activedescendant={`${id}-option-${active}`} style={placement}
-      onKeyDown={event => {
-        event.stopPropagation();
-        if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
-          event.preventDefault();
-          setActive(index => event.key === "Home" ? 0 : event.key === "End" ? options.length - 1
-            : (index + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
-        } else if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault(); choose(active);
-        } else if (event.key === "Escape" || event.key === "Tab") {
-          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); }
-          setOpen(false); trigger.current?.focus();
-        }
-      }}>
-      {options.map(([option, text], index) => <button key={option} id={`${id}-option-${index}`} type="button"
-        role="option" aria-selected={index === selected} tabIndex={-1} data-value={option} data-active={index === active}
-        onPointerMove={() => setActive(index)} onClick={() => choose(index)}>{text}</button>)}
-    </div>
-  </span>;
-}
-
 export function RadiologyPage() {
   const { language, otherLanguage, t } = useLanguage();
   const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
@@ -141,7 +50,7 @@ export function RadiologyPage() {
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [showPins, setShowPins] = useState(true);
   const [query, setQuery] = useState("");
-  const { togglePanel, isOpen } = useWorkspacePanels<Panel>("scan");
+  const { togglePanel, isOpen, setCompactPanel } = useWorkspacePanels<Panel>("scan");
   const capture = useRef<HTMLCanvasElement>(null);
   const controls = useRef<RadiologyControls>(null);
   const scanToggle = useRef<HTMLButtonElement>(null);
@@ -153,16 +62,13 @@ export function RadiologyPage() {
   const visibleMarkers = query.trim() ? markers.filter(({ id }) => !!search?.structures[id]) : markers;
   const position = slice?.position;
   const plane = slice?.plane ?? "axial";
+  const planeGroup = planeGroups.find(group => group.options.includes(plane)) ?? planeGroups[0];
+  const viewingDirection = t(planeLabels[plane]);
   const technique = slice?.technique ?? "ct";
   const projection = technique !== "ct" && technique !== "mri";
   const imageLabel = t(projection ? "radiology.projectionImage" : "radiology.ctImage");
   const pinIds = new Set(slice?.pins);
-  const name = t(region.label);
-  const title = projection
-    ? t("radiology.projectionTitle", { technique: t(techniqueLabels[technique]), name })
-    : plane === "axial"
-    ? t("radiology.axialTitle", { name })
-    : t("radiology.planeTitle", { plane: t(planeLabels[plane]), name });
+  const title = t("radiology.workspaceTitle");
 
   function dismissPanel(event: KeyboardEvent<HTMLElement>, panel: Panel) {
     if (event.key !== "Escape") return;
@@ -175,56 +81,42 @@ export function RadiologyPage() {
     controls.current?.({ kind: "select", id });
   }
 
-  function selectRegion(next: RadiologyRegion) {
-    if (next.id !== region.id && controls.current?.({ kind: "region", limits: next.limits, position: 50 })) {
+  function selectRegion(id: string) {
+    const next = radiologyRegions.find(option => option.id === id);
+    if (next && controls.current?.({ kind: "region", limits: next.limits, position: 50 })) {
       setRegion(next);
       setQuery("");
+      if (!window.matchMedia(desktopPanelQuery).matches) {
+        setCompactPanel("scan");
+        scanToggle.current?.focus({ preventScroll: true });
+      }
     }
   }
 
-  const positionControl = <ViewerRangeControl id="radiology-position" className="radiology-position"
-    label={t("radiology.slicePosition")} value={position} disabled={!slice}
-    onChange={position => controls.current?.({ kind: "position", position })} />;
-
-  const scanTools = (
-    <section className="radiology-scan-tools" hidden={!scanOpen} onKeyDown={event => dismissPanel(event, "scan")} aria-label={t("radiology.tools")}>
-      <div className="radiology-tool radiology-tool-actions">
-        <SettingsSwitch id="radiology-markers" role="switch" label={t("radiology.showNumbers")} checked={showPins}
-          onChange={setShowPins} />
-        <SettingsSwitch id="radiology-clip" role="switch" label={t("radiology.clip")} checked={slice?.clipped ?? true}
-          disabled={!slice} onChange={clipped => controls.current?.({ kind: "tools", clipped, focused: slice?.focused ?? false })} />
-        <SettingsSwitch id="radiology-focus" role="switch" label={t("radiology.focus")} checked={slice?.focused ?? false}
-          disabled={!slice?.selected} onChange={focused => controls.current?.({ kind: "tools", clipped: slice?.clipped ?? false, focused })} />
-      </div>
-    </section>
-  );
-
   const hudControls = <div className="radiology-hud-controls">
-    {scanTools}
-    {positionControl}
+    <div id="radiology-plane" className="radiology-orientation-controls" role="group" aria-label={t("radiology.plane")}>
+      <SettingsOptions<SlicePlane> id="radiology-plane-type" label={t("radiology.plane")} value={planeGroup.options[0]}
+        options={planeGroups.map(({ label, options }) => [options[0], t(label)] as const)}
+        buttons hideLabel disabled={!slice} onChange={plane => controls.current?.({ kind: "plane", plane })} />
+      <div className="radiology-direction-control">
+        <span className="radiology-current-direction">{t("radiology.viewingFrom")} {viewingDirection}</span>
+        <button type="button" className="settings-option radiology-reverse-direction" disabled={!slice}
+          aria-label={t("radiology.reverseDirectionLabel", { direction: viewingDirection })}
+          onClick={() => controls.current?.({ kind: "plane", plane: planeGroup.options.find(option => option !== plane)! })}>
+          {t("radiology.reverseDirection")}
+        </button>
+      </div>
+    </div>
+    <ViewerRangeControl id="radiology-position" className="radiology-position"
+      label={t("radiology.slicePosition")} value={position} disabled={!slice}
+      onChange={position => controls.current?.({ kind: "position", position })} />
   </div>;
 
   return <ModelWorkspace className="radiology-workspace" data-regions={regionsOpen} data-scan={scanOpen}>
     <WorkspaceMenu
       navigation={<SidebarToggle ref={regionToggle} controls="radiology-regions-panel" expanded={regionsOpen}
-        name={t("catalog.heading")} onToggle={() => togglePanel("regions")} />}
-      title={<h1 className="app-menu-title" id="radiology-study-title" aria-label={title}>
-        <span className="radiology-tool radiology-scan-options">
-          <TitleSelect id="radiology-technique" label={t("radiology.technique")} value={technique}
-            options={(Object.keys(techniqueLabels) as ImagingTechnique[]).map(value => [value, t(techniqueLabels[value])])}
-            disabled={!slice} onChange={technique => controls.current?.({ kind: "technique", technique })} />
-          <span aria-hidden="true">·</span>
-          <TitleSelect id="radiology-plane" label={t("radiology.plane")} value={plane}
-            options={planeGroups.flatMap(group => group.options.map(value => [value, `${t(group.label)} · ${t(planeLabels[value])}`] as const))}
-            disabled={!slice} onChange={plane => controls.current?.({ kind: "plane", plane })} />
-          <span aria-hidden="true">·</span>
-          <TitleSelect id="radiology-region" className="radiology-region-select" label={t("radiology.scanTargets")} value={region.id}
-            options={radiologyRegions.map(option => [option.id, t(option.label)])} disabled={!slice} onChange={id => {
-              const next = radiologyRegions.find(option => option.id === id);
-              if (next) selectRegion(next);
-            }} />
-        </span>
-      </h1>}
+        name={t("radiology.scanTargets")} onToggle={() => togglePanel("regions")} />}
+      title={<h1 className="app-menu-title" id="radiology-study-title" title={title}>{title}</h1>}
       actions={<SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
         name={imageLabel} onToggle={() => togglePanel("scan")} />} />
 
@@ -242,6 +134,11 @@ export function RadiologyPage() {
 
     <aside id="radiology-regions-panel" className="workspace-side-panel workspace-panel-surface radiology-regions-panel" hidden={!regionsOpen}
       aria-labelledby="radiology-structures-title" onKeyDown={event => dismissPanel(event, "regions")}>
+      <div id="radiology-region" className="radiology-region-options">
+        <SettingsOptions id="radiology-regions" label={t("radiology.scanTargets")} value={region.id}
+          options={radiologyRegions.map(option => [option.id, t(option.label)])}
+          buttons hideLabel disabled={!slice} onChange={selectRegion} />
+      </div>
       <div className="catalog-heading">
         <h2 id="radiology-structures-title">{t("catalog.heading")}</h2>
         <span>{t("radiology.structureCount", { count: visibleMarkers.length })}</span>
@@ -274,6 +171,11 @@ export function RadiologyPage() {
 
     <aside id="radiology-scan-panel" className="workspace-side-panel workspace-panel-surface radiology-scan-panel" hidden={!scanOpen}
       aria-label={imageLabel} onKeyDown={event => dismissPanel(event, "scan")}>
+      <div id="radiology-technique" className="radiology-technique-options">
+        <SettingsOptions<ImagingTechnique> id="radiology-techniques" label={t("radiology.technique")} value={technique}
+          options={(Object.keys(techniqueLabels) as ImagingTechnique[]).map(value => [value, t(techniqueLabels[value])])}
+          buttons hideLabel disabled={!slice} onChange={technique => controls.current?.({ kind: "technique", technique })} />
+      </div>
       <div className="radiology-scan-area">
         <div className="radiology-scan">
           <canvas ref={capture} role="img" aria-label={imageLabel} aria-busy={!slice && !failed} onClick={event => {
@@ -288,6 +190,14 @@ export function RadiologyPage() {
             aria-label={detail?.names[language] ?? id} title={detail?.names[language] ?? id} onClick={() => select(id)}>{index + 1}</button>)}
         </div>
       </div>
+      <section className="radiology-scan-tools" aria-label={t("radiology.tools")}>
+        <SettingsSwitch id="radiology-markers" role="switch" label={t("radiology.showNumbers")} checked={showPins}
+          onChange={setShowPins} />
+        <SettingsSwitch id="radiology-clip" role="switch" label={t("radiology.clip")} checked={slice?.clipped ?? true}
+          disabled={!slice} onChange={clipped => controls.current?.({ kind: "tools", clipped, focused: slice?.focused ?? false })} />
+        <SettingsSwitch id="radiology-focus" role="switch" label={t("radiology.focus")} checked={slice?.focused ?? false}
+          disabled={!slice?.selected} onChange={focused => controls.current?.({ kind: "tools", clipped: slice?.clipped ?? false, focused })} />
+      </section>
     </aside>
   </ModelWorkspace>;
 }

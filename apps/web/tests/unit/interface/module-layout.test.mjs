@@ -36,7 +36,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);
       assert(markup.includes(`data-page="${name}"`));
       assertCurrentLink(markup, '/' + name);
-      if (name === 'radiology') assert(markup.includes('Lát cắt ngang · Đầu') && markup.includes('class="workspace-shell radiology-workspace"') && !markup.includes('radiology-library'));
+      if (name === 'radiology') assert(markup.includes('Không gian chẩn đoán hình ảnh') && markup.includes('class="workspace-shell radiology-workspace"') && !markup.includes('radiology-library'));
       assert(markup.includes('class="module-brand" href="/home"'));
       assert(!markup.includes('brand-mark'));
       const navigation = markup.match(/<nav class="module-nav"[\s\S]*?<\/nav>/)[0];
