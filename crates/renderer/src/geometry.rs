@@ -1,4 +1,4 @@
-use glam::{Mat4, Vec3};
+use glam::{Mat3, Mat4, Vec3};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -71,6 +71,46 @@ pub struct Primitive {
     pub alpha_cutoff: f32,
     pub active: bool,
     pub visible: bool,
+}
+
+pub(crate) fn transform_mesh(
+    transform: Mat4,
+    positions: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    indices: &mut [u32],
+) -> Result<(Vec<f32>, Bounds), String> {
+    if positions.is_empty() || positions.len() != normals.len() {
+        return Err("Invalid position/normal counts".into());
+    }
+    let normal_matrix = Mat3::from_mat4(transform).inverse().transpose();
+    if indices.is_empty()
+        || !indices.len().is_multiple_of(3)
+        || indices.iter().any(|&i| i as usize >= positions.len())
+    {
+        return Err("Invalid triangle indices".into());
+    }
+    if transform.determinant() < 0.0 {
+        for tri in indices.chunks_exact_mut(3) {
+            tri.swap(1, 2);
+        }
+    }
+    let mut bounds = Bounds {
+        min: Vec3::splat(f32::INFINITY),
+        max: Vec3::splat(f32::NEG_INFINITY),
+    };
+    let mut vertices = Vec::with_capacity(positions.len() * 6);
+    for (p, n) in positions.iter().zip(normals) {
+        let p = transform.transform_point3(Vec3::from_array(*p));
+        let n = (normal_matrix * Vec3::from_array(*n)).normalize_or_zero();
+        if !p.is_finite() || !n.is_finite() || n.length_squared() < 0.5 {
+            return Err("Non-finite positions or invalid normals".into());
+        }
+        bounds.min = bounds.min.min(p);
+        bounds.max = bounds.max.max(p);
+        vertices.extend_from_slice(&p.to_array());
+        vertices.extend_from_slice(&n.to_array());
+    }
+    Ok((vertices, bounds))
 }
 
 pub fn part_pick_rgb(index: usize) -> [u8; 3] {

@@ -1,5 +1,7 @@
-use crate::{Bounds, Primitive, Scene};
-use glam::{Mat3, Mat4, Vec3};
+use super::Scene;
+use crate::geometry::transform_mesh;
+use crate::{Bounds, Primitive};
+use glam::Mat4;
 use serde::Deserialize;
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -160,7 +162,6 @@ fn load_node(
         let id = id
             .filter(|s| !s.is_empty())
             .ok_or("Mesh has no structure ID")?;
-        let normal_matrix = Mat3::from_mat4(transform).inverse().transpose();
         for primitive in mesh.primitives() {
             if primitive.mode() != gltf::mesh::Mode::Triangles
                 || primitive.morph_targets().next().is_some()
@@ -173,40 +174,11 @@ fn load_node(
                 .ok_or("Missing positions")?
                 .collect();
             let normals: Vec<_> = reader.read_normals().ok_or("Missing normals")?.collect();
-            if positions.is_empty() || positions.len() != normals.len() {
-                return Err("Invalid position/normal counts".into());
-            }
             let mut indices: Vec<u32> = reader
                 .read_indices()
                 .map(|i| i.into_u32().collect())
                 .unwrap_or_else(|| (0..positions.len() as u32).collect());
-            if indices.is_empty()
-                || !indices.len().is_multiple_of(3)
-                || indices.iter().any(|&i| i as usize >= positions.len())
-            {
-                return Err("Invalid triangle indices".into());
-            }
-            if transform.determinant() < 0.0 {
-                for tri in indices.chunks_exact_mut(3) {
-                    tri.swap(1, 2);
-                }
-            }
-            let mut bounds = Bounds {
-                min: Vec3::splat(f32::INFINITY),
-                max: Vec3::splat(f32::NEG_INFINITY),
-            };
-            let mut vertices = Vec::with_capacity(positions.len() * 6);
-            for (p, n) in positions.into_iter().zip(normals) {
-                let p = transform.transform_point3(Vec3::from_array(p));
-                let n = (normal_matrix * Vec3::from_array(n)).normalize_or_zero();
-                if !p.is_finite() || !n.is_finite() || n.length_squared() < 0.5 {
-                    return Err("Non-finite positions or invalid normals".into());
-                }
-                bounds.min = bounds.min.min(p);
-                bounds.max = bounds.max.max(p);
-                vertices.extend_from_slice(&p.to_array());
-                vertices.extend_from_slice(&n.to_array());
-            }
+            let (vertices, bounds) = transform_mesh(transform, &positions, &normals, &mut indices)?;
             let material = primitive.material();
             let pbr = material.pbr_metallic_roughness();
             let surface: Surface = material

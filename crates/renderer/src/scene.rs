@@ -1,3 +1,6 @@
+pub(crate) mod glb;
+mod plastic;
+
 use crate::{Bounds, Primitive};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
