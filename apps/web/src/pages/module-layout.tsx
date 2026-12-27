@@ -5,6 +5,7 @@ import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLanguage } from "../shared/i18n";
+import { PlasticPackLink } from "../study/plastic-pack";
 import { LineIcon } from "../shared/ui/icons";
 import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
 import type { pageAtPath } from "./routes";
@@ -84,6 +85,7 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         <a href="/anatomy" draggable={false} aria-current={page === "anatomy" ? "page" : undefined}>{t("module.anatomy")}</a>
         <a href="/radiology" draggable={false} aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
         <a href="/study" draggable={false} aria-current={page === "study" ? "page" : undefined}>{t("module.study")}</a>
+        <PlasticPackLink active={page === "plastic-pack"} />
       </nav>
       <div className="module-preferences">
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>

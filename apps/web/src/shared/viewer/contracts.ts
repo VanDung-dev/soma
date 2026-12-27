@@ -2,7 +2,7 @@ import type { CameraCommand } from "../camera-command";
 export type { CameraCommand } from "../camera-command";
 
 export type Viewport = [number, number, number, number];
-export type PreparedGeometry = [Float32Array, Uint32Array, string];
+export type PreparedGeometry = [Float32Array, Uint32Array, string, Uint16Array?];
 export type ViewerHold = { x: number; y: number; action: "hide" | "move" };
 
 export type CameraPose = {

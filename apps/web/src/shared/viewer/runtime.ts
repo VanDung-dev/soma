@@ -1,7 +1,7 @@
 import type { Catalog, ModelBundlePlan, ModelLoadPlan } from "../catalog/types";
 import { getWasm } from "../core";
 import type { AnatomyViewer } from "../../wasm/wasm";
-import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
+import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, PreparedGeometry, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
 import { bindViewerInput, type DragEnd } from "./input";
 import { loadModels } from "./models/loader";
 import { defaultGraphics, qualityLevels, renderScales } from "./graphics";
@@ -96,6 +96,35 @@ export class ViewerRuntime implements StudyViewer {
     this.motion.addEventListener("change", this.motionChanged);
     this.resolution.addEventListener("change", this.resolutionChanged);
     this.canvas.addEventListener("webglcontextlost", this.contextLost);
+  }
+
+  async startPrepared(load: (signal: AbortSignal) => AsyncIterable<PreparedGeometry>) {
+    if (this.disposed || this.failed) return;
+    this.loadAbort?.abort();
+    const request = this.loadAbort = new AbortController();
+    this.phase = "loading";
+    try {
+      const wasm = await getWasm();
+      request.signal.throwIfAborted();
+      let loadedSystems = 0;
+      for await (const geometry of load(request.signal)) {
+        request.signal.throwIfAborted();
+        if (this.viewer) this.viewer.appendPrepared(geometry, performance.now(), false);
+        else this.viewer = wasm.AnatomyViewer.fromPrepared(this.canvas, geometry);
+        this.options.onState({ loadedSystems: ++loadedSystems, status: "preparing" });
+      }
+      if (!this.viewer) throw new Error("Empty model");
+      this.viewer.start_reconstruction(performance.now(), false);
+      this.resizeCanvas();
+      this.viewer.inspect("reset");
+      this.setGraphics(this.graphics);
+      if (this.failed) return;
+      this.phase = "ready";
+      this.options.onState({ building: false, error: false });
+      this.scheduleRender();
+    } catch (cause) {
+      if (!request.signal.aborted) this.fail(cause, "loadError");
+    }
   }
 
   async start(catalog: Catalog, modelIds?: readonly string[]) {

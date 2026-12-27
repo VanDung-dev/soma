@@ -3,6 +3,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
 import { StudyPage } from "./study/page";
+import { PlasticPackPage } from "./study/plastic-pack";
 import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
 import { useLessonHostExit } from "./study/shared/workspace/exit";
 import type { LessonExitGuard } from "./study/shared/workspace/exit";
@@ -208,6 +209,7 @@ function AppRoute() {
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
+      : page === "plastic-pack" && desktop ? <PlasticPackPage />
       : studyRoute ? <StudyPage key={activeFile?.id} route={studyRoute} navigate={goTo} exitRef={lessonExit}
         file={activeFile} onFileSaved={setOpenFile} />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}

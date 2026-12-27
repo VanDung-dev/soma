@@ -3,6 +3,7 @@
 mod anatomy;
 mod lessons;
 mod models;
+mod plastic_pack;
 mod settings;
 mod storage;
 mod study_files;
@@ -252,6 +253,10 @@ fn main() -> Result<(), tauri::Error> {
             updater::install_update,
             get_catalog,
             models::expanded_model_member_path,
+            plastic_pack::plastic_pack_models,
+            plastic_pack::plastic_pack_systems,
+            plastic_pack::read_plastic_model,
+            plastic_pack::read_plastic_system,
             open_attribution,
             listen_for_app_exit,
             finish_app_exit,

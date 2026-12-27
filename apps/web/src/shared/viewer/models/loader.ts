@@ -12,6 +12,33 @@ function createModelWorker() {
   return new Worker(new URL("./model-worker.ts", import.meta.url), { type: "module" });
 }
 
+async function prepareInWorker(worker: Worker, data: object, buffers: ArrayBuffer[], signal: AbortSignal) {
+  signal.throwIfAborted();
+  let abort: (() => void) | undefined;
+  try {
+    return await new Promise<ModelPreparation>((resolve, reject) => {
+      abort = () => reject(signal.reason);
+      signal.addEventListener("abort", abort);
+      worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
+      worker.onerror = event => reject(new Error(event.message));
+      worker.onmessageerror = () => reject(new Error("Cannot transfer prepared geometry"));
+      worker.postMessage(data, buffers);
+    });
+  } finally {
+    if (abort) signal.removeEventListener("abort", abort);
+  }
+}
+
+export async function preparePlasticSystem(bytes: ArrayBuffer, signal: AbortSignal) {
+  const worker = createModelWorker();
+  try {
+    const result = await prepareInWorker(worker, { plasticSystem: new Uint8Array(bytes) }, [bytes], signal);
+    return result.prepared;
+  } finally {
+    worker.terminate();
+  }
+}
+
 async function storeModel(cache: IDBDatabase, bundle: ModelBundlePlan, bytes: Blob, decoded: boolean) {
   try {
     const transaction = cache.transaction("models", "readwrite");
@@ -28,10 +55,8 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
   const downloadAbort = new AbortController();
   let metadata: PreparedModelMetadata | undefined;
   let cache: IDBDatabase | undefined;
-  let cancelPreparation: (() => void) | undefined;
   const cancel = () => {
     downloadAbort.abort(signal.reason);
-    cancelPreparation?.();
     worker.terminate();
   };
   signal.addEventListener("abort", cancel);
@@ -48,13 +73,7 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
 
     function prepare(data: { bytes: Uint8Array; ids: string[]; selected: string[]; cacheDecoded: boolean }
       | { packages: Uint8Array[]; ids: string[][] }, buffers: ArrayBuffer[]) {
-      return new Promise<ModelPreparation>((resolve, reject) => {
-        cancelPreparation = () => reject(new DOMException("Model loading cancelled", "AbortError"));
-        worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data);
-        worker.onerror = event => reject(new Error(event.message));
-        worker.onmessageerror = () => reject(new Error("Cannot transfer prepared geometry"));
-        worker.postMessage({ ...data, overview }, buffers);
-      });
+      return prepareInWorker(worker, { ...data, overview }, buffers, signal);
     }
 
     let result: ModelPreparation | undefined;
@@ -113,7 +132,6 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
         if (!saved && downloaded) await storeModel(cache, bundle, downloaded, false);
       }
     }
-    cancelPreparation = undefined;
     worker.terminate();
     signal.throwIfAborted();
     for (let index = 0; index < bundle.rootIds.length; index++) {

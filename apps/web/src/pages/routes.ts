@@ -7,6 +7,7 @@ export function pageAtPath(pathname: string) {
     case "/home": return "home";
     case "/anatomy": return "anatomy";
     case "/radiology": return "radiology";
+    case "/plastic-pack": return "plastic-pack";
     case "/settings": return "settings";
     default:
       return anatomyRouteAtPath(pathname) ? "anatomy" : studyRouteAtPath(pathname) ? "study" : null;
