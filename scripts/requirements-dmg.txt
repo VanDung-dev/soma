@@ -1,1 +1,2 @@
+pip
 dmgbuild==1.6.7
