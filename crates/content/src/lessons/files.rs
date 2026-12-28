@@ -1,10 +1,12 @@
-use catalog::lesson;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 
-pub(super) fn validate_resources(lesson: &Value, paths: &HashSet<String>) -> Result<(), String> {
-    for path in lesson::image_paths(lesson) {
-        if !paths.contains(&path) {
+pub(super) fn validate_resources(
+    referenced: &BTreeSet<String>,
+    contains: impl Fn(&str) -> bool,
+) -> Result<(), String> {
+    for path in referenced {
+        if !contains(path) {
             return Err(format!("Missing lesson image: {path}"));
         }
     }

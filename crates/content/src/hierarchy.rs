@@ -7,6 +7,8 @@ use catalog::{Catalog, StudyTarget};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet, VecDeque};
 
+const DEFAULT_ROW_LIMIT: usize = 40;
+
 pub struct CatalogHierarchy {
     catalog: Catalog,
     source_labels: bool,
@@ -14,7 +16,7 @@ pub struct CatalogHierarchy {
     children: Vec<Vec<usize>>,
     roots: Vec<usize>,
     direct: Vec<Vec<String>>,
-    reveal_targets: HashMap<String, usize>,
+    reveal_targets: HashMap<String, (usize, usize)>,
 }
 
 impl CatalogHierarchy {
@@ -80,8 +82,9 @@ impl CatalogHierarchy {
             .collect();
         let mut reveal_targets = HashMap::new();
         for (i, ids) in direct.iter().enumerate() {
-            for id in ids {
-                reveal_targets.entry(id.clone()).or_insert(i);
+            for (position, id) in ids.iter().enumerate() {
+                let limit = (position + 1).max(DEFAULT_ROW_LIMIT);
+                reveal_targets.entry(id.clone()).or_insert((i, limit));
             }
         }
         Self {
@@ -206,20 +209,19 @@ impl CatalogHierarchy {
     }
 
     pub fn reveal(&self, id: &str) -> Vec<(String, usize)> {
-        let mut target = self
-            .reveal_targets
-            .get(id)
-            .or_else(|| self.targets.get(id))
-            .copied();
+        let mut target = self.reveal_targets.get(id).copied().or_else(|| {
+            self.targets
+                .get(id)
+                .map(|&index| (index, DEFAULT_ROW_LIMIT))
+        });
         let mut path = Vec::new();
-        while let Some(i) = target {
+        while let Some((i, limit)) = target {
             let entry = &self.catalog.targets[i];
-            let limit = self.direct[i]
-                .iter()
-                .position(|value| value == id)
-                .map_or(40, |p| (p + 1).max(40));
             path.push((entry.id.clone(), limit));
-            target = entry.parent_id.as_ref().map(|parent| self.targets[parent]);
+            target = entry
+                .parent_id
+                .as_ref()
+                .map(|parent| (self.targets[parent], DEFAULT_ROW_LIMIT));
         }
         path
     }
@@ -247,7 +249,7 @@ impl CatalogHierarchy {
     ) -> FolderView<'a> {
         let target = &self.catalog.targets[i];
         let opened = open.contains(&target.id);
-        let limit = limits.get(&target.id).copied().unwrap_or(40);
+        let limit = limits.get(&target.id).copied().unwrap_or(DEFAULT_ROW_LIMIT);
         FolderView {
             target: self.target_at(i),
             visible: Self::ids(target)

@@ -90,7 +90,11 @@ impl Catalog {
             }
         }
         let groups: HashSet<_> = catalog.groups.iter().map(|g| &g.id).collect();
-        let targets: HashMap<_, _> = catalog.targets.iter().map(|t| (&t.id, t)).collect();
+        let targets: HashMap<_, _> = catalog
+            .targets
+            .iter()
+            .map(|t| (&t.id, (t, t.structure_ids.iter().collect::<HashSet<_>>())))
+            .collect();
         let asset_members: HashSet<_> = catalog
             .targets
             .iter()
@@ -104,7 +108,7 @@ impl Catalog {
                     group_id: target.group_id.clone(),
                 });
             }
-            let members: HashSet<_> = target.structure_ids.iter().collect();
+            let members = &targets[&target.id].1;
             if target.source_name.trim().is_empty()
                 || members.len() != target.structure_ids.len()
                 || !members.is_subset(&asset_members)
@@ -116,13 +120,12 @@ impl Catalog {
                 return Err(CatalogError::InvalidHierarchy(target.id.clone()));
             }
             if let Some(parent_id) = &target.parent_id {
-                let Some(parent) = targets.get(parent_id) else {
+                let Some((parent, parent_members)) = targets.get(parent_id) else {
                     return Err(CatalogError::InvalidHierarchy(target.id.clone()));
                 };
-                let parent_members: HashSet<_> = parent.structure_ids.iter().collect();
                 if parent.group_id != target.group_id
                     || target.model.is_some()
-                    || !members.is_subset(&parent_members)
+                    || !members.is_subset(parent_members)
                 {
                     return Err(CatalogError::InvalidHierarchy(target.id.clone()));
                 }
@@ -132,7 +135,7 @@ impl Catalog {
                     if !visited.insert(id) {
                         return Err(CatalogError::InvalidHierarchy(target.id.clone()));
                     }
-                    let Some(entry) = targets.get(id) else {
+                    let Some((entry, _)) = targets.get(id) else {
                         return Err(CatalogError::InvalidHierarchy(target.id.clone()));
                     };
                     ancestor = entry.parent_id.as_ref();

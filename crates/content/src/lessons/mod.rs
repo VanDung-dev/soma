@@ -74,21 +74,20 @@ fn content_path(hash: &str) -> String {
 fn content_hash(path: &str) -> Option<&str> {
     path.strip_prefix("content/")?
         .strip_suffix(".html")
-        .filter(|hash| {
-            hash.len() == 64
-                && hash
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-        })
+        .filter(|hash| valid_content_hash(hash))
 }
 
 fn content_reference(value: &str) -> Option<&str> {
-    value.strip_prefix("lesson-content:").filter(|hash| {
-        hash.len() == 64
-            && hash
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    })
+    value
+        .strip_prefix("lesson-content:")
+        .filter(|hash| valid_content_hash(hash))
+}
+
+fn valid_content_hash(hash: &str) -> bool {
+    hash.len() == 64
+        && hash
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn transform_content(
@@ -115,9 +114,8 @@ fn transform_content(
                 if externalize {
                     if !text.is_empty() {
                         let hash = format!("{:x}", Sha256::digest(text.as_bytes()));
-                        let path = content_path(&hash);
-                        contents.insert(path, text.as_bytes().to_vec());
-                        *text = format!("lesson-content:{hash}");
+                        let html = std::mem::replace(text, format!("lesson-content:{hash}"));
+                        contents.insert(content_path(&hash), html.into_bytes());
                     }
                 } else if let Some(hash) = content_reference(text) {
                     let path = content_path(hash);
@@ -429,15 +427,9 @@ impl Package {
         let scenes = tables::SCENES.unpack(&lesson, scene_file.as_deref().unwrap_or_default())?;
         let missing = hydrate_lesson_scenes(&mut lesson, scenes);
         scenes::check_models(&scenes::declared_models(&lesson), &preload)?;
-        let content_paths: Vec<_> = files
-            .keys()
-            .filter(|path| content_hash(path).is_some())
-            .cloned()
-            .collect();
-        let mut contents = Files::new();
-        for path in content_paths {
-            contents.insert(path.clone(), files.remove(&path).unwrap());
-        }
+        let (contents, images): (Files, Files) = files
+            .into_iter()
+            .partition(|(path, _)| is_content_path(path));
         hydrate_lesson_content(&mut lesson, contents)?;
         let questions =
             tables::QUESTIONS.unpack(&lesson, question_file.as_deref().unwrap_or_default())?;
@@ -445,13 +437,13 @@ impl Package {
         let json = serde_json::to_string(&lesson).map_err(|cause| cause.to_string())?;
         let mut package = Self::new(&json)?;
         package.preload_model_ids = missing.is_empty().then_some(preload);
-        for (path, bytes) in files {
-            let image = image_info(&bytes)?;
-            if image.path != path {
+        for (path, bytes) in &images {
+            let image = image_info(bytes)?;
+            if image.path != *path {
                 return Err("Lesson image hash or format does not match its path".into());
             }
-            package.images.insert(path, bytes);
         }
+        package.images = images;
         package.check_resources()?;
         Ok(package)
     }
@@ -471,6 +463,10 @@ impl Package {
     }
 
     pub fn check_resources(&self) -> Result<(), String> {
+        self.referenced_images().map(|_| ())
+    }
+
+    fn referenced_images(&self) -> Result<BTreeSet<String>, String> {
         check_image_collection(
             &self
                 .images
@@ -478,7 +474,9 @@ impl Package {
                 .map(|(path, bytes)| (path.clone(), bytes.len()))
                 .collect::<Vec<_>>(),
         )?;
-        validate_resources(&self.lesson, &self.images.keys().cloned().collect())
+        let referenced = lesson::image_paths(&self.lesson);
+        validate_resources(&referenced, |path| self.images.contains_key(path))?;
+        Ok(referenced)
     }
 
     pub fn export(&self) -> Result<Vec<u8>, String> {
@@ -490,7 +488,7 @@ impl Package {
         model_ids: Option<Vec<String>>,
     ) -> Result<Vec<u8>, String> {
         lesson::validate(&self.lesson, true).map_err(|cause| cause.to_string())?;
-        self.check_resources()?;
+        let referenced = self.referenced_images()?;
         let mut lesson_data = self.lesson.clone();
         let mut section_files = questions::externalize_lesson_questions(&mut lesson_data)?;
         let contents = externalize_lesson_content(&mut lesson_data)?;
@@ -516,7 +514,7 @@ impl Package {
             serde_json::to_vec_pretty(&lesson_data).map_err(|cause| cause.to_string())?,
         );
         files.extend(contents);
-        for path in lesson::image_paths(&self.lesson) {
+        for path in referenced {
             let bytes = self.images.get(&path).ok_or("Missing lesson image")?;
             if image_info(bytes)?.path != path {
                 return Err("Lesson image hash or format does not match its path".into());
