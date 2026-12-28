@@ -50,6 +50,8 @@ pub struct Index {
     pub source_sha256: String,
     pub systems: BTreeMap<String, Vec<Span>>,
     pub metadata: BTreeMap<String, Span>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preview: Option<Span>,
 }
 
 fn default_shards() -> usize {

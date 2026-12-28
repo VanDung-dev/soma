@@ -147,6 +147,7 @@ impl Library {
             for span in index
                 .metadata
                 .values()
+                .chain(index.preview.iter())
                 .chain(index.systems.values().flatten())
             {
                 let length = *lengths.get(span.shard).context("Invalid shard index")?;
@@ -186,6 +187,15 @@ impl Library {
     pub fn systems(&self, model: &str) -> Result<Vec<String>> {
         let (_, index) = open(model, self.credentials(model)?)?;
         Ok(index.systems.into_keys().collect())
+    }
+
+    pub fn preview(&self, model: &str) -> Result<Option<Vec<u8>>> {
+        let (mut reader, index) = open(model, self.credentials(model)?)?;
+        let Some(span) = index.preview else {
+            return Ok(None);
+        };
+        let mut bytes = reader.read(span)?;
+        Ok(Some(std::mem::take(&mut *bytes)))
     }
 
     pub fn system_bytes(&self, model: &str, system: &str) -> Result<Vec<u8>> {
@@ -348,6 +358,12 @@ pub fn verify(root: &Path, path: &Path, keys: &Path) -> Result<()> {
         );
         let glb = gltf::Gltf::from_reader(File::open(&file)?)?;
         let originals = source::systems(&glb)?;
+        if let Some(span) = index.preview {
+            ensure!(
+                *reader.read(span)? == crate::preview::png(model, &originals)?,
+                "Preview mismatch: {model}"
+            );
+        }
         ensure!(
             originals.len() == index.systems.len(),
             "System count differs"

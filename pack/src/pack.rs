@@ -1,6 +1,6 @@
 use crate::{
     format::{DEFAULT_SHARDS, Index, Key, MAX_SHARDS, Span, shard},
-    keyring, source,
+    keyring, preview, source,
 };
 use anyhow::{Context, Result, ensure};
 use ring::rand::{SecureRandom, SystemRandom};
@@ -49,13 +49,19 @@ impl Model {
             model: name,
             systems: BTreeMap::new(),
             metadata: BTreeMap::new(),
+            preview: None,
         };
         let mut model = Self {
             key: Key::generate()?,
             index,
             next: 1,
         };
-        for system in source::systems(&glb)? {
+        let systems = source::systems(&glb)?;
+        if preview::has_view(&model.index.model) {
+            let png = Zeroizing::new(preview::png(&model.index.model, &systems)?);
+            model.index.preview = Some(model.stage(spool, &png)?);
+        }
+        for system in systems {
             let scene = Zeroizing::new(serde_json::to_vec(&system.scene)?);
             let mut blocks = vec![model.stage(spool, &scene)?];
             let mut buffer = Zeroizing::new(Vec::with_capacity(target));
@@ -90,7 +96,13 @@ impl Model {
             .systems
             .values_mut()
             .map(|blocks| blocks.iter_mut().collect())
-            .chain(std::iter::once(self.index.metadata.values_mut().collect()))
+            .chain(std::iter::once(
+                self.index
+                    .metadata
+                    .values_mut()
+                    .chain(self.index.preview.iter_mut())
+                    .collect(),
+            ))
     }
 
     fn write_index(&self, shards: &mut Shards) -> Result<(&str, &Key, Span)> {

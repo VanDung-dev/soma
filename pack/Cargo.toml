@@ -7,7 +7,7 @@ rust-version.workspace = true
 
 [features]
 default = ["cli"]
-cli = ["dep:clap", "dep:gltf", "dep:tempfile"]
+cli = ["dep:clap", "dep:gltf", "dep:tempfile", "dep:glam", "dep:image", "dep:renderer"]
 
 [[bin]]
 name = "plastic-pack"
@@ -16,7 +16,10 @@ required-features = ["cli"]
 [dependencies]
 anyhow = "1"
 clap = { version = "4", features = ["derive"], optional = true }
+glam = { workspace = true, optional = true }
 gltf = { version = "1.4", default-features = false, features = ["names", "extras"], optional = true }
+image = { version = "=0.25.10", default-features = false, features = ["png"], optional = true }
+renderer = { workspace = true, optional = true }
 ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

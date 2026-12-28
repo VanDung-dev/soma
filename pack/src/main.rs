@@ -1,6 +1,6 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand};
-use plastic_pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, measure, verify};
+use plastic_pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, measure, previews, verify};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -13,6 +13,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    Previews {
+        source: PathBuf,
+        output: PathBuf,
+        #[arg(long)]
+        candidates: bool,
+    },
     Pack {
         source: PathBuf,
         output: PathBuf,
@@ -42,6 +48,13 @@ enum Command {
 fn main() -> Result<()> {
     let started = Instant::now();
     match Cli::parse().command {
+        Command::Previews {
+            source,
+            output,
+            candidates,
+        } => {
+            previews(&source, &output, candidates)?;
+        }
         Command::Pack {
             source,
             output,

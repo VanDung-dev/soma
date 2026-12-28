@@ -2981,7 +2981,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "glam",
  "gltf",
+ "image",
+ "renderer",
  "ring",
  "serde",
  "serde_json",
