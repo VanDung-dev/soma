@@ -37,6 +37,8 @@ export type ModelViewerProps = {
   };
 };
 
+const statusLineSpace = 44;
+
 export function ModelViewer({ catalog, source }: ModelViewerProps) {
   const { language, otherLanguage, t } = useLanguage();
   const readSelection = !!source;
@@ -71,12 +73,14 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
   const target = useMemo(() => targetId ? catalog.target(targetId) : undefined, [catalog, targetId]);
   const focusViewport = () => measureViewport({ host: host.current!, frame: focusFrame.current!,
     menu: menuBar.current!, catalog: catalogPanel.current!, information: informationPanel.current!, hud: hud.current! });
+  const overviewBounds = (): [number, number] => [menuBar.current!.getBoundingClientRect().bottom + 6,
+    hud.current!.lastElementChild!.getBoundingClientRect().top - statusLineSpace];
 
   useEffect(() => {
     let active = true;
     restoredVisibility.current = false;
     let hiddenIds: string[] | null = null;
-    const viewer = connect(host.current!, { viewport: focusViewport, frameOverviewToWindow: true,
+    const viewer = connect(host.current!, { viewport: focusViewport, overviewBounds,
       onState: patch => {
         session.updateViewer(patch);
         if (!restoredVisibility.current && patch.structureIds?.length) {
@@ -154,7 +158,7 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
     for (const panel of panels) panel.addEventListener("transitionrun", startTransition);
     const observer = new ResizeObserver(centerControls);
     for (const element of [host.current!, menuBar.current!, catalogPanel.current!, informationPanel.current!]) observer.observe(element);
-    centerControls();
+    animateControls();
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -193,7 +197,7 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
         <StructureSearch query={query} onChange={setQuery} disabled={building || error} empty={!!search && !search.bestId} />
         <div className="catalog-tree">
           <StructureTree catalog={catalog} flatRoot={source?.flatRoot} visibleIds={visibleIds} selected={selected} targetId={targetId} reveal={reveal} disabled={building || error}
-            search={search} onVisibility={(ids, shown) => session.changeVisibility(ids, shown)} onFocus={focusStructures} onSelect={session.browseStructure}
+            search={search} onVisibility={(ids, shown) => session.changeVisibility(ids, shown)} onFocus={focusStructures} onSelect={session.browseTreeStructure}
             onTarget={session.browseTarget} />
         </div>
       </aside>

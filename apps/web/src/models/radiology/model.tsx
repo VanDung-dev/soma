@@ -9,7 +9,7 @@ import { ViewerOrientation } from "../../shared/viewer/orientation-axes";
 import { useViewerSession } from "../../shared/viewer/use-viewer-session";
 import { useCameraKeys } from "../../shared/keyboard/use-camera-keys";
 import { ViewerStatusNotice } from "../../shared/viewer/viewer-status";
-import { initialRadiologyRegion } from "./regions";
+import { initialRadiologyRegion, plasticMetersPerUnit } from "./regions";
 
 export type RadiologyControls = (command: AxialCommand) => boolean;
 
@@ -33,14 +33,17 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, hudControls,
   const focusFrame = useRef<HTMLDivElement>(null);
   const { sourceIds, modelIds, tissues } = useMemo(() => {
     if (plastic) {
-      const scan: { sourceIds: string[]; tissues: AxialTissueIds } = plastic.data.radiology();
-      return { ...scan, modelIds: catalog.roots.map(root => root.id) };
+      const scan: { sourceIds: string[]; tissues: AxialTissueIds; missing: string[] } = plastic.data.radiology();
+      if (scan.missing.length) console.warn("Pack structures missing for CT and MRI tissues", scan.missing);
+      return { sourceIds: scan.sourceIds, tissues: scan.tissues, modelIds: catalog.roots.map(root => root.id) };
     }
     const modelIds = catalog.roots.filter(root => root.model && root.id !== "collection:f507b0b2677b8d3c").map(root => root.id);
     const sourceIds = [...new Set(modelIds.flatMap(id => catalog.members(id)))];
     return { sourceIds, modelIds, tissues: {
       bone: catalog.members("collection:baf3076d0495a617"),
       vascular: catalog.members("collection:6615dc5923dfcc27"),
+      bloodWall: [],
+      organ: [],
       lung: catalog.members("collection:563064b4625834fd"),
       fluid: [
         ...catalog.members("collection:3bd5ba004257bcbd"),
@@ -48,6 +51,14 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, hudControls,
         ...catalog.members("collection:91031a7550ee7452"),
         "za:ca9d07979ec66c1b",
       ],
+      membrane: [],
+      fat: [],
+      skin: [],
+      arachnoid: [],
+      airway: [],
+      dura: [],
+      bronchus: [],
+      brain: [],
     } };
   }, [catalog, plastic]);
   const ready = scene === "ready" && !state.error;
@@ -87,6 +98,7 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, hudControls,
           position: 50,
           clipped: true,
           region: plastic ? initialRadiologyRegion.plasticLimits : initialRadiologyRegion.limits,
+          metersPerUnit: plastic ? plasticMetersPerUnit : 1,
           tissues,
         },
       },

@@ -62,7 +62,7 @@ function PlasticRadiology({ pack }: { pack: ReturnType<typeof usePack> }) {
   const plastic = useMemo(() => data ? { data, start } : undefined, [data, start]);
   const selector = <SettingsOptions id="radiology-plastic-model" label={t("study.pack.models")}
     value={pack.radiologyModel} options={[["male", t("radiology.plasticMale")], ["female", t("radiology.plasticFemale")]]}
-    buttons hideLabel onChange={pack.setRadiologyModel} />;
+    buttons hideLabel onChange={radiologyModel => pack.change({ radiologyModel })} />;
   return <RadiologyWorkspace catalog={catalog} failed={failed} retry={retry} plastic={plastic} selector={selector} />;
 }
 
@@ -127,7 +127,7 @@ function RadiologyWorkspace({ catalog, failed, retry, plastic, selector }: {
         options={planeGroups.map(({ label, options }) => [options[0], t(label)] as const)}
         buttons hideLabel disabled={!slice} onChange={plane => controls.current?.({ kind: "plane", plane })} />
       <div className="radiology-direction-control">
-        <span className="radiology-current-direction">{t("radiology.viewingFrom")} {viewingDirection}</span>
+        <span className="radiology-current-direction">{t("radiology.viewingFrom", { direction: viewingDirection })}</span>
         <button type="button" className="settings-option radiology-reverse-direction" disabled={!slice}
           aria-label={t("radiology.reverseDirectionLabel", { direction: viewingDirection })}
           onClick={() => controls.current?.({ kind: "plane", plane: planeGroup.options.find(option => option !== plane)! })}>

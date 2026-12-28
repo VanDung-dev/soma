@@ -3,14 +3,27 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { PlasticModel } from "../../content/content";
 import { Catalog } from "../../shared/catalog";
 import { getContent } from "../../shared/core";
+import type { MessageKey } from "../../shared/i18n";
+import { readSetting, writeSetting } from "../../shared/preferences/storage";
 import { preparePlasticSystem } from "../../shared/viewer/models/loader";
 import type { ViewerRuntime } from "../../shared/viewer/runtime";
 
+type PackSettings = { anatomyModel: string; enabled: boolean; radiologyModel: string };
+
+function savedPack(): PackSettings {
+  const saved = (isTauri() ? readSetting("pack") : undefined) as Partial<Record<keyof PackSettings, unknown>> | null | undefined;
+  return {
+    anatomyModel: typeof saved?.anatomyModel === "string" ? saved.anatomyModel : "male",
+    enabled: saved?.enabled === true,
+    radiologyModel: saved?.radiologyModel === "female" ? "female" : "male",
+  };
+}
+
 export function usePack() {
-  const [models, setModels] = useState<string[]>([]);
-  const [enabled, setEnabled] = useState(false);
-  const [anatomyModel, setAnatomyModel] = useState("male");
-  const [radiologyModel, setRadiologyModel] = useState("male");
+  const [models, setModels] = useState<string[]>();
+  const [error, setError] = useState<MessageKey>();
+  const [settings, setSettings] = useState(savedPack);
+  const change = useCallback((patch: Partial<PackSettings>) => setSettings(previous => ({ ...previous, ...patch })), []);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -20,12 +33,13 @@ export function usePack() {
       void invoke<string[]>("pack_models").then(names => {
         if (current !== request) return;
         setModels(names);
-        if (!names.length) setEnabled(false);
-        setAnatomyModel(previous => names.includes(previous) ? previous : "male");
-      }, () => {
+        setError(undefined);
+        if (names.length) setSettings(previous => names.includes(previous.anatomyModel) ? previous : { ...previous, anatomyModel: "male" });
+      }, reason => {
         if (current !== request) return;
+        console.error("Could not read the model pack", reason);
         setModels([]);
-        setEnabled(false);
+        setError(reason === "Pack is locked" ? "module.packLocked" : "module.packInvalid");
       });
     };
     refresh();
@@ -36,8 +50,9 @@ export function usePack() {
     };
   }, []);
 
-  return { models, enabled: enabled && models.length > 0, setEnabled,
-    anatomyModel, setAnatomyModel, radiologyModel, setRadiologyModel };
+  useEffect(() => { if (isTauri()) writeSetting("pack", settings); }, [settings]);
+
+  return { ...settings, models: models ?? [], error, change, enabled: settings.enabled && models?.length !== 0 };
 }
 
 export const PackContext = createContext<ReturnType<typeof usePack> | null>(null);

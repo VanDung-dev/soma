@@ -54,7 +54,7 @@ function ModelPicker({ pack }: { pack: ReturnType<typeof usePack> }) {
   const select = (model: string) => {
     setOpen(false);
     trigger.current?.focus();
-    pack.setAnatomyModel(model);
+    pack.change({ anatomyModel: model });
   };
 
   return <>
@@ -85,12 +85,13 @@ export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePack> }) {
   const flatRoot = data?.flat_root();
   const viewerSource = useMemo(() => {
     if (!data) return;
-    const key = `soma-plastic-visibility:${model}:`;
+    const cutaway = data.cutaway_ids();
+    const key = `soma-plastic-${cutaway.length ? "cutaway" : "visibility"}:${model}:`;
     return {
       title: model === "female" ? t("radiology.plasticFemale")
         : model === "male" ? t("radiology.plasticMale") : modelLabel(model),
       start,
-      loadHidden: async () => data.hidden_ids(localStorage.getItem(key) ?? "") ?? null,
+      loadHidden: async () => data.hidden_ids(localStorage.getItem(key) ?? "") ?? cutaway,
       saveHidden: async (ids: string[]) => { localStorage.setItem(key, data.visibility_text(ids)); },
     };
   }, [data, model, start, t]);

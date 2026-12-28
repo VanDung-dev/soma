@@ -8,6 +8,8 @@ export interface RadiologyRegion {
   plasticLimits: AxialRegionLimits;
 }
 
+export const plasticMetersPerUnit = 0.0254;
+
 export const radiologyRegions: readonly RadiologyRegion[] = [
   { id: "head", label: "radiology.region.head",
     plasticLimits: { min: [-3.6, 13.2, -4.9], max: [3.6, 22, 4.4] },
