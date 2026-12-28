@@ -1,11 +1,12 @@
 use super::{CatalogData, CatalogHierarchy, Structure};
 use catalog::{Catalog, Group, StudyTarget};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, value::RawValue};
+use serde_json::value::RawValue;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 mod radiology;
 pub use radiology::PlasticScan;
+use radiology::Tissue;
 
 #[derive(Deserialize)]
 struct ModelInfo {
@@ -14,12 +15,25 @@ struct ModelInfo {
     metadata: BTreeMap<String, Box<RawValue>>,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Notes {
+    muscle_regions: Vec<MuscleRegion>,
+    tissues: BTreeMap<Tissue, Vec<String>>,
+}
+
+#[derive(Deserialize)]
+struct MuscleRegion {
+    name: String,
+    structures: Vec<String>,
+}
+
 pub struct PlasticModel {
     layers: PlasticLayers,
+    notes: Notes,
     systems: Vec<String>,
     descriptions: HashMap<u64, Description>,
     description_ids: HashMap<String, u64>,
-    metadata: BTreeMap<String, Box<RawValue>>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -48,6 +62,15 @@ struct Object {
     full_name: String,
     cid: u64,
     layers: Vec<usize>,
+}
+
+impl Object {
+    fn name_without_side(&self) -> &str {
+        [" (Left)", " (Right)"]
+            .iter()
+            .find_map(|side| self.full_name.strip_suffix(side))
+            .unwrap_or(&self.full_name)
+    }
 }
 
 #[derive(Deserialize)]
@@ -82,6 +105,12 @@ impl PlasticModel {
         if layers.model != info.model {
             return Err("Wrong plastic model".into());
         }
+        let notes = info
+            .metadata
+            .get("soma.json")
+            .map(|raw| serde_json::from_str(raw.get()).map_err(|e| e.to_string()))
+            .transpose()?
+            .unwrap_or_default();
         let mut seen = HashSet::new();
         let systems: Vec<_> = layers
             .layers
@@ -112,10 +141,10 @@ impl PlasticModel {
         }
         Ok(Self {
             layers,
+            notes,
             systems,
             descriptions,
             description_ids,
-            metadata: info.metadata,
         })
     }
 
@@ -132,33 +161,22 @@ impl PlasticModel {
     }
 
     pub fn catalog(&self, system: &str) -> Result<CatalogData, String> {
-        CatalogData::from_plastic(&self.layers, system)
+        CatalogData::from_plastic(&self.layers, &self.notes.muscle_regions, system)
+    }
+
+    pub fn cutaway_ids(&self) -> Vec<String> {
+        let shown = self.layers.layers.len().saturating_sub(2);
+        self.layers
+            .objects
+            .iter()
+            .filter(|_| self.layers.show_layers() && shown > 0)
+            .filter(|object| object.layers.iter().all(|&layer| layer >= shown))
+            .map(|object| object.object_id.clone())
+            .collect()
     }
 
     pub fn description(&self, id: &str) -> Option<&Description> {
         self.descriptions.get(self.description_ids.get(id)?)
-    }
-
-    pub fn files(&self) -> Vec<String> {
-        self.metadata.keys().cloned().collect()
-    }
-
-    pub fn metadata_text(&self, file: &str) -> Result<String, String> {
-        let value = self
-            .metadata
-            .get(file)
-            .ok_or("Unknown plastic metadata file")?;
-        if file.ends_with(".jsonl") {
-            let rows: Vec<&RawValue> =
-                serde_json::from_str(value.get()).map_err(|e| e.to_string())?;
-            return Ok(rows
-                .iter()
-                .map(|row| row.get())
-                .collect::<Vec<_>>()
-                .join("\n"));
-        }
-        let document: Value = serde_json::from_str(value.get()).map_err(|e| e.to_string())?;
-        serde_json::to_string_pretty(&document).map_err(|e| e.to_string())
     }
 }
 
@@ -175,7 +193,11 @@ fn target(id: &str, name: &str, group: &str, parent_id: Option<String>) -> Study
 }
 
 impl CatalogData {
-    pub fn from_plastic(data: &PlasticLayers, system: &str) -> Result<Self, String> {
+    fn from_plastic(
+        data: &PlasticLayers,
+        muscle_regions: &[MuscleRegion],
+        system: &str,
+    ) -> Result<Self, String> {
         let show_layers = data.show_layers();
         let mut catalog = Catalog {
             schema_version: 1,
@@ -223,6 +245,23 @@ impl CatalogData {
             });
             layer_targets.push(Some((root, folder)));
         }
+        let mut regions = HashMap::new();
+        if let Some((group, &root)) = roots
+            .iter()
+            .find(|(_, root)| !show_layers && catalog.targets[**root].source_name == "Muscular")
+        {
+            for region in muscle_regions {
+                let folder = catalog.targets.len();
+                catalog.targets.push(target(
+                    &format!("{group}:{}", region.name),
+                    &region.name,
+                    group,
+                    Some((*group).clone()),
+                ));
+                let names = region.structures.iter().map(String::as_str);
+                regions.extend(names.map(|name| (name, (root, folder))));
+            }
+        }
         let mut parts = Vec::new();
         let mut objects = HashSet::new();
         for object in &data.objects {
@@ -267,6 +306,13 @@ impl CatalogData {
                         .push(object.object_id.clone());
                 }
             }
+            if let Some(&(root, folder)) = regions.get(object.name_without_side())
+                && root == primary_root
+            {
+                catalog.targets[folder]
+                    .structure_ids
+                    .push(object.object_id.clone());
+            }
             parts.push(Structure {
                 source_id: object.object_id.clone(),
                 source_name: object.full_name.clone(),
@@ -279,6 +325,20 @@ impl CatalogData {
         }
         if parts.is_empty() {
             return Err("Empty plastic model".into());
+        }
+        if !show_layers {
+            catalog
+                .targets
+                .retain(|target| target.parent_id.is_none() || !target.structure_ids.is_empty());
+            let names: HashMap<_, _> = parts
+                .iter()
+                .map(|part| (part.source_id.as_str(), part.source_name.to_lowercase()))
+                .collect();
+            for target in &mut catalog.targets {
+                target
+                    .structure_ids
+                    .sort_by_key(|id| names.get(id.as_str()));
+            }
         }
         let mut result = Self::new(CatalogHierarchy::from_layers(catalog));
         result.ingest_model_parts(parts);

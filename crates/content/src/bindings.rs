@@ -60,14 +60,8 @@ impl PlasticModel {
         value(&self.data.description(id))
     }
 
-    pub fn files(&self) -> Vec<String> {
-        self.data.files()
-    }
-
-    pub fn metadata_text(&self, file: &str) -> Result<String, JsValue> {
-        self.data
-            .metadata_text(file)
-            .map_err(|e| JsValue::from_str(&e))
+    pub fn cutaway_ids(&self) -> Vec<String> {
+        self.data.cutaway_ids()
     }
 
     pub fn hidden_ids(&self, stored: &str) -> Option<Vec<String>> {
@@ -222,14 +216,6 @@ impl CatalogData {
         self.data.ingest_model_metadata(data);
         Ok(())
     }
-    pub fn ingest_metadata(&mut self, root: &str, json: &str) -> Result<JsValue, JsValue> {
-        value(
-            &self
-                .data
-                .ingest(root, json)
-                .map_err(|e| JsValue::from_str(&e))?,
-        )
-    }
     pub fn finish(&mut self) -> Result<(), JsValue> {
         let options = js_sys::Intl::Collator::new(&js_sys::Array::new(), &js_sys::Object::new())
             .resolved_options();
@@ -247,36 +233,8 @@ impl CatalogData {
     pub fn openstax_reference(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.openstax_reference(id))
     }
-    pub fn search(&self, query: &str, language: &str, limit: usize) -> Result<JsValue, JsValue> {
-        value(&self.data.search(query, language, limit))
-    }
     pub fn search_tree(&self, query: &str, language: &str) -> Result<JsValue, JsValue> {
         value(&self.data.search_tree(query, language))
-    }
-    pub fn search_targets(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        let ids: Vec<String> = read(ids)?;
-        value(
-            &self
-                .data
-                .search_targets(query, language, limit, &ids)
-                .map_err(|e| JsValue::from_str(&e))?,
-        )
-    }
-    pub fn search_structures(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        let ids: Vec<String> = read(ids)?;
-        value(&self.data.search_structures(query, language, limit, &ids))
     }
     pub fn reveal(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.reveal(id))
@@ -302,24 +260,6 @@ pub fn anatomy_names(source: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn wikipedia_reference(source: &str) -> Result<JsValue, JsValue> {
     value(&crate::data::reference(source).map_err(|e| JsValue::from_str(&e))?)
-}
-
-#[wasm_bindgen]
-pub fn structure_name(source: &str, side: &str, language: &str) -> String {
-    let names = crate::data::structure_names(source, side);
-    if language == "en" { names.en } else { names.vi }
-}
-
-#[wasm_bindgen]
-pub fn target_name(source: &str, title: &str, language: &str) -> String {
-    let names = crate::data::target_names(source, title);
-    if language == "en" { names.en } else { names.vi }
-}
-
-#[wasm_bindgen]
-pub fn validate_metadata(json: &str, expected: JsValue) -> Result<JsValue, JsValue> {
-    let expected: Vec<String> = read(expected)?;
-    value(&crate::data::parse_metadata(json, &expected).map_err(|e| JsValue::from_str(&e))?)
 }
 
 #[wasm_bindgen]

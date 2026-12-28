@@ -1,7 +1,7 @@
 use catalog::Catalog;
 use content::data::{
     CatalogData, LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit,
-    PlasticModel, SearchRow, normalize, parse_metadata,
+    PlasticModel, normalize, parse_metadata,
 };
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
@@ -52,11 +52,14 @@ fn metadata() -> &'static str {
     })
 }
 
-fn structure_id<'a>(row: &SearchRow<'a>) -> &'a str {
-    match row {
-        SearchRow::Structure(row) => row.source_id,
-        SearchRow::Target(_) => panic!("Expected a structure"),
-    }
+fn ingest(data: &mut CatalogData, root: &str, json: &str) -> Result<(), String> {
+    let manifest = json!({"models": [
+        {"root_id": root, "file": "system.glb", "source_ids": data.members(root)}
+    ]});
+    let bundle = format!(r#"{{"manifest":{manifest},"metadata":{{"{root}":{json}}}}}"#);
+    let prepared = data.prepare_model_metadata(&[root.into()], &bundle)?;
+    data.ingest_model_metadata(prepared);
+    Ok(())
 }
 
 #[test]
@@ -241,8 +244,7 @@ fn skull_search_returns_the_linked_group_without_midword_noise() {
         })
         .collect();
     for (id, _) in packages {
-        data.ingest(&id, &bundle()["metadata"][&id].to_string())
-            .unwrap();
+        ingest(&mut data, &id, &bundle()["metadata"][&id].to_string()).unwrap();
     }
     data.finish("en-US").unwrap();
     let skull = source_catalog()
@@ -250,28 +252,14 @@ fn skull_search_returns_the_linked_group_without_midword_noise() {
         .iter()
         .find(|target| target.source_name == "Cranium")
         .unwrap();
-    for query in ["sọ", "SỌ", " so ", "Cranium"] {
-        let page = data.search(query, "vi", 20);
-        let SearchRow::Target(first) = &page.items[0] else {
-            panic!("Find the skull group first: {query}")
-        };
-        assert_eq!(first.id, skull.id);
-        assert_eq!(first.names.vi, "Sọ");
-        assert_eq!(first.count, 54);
-        assert_eq!(data.members(first.id).unwrap(), skull.structure_ids);
-    }
-    let page = data.search("sọ", "vi", usize::MAX);
-    assert!(!page.items.iter().any(
-        |row| matches!(row, SearchRow::Structure(row) if row.source_id == "za:a250b6a53af7f133")
-    ));
-    assert!(page.items.iter().any(
-        |row| matches!(row, SearchRow::Structure(row) if row.names.vi == "Cân trên sọ · trái")
-    ));
-    assert_eq!(data.search("extens", "en", 1).items.len(), 1);
+    let target = data.target(&skull.id).unwrap();
+    assert_eq!(target.names.vi, "Sọ");
+    assert_eq!(target.count, 54);
+    assert_eq!(data.members(target.id).unwrap(), skull.structure_ids);
     let path = data.reveal(&skull.id);
     assert_eq!(path[0].0, skull.id);
     assert_eq!(&path[1].0, skull.parent_id.as_ref().unwrap());
-    for query in ["sọ", "SO\u{323}", "so", "Cranium"] {
+    for query in ["sọ", "SỌ", "SO\u{323}", " so ", "Cranium"] {
         let tree = data.search_tree(query, "vi").unwrap();
         assert_eq!(tree.best_id.as_deref(), Some(skull.id.as_str()));
         assert!(tree.folders.contains(&skull.id));
@@ -290,10 +278,9 @@ fn skull_search_returns_the_linked_group_without_midword_noise() {
     let tree = data.search_tree("so", "vi").unwrap();
     assert!(!tree.highlights.contains_key("Các sợi vòng mi · phải"));
     assert!(data.search_tree("---", "vi").is_none());
-    assert_eq!(data.search("sọ", "vi", 0).total, page.total);
-    assert!(data.search("sọ", "vi", 0).items.is_empty());
     data.clear_metadata();
-    assert!(data.search("sọ", "vi", 20).items.is_empty());
+    let tree = data.search_tree("sọ", "vi").unwrap();
+    assert!(tree.best_id.is_none() && tree.structures.is_empty() && tree.folders.is_empty());
 }
 
 #[test]
@@ -308,8 +295,12 @@ fn tree_search_ranks_all_catalog_matches_without_the_editor_candidate_limit() {
     parts[120]["source_name"] = "Tree search".into();
     parts[120]["laterality"] = "".into();
     let exact_id = parts[120]["source_id"].as_str().unwrap().to_owned();
-    data.ingest("collection:baf3076d0495a617", &metadata.to_string())
-        .unwrap();
+    ingest(
+        &mut data,
+        "collection:baf3076d0495a617",
+        &metadata.to_string(),
+    )
+    .unwrap();
     data.finish("en").unwrap();
 
     let tree = data.search_tree("tree search", "en").unwrap();
@@ -329,43 +320,6 @@ fn normalization_preserves_bilingual_search_rules() {
 }
 
 #[test]
-fn scoped_search_uses_catalog_names_before_any_models_load() {
-    let data = CatalogData::from_json(SOURCE).unwrap();
-    let ids = [
-        "collection:94f4f0afe3598035".to_owned(),
-        "collection:a6f4bb7246cd6e74".to_owned(),
-    ];
-    for query in ["cau nao", "CẦU NÃO", "Pons"] {
-        let page = data.search_targets(query, "vi", 1, &ids).unwrap();
-        assert_eq!(page.total, 1);
-        assert!(matches!(&page.items[0], SearchRow::Target(target) if target.id == ids[0]));
-    }
-    assert_eq!(
-        data.search_targets("Pons", "vi", 20, &ids[1..])
-            .unwrap()
-            .total,
-        0
-    );
-    assert_eq!(data.search_targets("", "en", 1, &ids).unwrap().total, 2);
-    assert_eq!(data.search("Pons", "vi", 20).total, 0);
-}
-
-#[test]
-fn scoped_part_search_returns_only_allowed_meshes() {
-    let mut data = CatalogData::from_json(SOURCE).unwrap();
-    data.ingest("collection:baf3076d0495a617", metadata())
-        .unwrap();
-    data.finish("vi").unwrap();
-    let ids = ["za:8e8f88fe40d45d19".to_owned()];
-    for query in ["xuong tran", "Frontal bone", "Os frontale", ""] {
-        let page = data.search_structures(query, "vi", 20, &ids);
-        assert_eq!(page.total, 1);
-        assert_eq!(structure_id(&page.items[0]), ids[0]);
-    }
-    assert_eq!(data.search_structures("Femur", "en", 20, &ids).total, 0);
-}
-
-#[test]
 fn openstax_related_readings_prefer_specific_collections_and_inherit_group_context() {
     let mut data = CatalogData::from_json(SOURCE).unwrap();
     let root = data
@@ -375,7 +329,7 @@ fn openstax_related_readings_prefer_specific_collections_and_inherit_group_conte
         .unwrap()
         .id
         .to_owned();
-    data.ingest(&root, metadata()).unwrap();
+    ingest(&mut data, &root, metadata()).unwrap();
     data.finish("en-US").unwrap();
     let parts: serde_json::Value = serde_json::from_str(metadata()).unwrap();
     for (name, section) in [
@@ -442,7 +396,7 @@ fn source_ties_follow_host_collation_and_invalid_locale_keeps_index() {
         .iter()
         .map(|p| p["source_id"].as_str().unwrap().to_owned())
         .collect();
-    data.ingest(&root, &metadata.to_string()).unwrap();
+    ingest(&mut data, &root, &metadata.to_string()).unwrap();
     for (locale, expected) in [("de", [0, 1]), ("sv", [1, 0])] {
         data.finish(locale).unwrap();
         let order: Vec<_> = data
@@ -474,41 +428,46 @@ fn metadata_validation_preserves_all_source_fields_and_is_atomic() {
         serde_json::to_value(&parts).unwrap(),
         original["structures"]
     );
-    data.ingest(&root, metadata()).unwrap();
+    ingest(&mut data, &root, metadata()).unwrap();
     data.finish("en-US").unwrap();
     let before = data.identities();
     assert_eq!(before.len(), expected.len());
     let before = before.into_iter().map(str::to_owned).collect::<Vec<_>>();
     for invalid in ["null", "{}", "{", r#"{"structures":[]}"#] {
-        assert!(data.ingest(&root, invalid).is_err());
+        assert!(ingest(&mut data, &root, invalid).is_err());
         assert_eq!(data.identities(), before);
     }
-    assert!(parse_metadata(metadata(), &expected[1..]).is_err());
+    let reversed: Vec<_> = expected.iter().rev().cloned().collect();
+    assert_eq!(
+        serde_json::to_value(parse_metadata(metadata(), &reversed).unwrap()).unwrap(),
+        original["structures"]
+    );
+    let mut other = expected.clone();
+    other[0] = "missing".into();
+    let mut repeated = expected.clone();
+    repeated[0] = repeated[1].clone();
+    for ids in [&expected[1..], &other, &repeated] {
+        let error = parse_metadata(metadata(), ids).err().unwrap();
+        assert!(error.contains("Metadata không khớp catalog"), "{error}");
+    }
+    let mut wrong_type = original["structures"][0].clone();
+    wrong_type["collections"] = json!([123]);
+    for structures in [
+        json!([null]),
+        json!([original["structures"][0], original["structures"][0]]),
+        json!([wrong_type]),
+    ] {
+        let invalid = json!({"structures": structures}).to_string();
+        let error = parse_metadata(&invalid, &expected).err().unwrap();
+        assert!(error.contains("Metadata không hợp lệ"), "{error}");
+    }
     let mut duplicate = original;
     duplicate["structures"][1] = duplicate["structures"][0].clone();
-    assert!(data.ingest(&root, &duplicate.to_string()).is_err());
+    assert!(ingest(&mut data, &root, &duplicate.to_string()).is_err());
     assert_eq!(data.identities(), before);
-    let page = data.search("xuong dui trai", "vi", 20);
-    let SearchRow::Structure(first) = &page.items[0] else {
-        panic!("Expected femur")
-    };
-    assert!(first.names.vi.starts_with("Xương đùi · trái"));
-    assert!(data.search("---", "vi", 20).items.is_empty());
-    for language in ["vi", "en"] {
-        let all = data.search("", language, usize::MAX);
-        for limit in [0, 1, 20, usize::MAX] {
-            let page = data.search(" \t\n", language, limit);
-            assert_eq!(page.total, expected.len());
-            assert_eq!(
-                page.items.iter().map(structure_id).collect::<Vec<_>>(),
-                all.items
-                    .iter()
-                    .take(limit)
-                    .map(structure_id)
-                    .collect::<Vec<_>>()
-            );
-        }
-    }
+    let femur = data.search_tree("xuong dui trai", "vi").unwrap().best_id;
+    let femur = data.detail(&femur.unwrap()).unwrap();
+    assert!(femur.names.vi.starts_with("Xương đùi · trái"));
     data.clear_metadata();
     assert!(data.identities().is_empty());
     assert!(data.detail(&expected[0]).is_none());
@@ -525,7 +484,7 @@ fn tree_snapshots_keep_display_membership_and_bound_direct_rows() {
         .id
         .clone();
     let ids = data.members(&root).unwrap().to_vec();
-    data.ingest(&root, metadata()).unwrap();
+    ingest(&mut data, &root, metadata()).unwrap();
     data.finish("en-US").unwrap();
     let visible: HashSet<_> = ids.iter().cloned().collect();
     let closed = data.tree(&HashSet::new(), &HashMap::new(), &visible);
@@ -754,4 +713,141 @@ fn plastic_metadata_preserves_layer_order_and_resolves_shared_descriptions() {
 
     info["systems"] = json!(["Arterial", "Unknown"]);
     assert!(PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap()).is_err());
+}
+
+#[test]
+fn plastic_names_stay_as_written_and_structures_are_sorted_by_name() {
+    let model = |name: &str, objects: serde_json::Value, layers: usize| {
+        let layers: Vec<_> = (0..layers)
+            .map(|i| {
+                json!({"id": format!("l{i}"), "name": format!("Layer {i}"),
+                       "system_id": "s", "system": "Skeletal"})
+            })
+            .collect();
+        let info = json!({
+            "model": name,
+            "systems": ["Skeletal"],
+            "metadata": {
+                "layers.json": {"model": name, "layers": layers, "objects": objects},
+                "descriptions.jsonl": []
+            }
+        });
+        PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap()).unwrap()
+    };
+    let objects = json!([
+        {"object_id": "unknown", "cid": 1, "full_name": "Unmapped Bone (Left)", "layers": [0]},
+        {"object_id": "right", "cid": 2, "full_name": "Femur (Right)", "layers": [0]},
+        {"object_id": "left", "cid": 3, "full_name": "FEMUR (Left)", "layers": [0]}
+    ]);
+    let body = model("male", objects, 1);
+    let catalog = body.catalog("").unwrap();
+    assert_eq!(catalog.members("s").unwrap(), ["left", "right", "unknown"]);
+    let same = |name: &str| json!({"vi": name, "en": name});
+    let names = |id: &str| serde_json::to_value(catalog.detail(id)).unwrap()["names"].clone();
+    assert_eq!(
+        serde_json::to_value(&catalog.roots()[0].names).unwrap(),
+        same("Skeletal")
+    );
+    assert_eq!(names("right"), same("Femur (Right)"));
+    assert!(body.cutaway_ids().is_empty());
+
+    let sample = json!([
+        {"object_id": "outer", "cid": 1, "full_name": "Outer", "layers": [5]},
+        {"object_id": "middle", "cid": 2, "full_name": "Middle", "layers": [4, 5]},
+        {"object_id": "inner", "cid": 3, "full_name": "Inner", "layers": [3, 4, 5]}
+    ]);
+    assert_eq!(
+        model("sample", sample, 6).cutaway_ids(),
+        ["outer", "middle"]
+    );
+}
+
+#[test]
+fn whole_body_muscles_are_grouped_by_region_without_losing_unlisted_ones() {
+    let info = json!({
+        "model": "male",
+        "systems": ["Muscular", "Skeletal"],
+        "metadata": {
+            "layers.json": {
+                "model": "male",
+                "layers": [
+                    {"id": "l1", "name": "Layer 1", "system_id": "m", "system": "Muscular"},
+                    {"id": "l2", "name": "Layer 1", "system_id": "s", "system": "Skeletal"}
+                ],
+                "objects": [
+                    {"object_id": "new", "cid": 1, "full_name": "Other Muscle", "layers": [0]},
+                    {"object_id": "back", "cid": 2, "full_name": "Back Muscle (Left)", "layers": [0]},
+                    {"object_id": "arm", "cid": 3, "full_name": "Arm Muscle (Right)", "layers": [0]},
+                    {"object_id": "bone", "cid": 4, "full_name": "Arm Muscle", "layers": [1]}
+                ]
+            },
+            "descriptions.jsonl": [],
+            "soma.json": {"muscle_regions": [
+                {"name": "Muscles of head", "structures": ["Head Muscle"]},
+                {"name": "Muscles of back", "structures": ["Back Muscle"]},
+                {"name": "Muscles of upper limb", "structures": ["Arm Muscle"]}
+            ]}
+        }
+    });
+    let model = PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap()).unwrap();
+    let catalog = model.catalog("").unwrap();
+    assert_eq!(catalog.members("m").unwrap(), ["arm", "back", "new"]);
+    assert_eq!(catalog.members("s").unwrap(), ["bone"]);
+    assert_eq!(catalog.members("m:Muscles of back").unwrap(), ["back"]);
+    assert_eq!(catalog.members("m:Muscles of upper limb").unwrap(), ["arm"]);
+    assert!(catalog.target("m:Muscles of head").is_none());
+    let names = serde_json::to_value(catalog.target("m:Muscles of back").unwrap()).unwrap();
+    assert_eq!(names["names"]["vi"], "Muscles of back");
+}
+
+#[test]
+fn plastic_radiology_prefers_tissues_named_by_the_pack_over_the_body_system() {
+    let object = |id: &str, name: &str, layer: usize| json!({"object_id": id, "cid": 1, "full_name": name, "layers": [layer]});
+    let scan = |notes: Option<serde_json::Value>| {
+        let systems = ["Skeletal", "Arterial", "Digestive", "Muscular"];
+        let layers = systems.map(|system| json!({"id": format!("l-{system}"), "name": "Layer", "system_id": system, "system": system}));
+        let mut info = json!({
+            "model": "male",
+            "systems": systems,
+            "metadata": {
+                "layers.json": {
+                    "model": "male",
+                    "layers": layers,
+                    "objects": [
+                        object("bone", "Bone", 0),
+                        object("wall", "Vessel (Left)", 1),
+                        object("vessel", "Branch of Vessel", 1),
+                        object("organ", "Organ", 2),
+                        object("lining", "Organ Lining", 2),
+                        object("muscle", "Muscle", 3)
+                    ]
+                },
+                "descriptions.jsonl": []
+            }
+        });
+        if let Some(notes) = notes {
+            info["metadata"]["soma.json"] = notes;
+        }
+        let model = PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap())?;
+        Ok::<_, String>(serde_json::to_value(model.radiology().unwrap()).unwrap())
+    };
+    let named = scan(Some(json!({"tissues": {
+        "bloodWall": ["Vessel"], "airway": ["Organ Lining", "Renamed Lining"]
+    }})))
+    .unwrap();
+    assert_eq!(named["missing"], json!(["Renamed Lining"]));
+    for (tissue, ids) in [
+        ("bone", json!(["bone"])),
+        ("bloodWall", json!(["wall"])),
+        ("vascular", json!(["vessel"])),
+        ("organ", json!(["organ"])),
+        ("airway", json!(["lining"])),
+        ("brain", json!([])),
+    ] {
+        assert_eq!(named["tissues"][tissue], ids, "{tissue}");
+    }
+    let plain = scan(None).unwrap();
+    assert_eq!(plain["missing"], json!(["soma.json"]));
+    assert_eq!(plain["tissues"]["vascular"], json!(["wall", "vessel"]));
+    assert!(scan(Some(json!({"tissues": {"unknown": []}}))).is_err());
 }
