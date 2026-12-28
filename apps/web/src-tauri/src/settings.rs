@@ -26,7 +26,7 @@ fn valid(name: &str, value: &Value) -> bool {
         "language" => matches!(value.as_str(), Some("vi" | "en")),
         "theme" => matches!(value.as_str(), Some("auto" | "light" | "dark")),
         "fontSize" => font_pt(value).is_some(),
-        "graphics" | "shortcuts" => value.is_object(),
+        "graphics" | "shortcuts" | "pack" => value.is_object(),
         "camera" => value.as_str().is_some_and(|id| id.len() <= 1024),
         UPDATE_PRERELEASE | UPDATE_ON_STARTUP => value.is_boolean(),
         _ => false,

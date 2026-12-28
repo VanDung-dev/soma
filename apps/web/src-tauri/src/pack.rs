@@ -42,6 +42,9 @@ async fn with_library<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn pack_models(window: WebviewWindow) -> Result<Vec<String>> {
+    if !app_root(&window).is_ok_and(|root| root.join("pack").exists()) {
+        return Ok(Vec::new());
+    }
     with_library(window, |library| {
         let models = library.available_models().map_err(|_| INVALID)?;
         if !models.iter().any(|name| name == "male") || !models.iter().any(|name| name == "female")
@@ -49,14 +52,6 @@ pub async fn pack_models(window: WebviewWindow) -> Result<Vec<String>> {
             return Err(INVALID);
         }
         Ok(models)
-    })
-    .await
-}
-
-#[tauri::command]
-pub async fn pack_systems(window: WebviewWindow, model: String) -> Result<Vec<String>> {
-    with_library(window, move |library| {
-        library.systems(&model).map_err(|_| INVALID)
     })
     .await
 }

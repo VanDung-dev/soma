@@ -254,7 +254,6 @@ fn main() -> Result<(), tauri::Error> {
             get_catalog,
             models::expanded_model_member_path,
             pack::pack_models,
-            pack::pack_systems,
             pack::read_plastic_model,
             pack::read_plastic_preview,
             pack::read_plastic_system,
