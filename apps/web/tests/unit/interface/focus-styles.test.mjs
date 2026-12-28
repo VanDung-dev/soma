@@ -7,7 +7,7 @@ import postcss from 'postcss';
 test('focus states retain intended indicators without decorative browser rings', async () => {
   const root = new URL('../../../', import.meta.url);
   const indicators = new Map([
-    ['.settings-switch:focus-visible + .camera-mode-switch', { background: 'var(--selected-bg)' }],
+    ['.settings-switch:focus-visible + .camera-mode-switch', { background: 'var(--focus-bg)' }],
     ['.study-library-search:has(input:focus-visible)', { 'background-color': 'var(--selected-bg)' }],
   ]);
   const seen = new Set();

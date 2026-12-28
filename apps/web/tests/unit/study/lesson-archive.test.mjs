@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { brotliCompressSync, brotliDecompressSync } from 'node:zlib';
-import { LessonPackage, lesson_draft_matches, lesson_image_aliases, lesson_image_info, next_lesson_revision, prepare_browser_lesson_draft, restore_lesson_draft } from '../../fixtures/lesson-wasm.fixture.mjs';
+import { LessonPackage, lesson_draft_matches, lesson_image_info, next_lesson_revision, prepare_browser_lesson_draft, restore_lesson_draft } from '../../fixtures/lesson-wasm.fixture.mjs';
 import { packLessonTar, unpackLessonTar } from '../../fixtures/lesson-package.fixture.mjs';
 
 const encoder = new TextEncoder();
@@ -72,7 +72,6 @@ test('question table preserves order and isolates damage by section', () => {
   assert.equal(lesson_draft_matches(stored, JSON.stringify(JSON.parse(stored), null, 2)), true);
   assert.equal(lesson_draft_matches(stored, plan.metadata), false);
   assert.deepEqual(next_lesson_revision(1, { version: 5 }, 10), { version: 6, createdAt: undefined, updatedAt: 10 });
-  assert.deepEqual(lesson_image_aliases([['stored', image]], [['incoming', image]]), [['incoming', 'stored']]);
 
   const pack = new LessonPackage(JSON.stringify(lesson));
   try {

@@ -66,11 +66,10 @@ export async function checkStructureTree() {
     scroll.scrollTop = scroll.scrollHeight;
     await waitFor(() => rows().length > beforeScroll, 'Scrolling must load more structures');
     const bundle = await (await fetch('/' + target.model.path.replace(/\.glb(?:\.br)?$/, '.json'))).json();
-    const metadata = bundle.metadata[target.id];
     const store = await getCatalog();
     try {
-      store.ingestMetadata(store.roots.find(root => root.id === target.id), JSON.stringify(metadata));
-      store.finish();
+      store.metadata.ingest(store.metadata.prepare([target.id], JSON.stringify(bundle)));
+      store.metadata.finish();
       const lastId = ids.at(-1);
       const last = store.detail(lastId);
       const beforeSearch = selected();

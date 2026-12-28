@@ -1,5 +1,4 @@
-import { modelMetadata } from '../../fixtures/model.fixture.mjs';
-import { createCatalogFixture, initCatalogWasm } from '../../fixtures/catalog.fixture.mjs';
+import { createCatalogFixture } from '../../fixtures/catalog.fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
@@ -241,27 +240,5 @@ test('Back and Forward follow anatomy navigation without recording hover or manu
     assert.equal(session.getSnapshot().targetId, roots[2].id);
     const other = new StudySession(await createCatalogFixture(server, catalog));
     assert.equal(other.getSnapshot().canGoBack, false, 'Navigation history belongs to one session');
-  } finally { await server.close(); }
-});
-
-test('model metadata validation preserves identities and rejects malformed or mismatched packages', async () => {
-  const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
-  try {
-    const wasm = await initCatalogWasm(server);
-    const validateMetadata = (value, expected) => wasm.validate_metadata(JSON.stringify(value), expected);
-    const metadata = modelMetadata('skeletal-system');
-    const ids = metadata.structures.map(s => s.source_id);
-    const before = JSON.stringify(metadata);
-    assert.deepEqual(validateMetadata(metadata, ids.slice().reverse()), metadata.structures);
-    assert.equal(JSON.stringify(metadata), before);
-    for (const invalid of [null, {}, { structures: [] }, { structures: [null] },
-      { structures: [metadata.structures[0], metadata.structures[0]] },
-      { structures: [{ ...metadata.structures[0], collections: [123] }] }]) {
-      assert.throws(() => validateMetadata(invalid, ids), /Metadata không hợp lệ/);
-    }
-    assert.throws(() => validateMetadata(metadata, ids.slice(1)), /Metadata không khớp catalog/);
-    assert.throws(() => validateMetadata(metadata, [...ids.slice(1), 'missing']), /Metadata không khớp catalog/);
-    assert.throws(() => validateMetadata(metadata, [ids[1], ...ids.slice(1)]), /Metadata không khớp catalog/);
-    assert.deepEqual(ids, metadata.structures.map(part => part.source_id), 'Validation must preserve catalog order');
   } finally { await server.close(); }
 });

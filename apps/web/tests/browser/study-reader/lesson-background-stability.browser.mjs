@@ -111,7 +111,7 @@ export async function checkLessonBackgroundStability(page) {
       focused([0.5, 0.5]);
       const rootId = 'collection:baf3076d0495a617';
       const ids = catalog.members(rootId);
-      const { bundle } = catalog.modelLoadPlan([rootId]);
+      const { bundle } = catalog.metadata.plan([rootId]);
       for await (const { geometry } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
         viewer.appendPrepared(geometry, 1, false);
       }
