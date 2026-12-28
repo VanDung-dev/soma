@@ -45,7 +45,7 @@
 }
 .model-tag-anchor[data-selected="true"] .model-tag { border-color: var(--accent); }
 .model-tag:hover { background: var(--control-hover); }
-.model-tag:focus-visible { background: var(--selected-bg); }
+.model-tag:focus-visible { background: var(--focus-bg); }
 .model-tag[data-editable="true"] { cursor: grab; touch-action: none; user-select: none; }
 .model-tag-anchor[data-moving="true"] .model-tag { cursor: grabbing; }
 .model-tag-note { display: block; margin-top: 2px; color: var(--muted-dark); font-weight: 400; }

@@ -57,7 +57,7 @@
 
 .lessons-screen[data-editor="true"] > p { padding: 20px; }
 .lessons-screen[data-editor="true"] > .lesson-button { margin-left: 20px; }
-.lesson-save-retry { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 11px; text-decoration: underline; }
+.lesson-save-retry { padding: 0; border: 0; background: transparent; color: var(--accent); font-size: 12px; text-decoration: underline; }
 
 .lesson-editor-scene { position: absolute; inset: 0; pointer-events: none; transition: opacity .24s ease, visibility .24s allow-discrete; }
 .lesson-editor-scene[data-active="false"] { opacity: 0; visibility: hidden; }
@@ -130,7 +130,7 @@
 @container lesson (max-width: 556px) {
   .lesson-structure-tools > :first-child { max-width: calc(100% - 82px); }
   .lesson-part-card h3 { font-size: 14px; }
-  .lesson-part-card :is(.international-name, .latin-name) { font-size: 11px; }
+  .lesson-part-card :is(.international-name, .latin-name) { font-size: 12px; }
   .lesson-part-card .lesson-button { max-width: 95px; }
   .lesson-restore-region { align-self: flex-start; }
 }

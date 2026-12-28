@@ -150,7 +150,7 @@ export async function saveImportedLesson(lesson: Lesson, images: LessonImages, p
 export async function packStudyDocument(lesson: Lesson, language: string, catalog?: Catalog, fileImages?: LessonImages) {
   const ownedCatalog = catalog ? undefined : await getCatalog();
   let modelIds: string[];
-  try { modelIds = (catalog ?? ownedCatalog!).lessonModels(lesson); }
+  try { modelIds = (catalog ?? ownedCatalog!).lessons.models(lesson); }
   finally { ownedCatalog?.free(); }
   const paths = lessonImagePaths(lesson);
   const images = fileImages ? [...fileImages].filter(([path]) => paths.has(path)) : [...await loadLessonImages(lesson.id, paths)];

@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { useLessonImages } from "../../shared/media/image-context";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { Catalog, LessonSceneVisibilityEdit } from "../../../shared/catalog/types";
+import type { Catalog } from "../../../shared/catalog/types";
 import { translateMessage, useLanguage } from "../../../shared/i18n";
 import type { Language } from "../../../shared/i18n";
 import { emptyLessonText, LessonValidationError, lessonSceneFields, lessonSceneStep, lessonSnapshotFields, lessonText, newLessonId, readLesson, lessonDisplayLocale } from "../../shared/contract";
@@ -16,11 +16,11 @@ import { exportLesson } from "../../shared/storage/source";
 import { findLessonSection, lessonSectionAt, lessonSectionTitle, restoreSavedScene } from "../../shared/sections";
 import { useLessonSceneVisibleIds } from "../../shared/viewer/viewer";
 import { LessonOutline } from "../../shared/workspace/outline-editor";
-import type { SceneView } from "../../../shared/viewer/contracts";
 import { LessonContentPanel, LessonOutlineDetails, LessonStepNavigation, StudyEditorHeader, StudyWorkspaceLayout, useStudyOutline } from "../../shared/workspace/workspace";
 import type { StudyEditorExitHandle } from "../../shared/workspace/exit";
 import type { LessonImages } from "../../shared/storage/images";
 import { useLessonConfirm } from "../../shared/workspace/confirm";
+import { useModelSettings } from "./model-settings";
 import { LessonSectionEditor, useQuestionTagAuthoring } from "./section-editor";
 
 type StudyEditorProps = {
@@ -57,17 +57,10 @@ export function StudyEditor({
   const { imageUpload, imageUploading: coverUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
   const [contentImageUploading, setContentImageUploading] = useState(false);
   const imageUploading = coverUploading || contentImageUploading;
-  const [revealPart, setRevealPart] = useState<{ id: string; target?: boolean }>();
   const [orderStatus, setOrderStatus] = useState("");
   const index = findLessonSection(draft.steps, selected);
   const outline = useStudyOutline("edit", outlineInitiallyOpen);
   const [sceneFrame, setSceneFrame] = useState<HTMLDivElement | null>(null);
-  const [resetVersion, setResetVersion] = useState(0);
-  const [modelReloadVersion, setModelReloadVersion] = useState(0);
-  const [modelSettingsOpen, setModelSettingsOpen] = useState(false);
-  const [settingsScene, setSettingsScene] = useState<LessonScene & { modelIds: string[]; visibleIds: string[]; sceneRef?: string }>();
-  const settingsSceneDirty = useRef(false);
-  const originalSettingsScene = useRef<typeof settingsScene>(undefined);
   const [modelControlsHost, setModelControlsHost] = useState<HTMLDivElement | null>(null);
   const [modelActionsHost, setModelActionsHost] = useState<HTMLDivElement | null>(null);
   const modelSettingsTrigger = useRef<HTMLButtonElement>(null);
@@ -80,21 +73,21 @@ export function StudyEditor({
       onLocaleChange(onlyLanguage);
     }
   }, [draft.languages, editorLanguage, onLocaleChange]);
-  useEffect(() => { setModelSettingsOpen(false); setSettingsScene(undefined); settingsSceneDirty.current = false; }, [selected]);
   const { step: active, previous: previousStep, next: nextStep, position } = lessonSectionAt(draft.steps, index);
   const primaryModelId = draft.modelIds?.[0] || draft.modelId;
   const scene = useMemo(() => resolveEditorScene(draft, index), [draft, index]);
-  const modelIds = catalog.lessonSceneModels(draft, scene);
+  const modelIds = catalog.lessons.sceneModels(draft, scene);
   const primarySceneModelId = modelIds[0] ?? primaryModelId;
   const visibleIds = useLessonSceneVisibleIds(catalog, scene);
   const modelKey = modelIds.join(",");
-  const targets = useMemo(() => catalog.lessonTargets(modelKey.split(",")), [catalog, modelKey]);
+  const targets = useMemo(() => catalog.lessons.targets(modelKey.split(",")), [catalog, modelKey]);
   const isDirty = draftDirty || sceneDirty;
   const heading = useRef<HTMLHeadingElement>(null);
   const titleField = useRef<HTMLInputElement>(null);
   const focusAdded = useRef<string | null>(null);
   const sceneHandle = useRef<EditorSceneHandle>(null);
   const editRevision = useRef(0);
+  const settings = useModelSettings({ catalog, selected, captureScene, onEdit: () => { editRevision.current++; } });
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
     if (focusAdded.current && focusAdded.current === selected) {
@@ -104,16 +97,22 @@ export function StudyEditor({
   }, [selected]);
 
   useImperativeHandle(exitRef, () => ({
-    hasUnstagedChanges: () => sceneDirty || hasUnappliedSettings(),
+    hasUnstagedChanges: () => sceneDirty || settings.hasUnapplied(),
     isUploading: () => imageUploading,
     save: async () => {
-      if (hasUnappliedSettings()) {
+      if (settings.hasUnapplied()) {
         setError(t("lessons.applyModelSettingsBeforeExit"));
         return false;
       }
       return save(false);
     },
   }));
+
+  function captureScene() {
+    const snapshot = sceneHandle.current?.capture();
+    if (!snapshot) setError(t("lessons.sceneSaveUnavailable"));
+    return snapshot;
+  }
 
   function stage(next: Lesson) {
     editRevision.current++;
@@ -127,7 +126,9 @@ export function StudyEditor({
   function resetScene() {
     if (!active) return;
     const restored = restoreSavedScene(active, savedBaseline, savedModelIds);
-    if (restored.kind !== "text") replaceSettingsScene(restored, savedModelIds, restored.sceneRef);
+    if (restored.kind === "text") return;
+    setError("");
+    settings.replace(restored, savedModelIds, restored.sceneRef);
   }
 
   function updateDraft(patch: Partial<Lesson>) {
@@ -136,8 +137,8 @@ export function StudyEditor({
 
   function captureSceneDraft(captureUnchanged = false): Lesson | undefined {
     if ((!sceneDirty && !captureUnchanged) || !showModel) return draft;
-    const snapshot = sceneHandle.current?.capture();
-    if (!snapshot) { setError(t("lessons.sceneSaveUnavailable")); return; }
+    const snapshot = captureScene();
+    if (!snapshot) return;
     const patch = lessonSceneFields({ targetId: sceneTargetId, ...snapshot }, modelIds);
     if (!active) return { ...draft, scene: patch, sceneRef: undefined };
     return { ...draft, steps: draft.steps.map(step => step.id === active.id
@@ -146,14 +147,11 @@ export function StudyEditor({
   }
 
   function captureModelView() {
-    const view = sceneHandle.current?.capture()?.view;
-    if (!view) {
-      setError(t("lessons.sceneSaveUnavailable"));
-      return;
-    }
+    const view = captureScene()?.view;
+    if (!view) return;
     setError("");
     setSceneDirty(false);
-    setResetVersion(value => value + 1);
+    settings.resetView();
     return view;
   }
 
@@ -191,98 +189,46 @@ export function StudyEditor({
   }
 
   function hideSceneStructures(ids: string[]) {
-    const live = sceneDirty ? sceneHandle.current?.capture() : undefined;
-    if (sceneDirty && !live) { setError(t("lessons.sceneSaveUnavailable")); return; }
-    const [, , nextVisibleIds] = catalog.editLessonSceneVisibility(modelIds, sceneTargetId, visibleIds, { kind: "hide", ids });
+    const live = sceneDirty ? captureScene() : undefined;
+    if (sceneDirty && !live) return;
+    const [, , nextVisibleIds] = catalog.lessons.editVisibility(modelIds, sceneTargetId, visibleIds, { kind: "hide", ids });
     const patch = lessonSceneFields({ targetId: sceneTargetId, visibleIds: nextVisibleIds, view: live?.view ?? scene?.view }, modelIds);
     setSceneDirty(false);
     if (!active) return updateDraft({ scene: patch });
     return updateActive({ ...active, kind: "observe", ...patch });
   }
 
-  function reloadModel() {
-    if (!settingsScene) return;
-    const live = sceneHandle.current?.capture();
-    if (!live) { setError(t("lessons.sceneSaveUnavailable")); return; }
-    editRevision.current++;
-    settingsSceneDirty.current = false;
-    setSettingsScene({ ...settingsScene, view: live.view });
-    setModelReloadVersion(value => value + 1);
-  }
-
   async function applyModelSettings() {
-    if (!active || !settingsScene) return;
-    const nextModelIds = settingsScene.modelIds;
+    if (!active || !settings.scene) return;
+    const nextModelIds = settings.scene.modelIds;
     const currentModelIds = scene?.modelIds ?? modelIds;
     const removedRoots = currentModelIds.filter(id => !nextModelIds.includes(id));
     if (removedRoots.length && (scene?.targetId || scene?.view || scene?.visibleIds?.length)
       && !await confirm(t("lessons.confirmSceneReset"), t("lessons.continue"))) return;
-    const live = settingsSceneDirty.current && nextModelIds.length ? sceneHandle.current?.capture() : undefined;
-    if (settingsSceneDirty.current && nextModelIds.length && !live) { setError(t("lessons.sceneSaveUnavailable")); return; }
-    const patch = lessonSceneFields(nextModelIds.length ? {
-      targetId: settingsScene.targetId,
-      visibleIds: settingsScene.visibleIds,
-      view: live?.view ?? settingsScene.view,
-      sceneRef: live ? undefined : settingsScene.sceneRef,
-    } : undefined, nextModelIds);
+    const patch = settings.capture();
+    if (!patch) return;
     setSceneDirty(false);
     updateActive({ ...active, kind: "observe", showModel: undefined, ...patch });
     closeModelSettings();
   }
 
-  function updateSettingsVisibility(edit: LessonSceneVisibilityEdit) {
-    if (!settingsScene) return false;
-    const live = settingsSceneDirty.current ? sceneHandle.current?.capture() : undefined;
-    if (settingsSceneDirty.current && !live) { setError(t("lessons.sceneSaveUnavailable")); return false; }
-    const [nextModelIds, targetId, nextVisibleIds] = catalog.editLessonSceneVisibility(settingsScene.modelIds, settingsScene.targetId,
-      settingsScene.visibleIds, edit);
-    editRevision.current++;
-    settingsSceneDirty.current = false;
-    setSettingsScene({ ...settingsScene, modelIds: nextModelIds, targetId,
-      visibleIds: nextVisibleIds, view: live?.view ?? settingsScene.view, sceneRef: undefined });
-    return true;
-  }
-
-  function replaceSettingsScene(source: LessonScene, ids: string[], sceneRef?: string) {
-    editRevision.current++;
-    settingsSceneDirty.current = false;
-    setError("");
-    setRevealPart(undefined);
-    setSettingsScene({ modelIds: ids, targetId: source.targetId, view: source.view,
-      visibleIds: catalog.lessonSceneVisibleIds(source), sceneRef });
-    setResetVersion(value => value + 1);
-  }
-
   function openModelSettings() {
     const live = sceneDirty ? sceneHandle.current?.capture() : undefined;
     if (!stageSceneDraft()) return;
-    settingsSceneDirty.current = false;
-    const initial = { modelIds: [...modelIds], targetId: sceneTargetId,
-      visibleIds: [...(live?.visibleIds ?? visibleIds)], view: live?.view ?? scene?.view, sceneRef: active?.sceneRef };
-    originalSettingsScene.current = initial;
-    setSettingsScene(initial);
-    setModelSettingsOpen(true);
+    settings.begin({ modelIds: [...modelIds], targetId: sceneTargetId,
+      visibleIds: [...(live?.visibleIds ?? visibleIds)], view: live?.view ?? scene?.view, sceneRef: active?.sceneRef });
   }
 
   function closeModelSettings() {
-    setModelSettingsOpen(false);
-    setSettingsScene(undefined);
-    settingsSceneDirty.current = false;
-    originalSettingsScene.current = undefined;
-    setRevealPart(undefined);
-    setResetVersion(value => value + 1);
+    settings.close();
     requestAnimationFrame(() => (modelSettingsTrigger.current ?? heading.current)?.focus({ preventScroll: true }));
-  }
-
-  function hasUnappliedSettings() {
-    return modelSettingsOpen && (settingsSceneDirty.current || settingsScene !== originalSettingsScene.current);
   }
 
   function select(id?: string) {
     if (!stageSceneDraft()) return;
     setError("");
     setSaveNotice("");
-    setRevealPart(undefined);
+    settings.setRevealPart(undefined);
     onSelect(id);
   }
 
@@ -290,9 +236,10 @@ export function StudyEditor({
     if (!active || index < 1) return;
     const source = previousScene;
     if (!source) return;
-    const copiedModels = catalog.lessonSceneModels(draft, source);
+    const copiedModels = catalog.lessons.sceneModels(draft, source);
     if (!copiedModels.length) return;
-    replaceSettingsScene(source, copiedModels);
+    setError("");
+    settings.replace(source, copiedModels);
   }
 
   async function save(captureUnchanged: boolean) {
@@ -317,7 +264,7 @@ export function StudyEditor({
     const nextDraft = { ...current, steps: [...current.steps, step] };
     stage(nextDraft);
     setSceneDirty(false);
-    setRevealPart(undefined);
+    settings.setRevealPart(undefined);
     focusAdded.current = step.id;
     onSelect(step.id);
   }
@@ -365,22 +312,22 @@ export function StudyEditor({
       title: lessonSectionTitle(active, lessonDisplayLocale(editorLanguage), writingText("lessons.untitledSection")) })
     : writingText("lessons.details");
   const sceneTargetId = scene && targets.some(target => target.id === scene.targetId) ? scene.targetId : primarySceneModelId;
-  const displayModelIds = settingsScene?.modelIds ?? modelIds;
-  const displayTargetId = settingsScene?.targetId ?? sceneTargetId;
-  const displayVisibleIds = settingsScene?.visibleIds ?? visibleIds;
+  const displayModelIds = settings.scene?.modelIds ?? modelIds;
+  const displayTargetId = settings.scene?.targetId ?? sceneTargetId;
+  const displayVisibleIds = settings.scene?.visibleIds ?? visibleIds;
   const hasModel = displayModelIds.length > 0 && displayModelIds.some(id => catalog.roots.some(model => model.id === id));
   const showModel = !!active && active.showModel !== false && hasModel;
-  const renderScene = showModel || (modelSettingsOpen && hasModel);
+  const renderScene = showModel || (settings.open && hasModel);
   const tags = useMemo(() => active ? sectionModelTags(active) : [], [active]);
-  const loadedModelIds = [...new Set([...catalog.lessonModels(draft), ...displayModelIds])];
+  const loadedModelIds = [...new Set([...catalog.lessons.models(draft), ...displayModelIds])];
   const previousScene = previousStep?.kind === "text" ? lessonSceneStep(draft, index - 1) : previousStep;
   const savedIndex = findLessonSection(saved.steps, active?.id);
   const savedStep = saved.steps[savedIndex];
   const savedScene = savedStep?.kind === "text" ? lessonSceneStep(saved, savedIndex) : savedStep;
   const savedBaseline = savedStep ? savedScene ?? saved.scene : undefined;
-  const savedModelIds = savedStep ? catalog.lessonSceneModels(saved, savedBaseline) : [];
+  const savedModelIds = savedStep ? catalog.lessons.sceneModels(saved, savedBaseline) : [];
   const canCopyPreviousScene = !!previousScene && previousScene.targetId !== ""
-    && catalog.lessonSceneModels(draft, previousScene).length > 0;
+    && catalog.lessons.sceneModels(draft, previousScene).length > 0;
   const tagAuthoring = useQuestionTagAuthoring({ tags, language: editorLanguage, onChange: updateModelTags }, active, updateActive);
   const saveError = t("lessons.saveError");
   const addStepButton = <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>;
@@ -388,24 +335,24 @@ export function StudyEditor({
     outlineControl={outline}
     onScroll={() => sceneHandle.current?.resize()}
     background={sceneFrame && <EditorScene modelIds={loadedModelIds}
-      scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settingsScene ? settingsScene.view : scene?.view }}
+      scene={{ targetId: displayTargetId, visibleIds: displayVisibleIds, view: settings.scene ? settings.scene.view : scene?.view }}
       sectionId={active?.id ?? draft.id} sceneRef={sceneHandle}
-      revealPart={revealPart}
-      tagAuthoring={showModel && !modelSettingsOpen ? tagAuthoring : undefined}
-      onHideStructures={ids => modelSettingsOpen ? updateSettingsVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
+      revealPart={settings.revealPart}
+      tagAuthoring={showModel && !settings.open ? tagAuthoring : undefined}
+      onHideStructures={ids => settings.open ? settings.editVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
       onSceneChange={() => {
         editRevision.current++;
-        if (modelSettingsOpen) settingsSceneDirty.current = true;
+        if (settings.open) settings.markMoved();
         else { setSceneDirty(true); setSaveNotice(""); }
       }}
-      onReloadModel={reloadModel} reloadVersion={modelReloadVersion} resetVersion={resetVersion}
+      onReloadModel={settings.reload} reloadVersion={settings.reloadVersion} resetVersion={settings.resetVersion}
       frame={sceneFrame} settingsControlsHost={modelControlsHost}
       settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
     header={<StudyEditorHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
       lesson={saved} headingRef={heading} onBack={onBack} backDisabled={saving || imageUploading}
       language={editorLanguage} languages={draft.languages} onLanguageChange={onLocaleChange}
-      dirty={isDirty} saving={saving} exporting={exporting} actionsBlocked={modelSettingsOpen || imageUploading}
+      dirty={isDirty} saving={saving} exporting={exporting} actionsBlocked={settings.open || imageUploading}
       onSave={() => void save(true)} onExport={() => void exportDraft()} onStopEditing={onStopEditing} />}
     outline={<>
       <LessonOutlineDetails current={!active} onSelect={() => { outline.close(); select(); }} />
@@ -424,7 +371,7 @@ export function StudyEditor({
         {(active ? active.sceneRef : draft.sceneRef) && <p className="model-status model-error" role="status">{t("lessons.sceneFileUnavailable")}</p>}
       </div>}
     scene={null}
-    document={<LessonContentPanel className={`lesson-author-document lesson-author-document--${active ? "step" : "details"}`} id={`lesson-author-writing`} inert={modelSettingsOpen}
+    document={<LessonContentPanel className={`lesson-author-document lesson-author-document--${active ? "step" : "details"}`} id={`lesson-author-writing`} inert={settings.open}
         aria-label={writingLabel}>
         <p className={`lesson-save-status sr-only`} role="status">{saveFailed ? saveError : saveNotice}</p>
         {active ? <>
@@ -445,18 +392,18 @@ export function StudyEditor({
         {!draft.steps.length && <p className={`lesson-document-hint`}>{t("lessons.firstBlock")}</p>}
         {active && <div className={`lesson-management-actions`}>
           <button type="button" className={`lesson-button lesson-model-settings-trigger`} ref={modelSettingsTrigger}
-            aria-controls={`lesson-model-settings`} aria-expanded={modelSettingsOpen} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
+            aria-controls={`lesson-model-settings`} aria-expanded={settings.open} onClick={openModelSettings}>{t("lessons.modelSettings")}</button>
           <button type="button" className={`lesson-button lesson-remove-block`} onClick={() => void remove()}>{t("lessons.removeStep")}</button>
         </div>}
       </LessonContentPanel>}
     inspector={<div className={`lesson-model-settings-slot`}>
-      <section id={`lesson-model-settings`} className={`lesson-model-settings workspace-panel-surface`} data-open={modelSettingsOpen}
-        aria-hidden={!modelSettingsOpen} inert={!modelSettingsOpen}
+      <section id={`lesson-model-settings`} className={`lesson-model-settings workspace-panel-surface`} data-open={settings.open}
+        aria-hidden={!settings.open} inert={!settings.open}
         role="region" aria-labelledby={`lesson-model-settings-title`}>
         <LessonModelSetup catalog={catalog} targetId={displayTargetId} visibleIds={displayVisibleIds}
-          selectedPart={revealPart?.id} settingsOpen={modelSettingsOpen} onCloseSettings={closeModelSettings}
-          onApply={applyModelSettings} onChangeScene={updateSettingsVisibility}
-          onSelectPart={(id, target) => setRevealPart({ id, target })}
+          selectedPart={settings.revealPart?.id} settingsOpen={settings.open} onCloseSettings={closeModelSettings}
+          onApply={applyModelSettings} onChangeScene={settings.editVisibility}
+          onSelectPart={(id, target) => settings.setRevealPart({ id, target })}
           controls={<>
             <div ref={setModelControlsHost} />
             <div className={`lesson-inspector-actions`} ref={setModelActionsHost}>

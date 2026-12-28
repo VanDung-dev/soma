@@ -206,4 +206,4 @@ body:has(.lesson-rich-editor) :is(.jodit, .jodit-dialog, .jodit-popup) :focus-vi
 body:has(.lesson-rich-editor) :is(.jodit, .jodit-dialog, .jodit-popup) :focus-visible:not(:where(.jodit-wysiwyg.lesson-rich-content)) { background-color: var(--selected-bg); }
 .lesson-editor-tools { display: grid; width: min(248px, calc(100vw - 28px)); gap: 6px; }
 .lesson-editor-tools > .jodit-ui-group { display: grid; min-width: 0; }
-.lesson-editor-tools-label { width: 100%; padding: 2px 4px; color: var(--muted); font: 600 11px/1.4 var(--font-ui); }
+.lesson-editor-tools-label { width: 100%; padding: 2px 4px; color: var(--muted); font: 600 12px/1.4 var(--font-ui); }
