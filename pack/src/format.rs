@@ -13,6 +13,8 @@ use zeroize::Zeroizing;
 pub const DEFAULT_SHARDS: usize = 40;
 pub const MAX_SHARDS: usize = 100;
 pub const MAX_BLOCK: usize = 16 * 1024 * 1024;
+#[cfg(feature = "cli")]
+pub const NOTES: &str = "soma.json";
 pub const METADATA: [&str; 5] = [
     "layers.json",
     "descriptions.jsonl",
@@ -52,6 +54,14 @@ pub struct Index {
     pub metadata: BTreeMap<String, Span>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<Span>,
+}
+
+impl Index {
+    pub fn has_metadata(&self) -> bool {
+        METADATA
+            .iter()
+            .all(|name| self.metadata.contains_key(*name))
+    }
 }
 
 fn default_shards() -> usize {

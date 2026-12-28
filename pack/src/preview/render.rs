@@ -89,7 +89,7 @@ pub(super) fn image(model: &[Geometry], view: [f32; 3], size: u32) -> Result<Rgb
     let mut max = Vec3::splat(f32::NEG_INFINITY);
     let mut meshes = Vec::new();
     for geometry in model {
-        let mut colors = geometry.colors.chunks_exact(4);
+        let mut colors = geometry.colors.as_chunks::<4>().0.iter();
         for part in &geometry.scene.parts {
             let count = part.vertices.len() / 6;
             let mut part_colors = colors.by_ref().take(count);
@@ -98,7 +98,7 @@ pub(super) fn image(model: &[Geometry], view: [f32; 3], size: u32) -> Result<Rgb
                 continue;
             }
             let mut vertices = Vec::with_capacity(count);
-            for vertex in part.vertices.chunks_exact(6) {
+            for vertex in part.vertices.as_chunks::<6>().0 {
                 let position = rotation * Vec3::from_slice(vertex);
                 min = min.min(position);
                 max = max.max(position);
@@ -140,7 +140,7 @@ pub(super) fn image(model: &[Geometry], view: [f32; 3], size: u32) -> Result<Rgb
             if part.blend != blend {
                 continue;
             }
-            for indices in part.indices.chunks_exact(3) {
+            for indices in part.indices.as_chunks::<3>().0 {
                 triangle(
                     &mut pixels,
                     side,
@@ -163,3 +163,7 @@ pub(super) fn image(model: &[Geometry], view: [f32; 3], size: u32) -> Result<Rgb
         Rgba((color * 255.).round().to_array().map(|v| v as u8))
     }))
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/render.rs"]
+mod tests;

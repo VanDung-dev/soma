@@ -1,9 +1,12 @@
 use crate::{
     Library,
-    format::{Index, Key, MAX_BLOCK, MAX_SHARDS, METADATA, Span, shard},
+    format::{Index, Key, MAX_BLOCK, MAX_SHARDS, Span, shard},
 };
 #[cfg(feature = "cli")]
-use crate::{format::Scene, source};
+use crate::{
+    format::{NOTES, Scene},
+    source,
+};
 use anyhow::{Context, Result, ensure};
 #[cfg(feature = "cli")]
 use ring::digest;
@@ -136,10 +139,7 @@ impl Library {
                 "Inconsistent shard counts"
             );
             ensure!(
-                index.metadata.len() == METADATA.len()
-                    && METADATA
-                        .iter()
-                        .all(|name| index.metadata.contains_key(*name))
+                index.has_metadata()
                     && !index.systems.is_empty()
                     && index.systems.values().all(|blocks| !blocks.is_empty()),
                 "Incomplete model index"
@@ -160,18 +160,12 @@ impl Library {
 
     pub fn model_info(&self, model: &str) -> Result<ModelInfo> {
         let (mut reader, index) = open(model, self.credentials(model)?)?;
-        ensure!(
-            index.metadata.len() == METADATA.len(),
-            "Unexpected metadata count"
-        );
+        ensure!(index.has_metadata(), "Missing metadata");
         let mut metadata = BTreeMap::new();
-        for name in METADATA {
-            let span = index
-                .metadata
-                .get(name)
-                .with_context(|| format!("Missing {name}"))?;
-            let bytes = reader.read(*span)?;
-            metadata.insert(name.to_owned(), parse_metadata(name, &bytes)?);
+        for (name, span) in index.metadata {
+            let bytes = reader.read(span)?;
+            let document = parse_metadata(&name, &bytes)?;
+            metadata.insert(name, document);
         }
         ensure!(
             metadata["layers.json"]["model"].as_str() == Some(model),
@@ -182,11 +176,6 @@ impl Library {
             systems: index.systems.into_keys().collect(),
             metadata,
         })
-    }
-
-    pub fn systems(&self, model: &str) -> Result<Vec<String>> {
-        let (_, index) = open(model, self.credentials(model)?)?;
-        Ok(index.systems.into_keys().collect())
     }
 
     pub fn preview(&self, model: &str) -> Result<Option<Vec<u8>>> {
@@ -359,8 +348,9 @@ pub fn verify(root: &Path, path: &Path, keys: &Path) -> Result<()> {
         let glb = gltf::Gltf::from_reader(File::open(&file)?)?;
         let originals = source::systems(&glb)?;
         if let Some(span) = index.preview {
+            let view = crate::preview::view(root, model)?.context("Missing preview angle")?;
             ensure!(
-                *reader.read(span)? == crate::preview::png(model, &originals)?,
+                *reader.read(span)? == crate::preview::png(&view, &originals)?,
                 "Preview mismatch: {model}"
             );
         }
@@ -400,11 +390,11 @@ pub fn verify(root: &Path, path: &Path, keys: &Path) -> Result<()> {
             systems += 1;
         }
         ensure!(
-            index.metadata.len() == METADATA.len(),
-            "Metadata count differs"
+            index.has_metadata()
+                && index.metadata.contains_key(NOTES) == root.join(model).join(NOTES).exists(),
+            "Metadata files differ"
         );
-        for name in METADATA {
-            let span = index.metadata.get(name).context("Missing metadata")?;
+        for (name, span) in &index.metadata {
             ensure!(
                 *reader.read(*span)? == fs::read(root.join(model).join(name))?,
                 "Metadata mismatch: {model}/{name}"

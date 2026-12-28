@@ -1,10 +1,13 @@
-use crate::source::{self, System};
+use crate::{
+    format::NOTES,
+    source::{self, System},
+};
 use anyhow::{Context, Result, ensure};
 use image::{ImageFormat, Rgba, RgbaImage, imageops};
+use serde::Deserialize;
 use std::{collections::HashSet, fs, fs::File, io::Cursor, path::Path};
 
 mod render;
-mod views;
 
 const SIZE: u32 = 512;
 const CANDIDATE_SIZE: u32 = 224;
@@ -19,8 +22,29 @@ const CANDIDATES: [[f32; 3]; 8] = [
     [0., 90., 0.],
 ];
 
-fn geometry(name: &str, systems: &[System<'_>]) -> Result<Vec<render::Geometry>> {
-    let first_layer = matches!(name, "eukaryotic-cell" | "secondary-oocyte" | "sperm");
+#[derive(Deserialize)]
+struct Notes {
+    preview: Option<View>,
+}
+
+#[derive(Deserialize)]
+pub struct View {
+    angle: [f32; 3],
+    #[serde(default)]
+    first_layer: bool,
+}
+
+pub fn view(source: &Path, name: &str) -> Result<Option<View>> {
+    let path = source.join(name).join(NOTES);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let notes: Notes = serde_json::from_slice(&fs::read(&path)?)
+        .with_context(|| format!("Invalid {}", path.display()))?;
+    Ok(notes.preview)
+}
+
+fn geometry(view: &View, systems: &[System<'_>]) -> Result<Vec<render::Geometry>> {
     systems
         .iter()
         .map(|system| {
@@ -41,7 +65,7 @@ fn geometry(name: &str, systems: &[System<'_>]) -> Result<Vec<render::Geometry>>
             }
             let (mut scene, colors) =
                 renderer::Scene::from_plastic_system(&bytes).map_err(anyhow::Error::msg)?;
-            if first_layer {
+            if view.first_layer {
                 let ids: HashSet<_> = system
                     .scene
                     .meshes
@@ -59,24 +83,19 @@ fn geometry(name: &str, systems: &[System<'_>]) -> Result<Vec<render::Geometry>>
         .collect()
 }
 
-pub fn has_view(name: &str) -> bool {
-    views::angle(name).is_some()
-}
-
-pub fn png(name: &str, systems: &[System<'_>]) -> Result<Vec<u8>> {
-    let view = views::angle(name).context("Missing model preview angle")?;
-    let image = render::image(&geometry(name, systems)?, view, SIZE)?;
+pub fn png(view: &View, systems: &[System<'_>]) -> Result<Vec<u8>> {
+    let image = render::image(&geometry(view, systems)?, view.angle, SIZE)?;
     let mut output = Cursor::new(Vec::new());
     image.write_to(&mut output, ImageFormat::Png)?;
     Ok(output.into_inner())
 }
 
-fn candidates(name: &str, systems: &[System<'_>]) -> Result<RgbaImage> {
-    let model = geometry(name, systems)?;
+fn candidates(view: &View, systems: &[System<'_>]) -> Result<RgbaImage> {
+    let model = geometry(view, systems)?;
     let size = CANDIDATE_SIZE;
     let mut sheet = RgbaImage::from_pixel(4 * size, 2 * size, Rgba([38, 42, 41, 255]));
-    for (i, view) in CANDIDATES.into_iter().enumerate() {
-        let image = render::image(&model, view, size)?;
+    for (i, angle) in CANDIDATES.into_iter().enumerate() {
+        let image = render::image(&model, angle, size)?;
         imageops::overlay(
             &mut sheet,
             &image,
@@ -98,17 +117,17 @@ pub fn previews(source: &Path, output: &Path, compare: bool) -> Result<()> {
     )?;
     let mut count = 0;
     for name in names {
-        if !has_view(&name) {
+        let Some(view) = view(source, &name)? else {
             continue;
-        }
+        };
         let glb = gltf::Gltf::from_reader(File::open(source.join(format!("{name}.glb")))?)?;
         let systems = source::systems(&glb)?;
         if compare {
-            candidates(&name, &systems)
+            candidates(&view, &systems)
                 .with_context(|| name.clone())?
                 .save(stage.path().join(format!("{name}.png")))?;
         } else {
-            let bytes = png(&name, &systems).with_context(|| name.clone())?;
+            let bytes = png(&view, &systems).with_context(|| name.clone())?;
             fs::write(stage.path().join(format!("{name}.png")), bytes)?;
         }
         count += 1;

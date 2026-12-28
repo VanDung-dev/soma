@@ -30,8 +30,9 @@ fn tampered_blocks_and_wrong_model_are_rejected() -> Result<()> {
 
 #[test]
 fn legacy_index_defaults_to_40_shards() -> Result<()> {
-    let index: Index =
-        serde_json::from_str(r#"{"model":"blood","source_sha256":"","systems":{},"metadata":{}}"#)?;
+    let index: Index = serde_json::from_str(
+        r#"{"model":"sample","source_sha256":"","systems":{},"metadata":{}}"#,
+    )?;
     assert_eq!(index.shard_count, 40);
     Ok(())
 }

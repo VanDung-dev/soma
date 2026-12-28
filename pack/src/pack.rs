@@ -1,5 +1,5 @@
 use crate::{
-    format::{DEFAULT_SHARDS, Index, Key, MAX_SHARDS, Span, shard},
+    format::{DEFAULT_SHARDS, Index, Key, MAX_SHARDS, METADATA, NOTES, Span, shard},
     keyring, preview, source,
 };
 use anyhow::{Context, Result, ensure};
@@ -57,8 +57,8 @@ impl Model {
             next: 1,
         };
         let systems = source::systems(&glb)?;
-        if preview::has_view(&model.index.model) {
-            let png = Zeroizing::new(preview::png(&model.index.model, &systems)?);
+        if let Some(view) = preview::view(source, &model.index.model)? {
+            let png = Zeroizing::new(preview::png(&view, &systems)?);
             model.index.preview = Some(model.stage(spool, &png)?);
         }
         for system in systems {
@@ -83,8 +83,13 @@ impl Model {
                 "Duplicate system"
             );
         }
-        for name in crate::format::METADATA {
-            let bytes = Zeroizing::new(fs::read(source.join(&model.index.model).join(name))?);
+        let folder = source.join(&model.index.model);
+        let notes = folder.join(NOTES).exists().then_some(NOTES);
+        if notes.is_none() {
+            eprintln!("{} has no {NOTES}", model.index.model);
+        }
+        for name in METADATA.into_iter().chain(notes) {
+            let bytes = Zeroizing::new(fs::read(folder.join(name))?);
             let span = model.stage(spool, &bytes)?;
             model.index.metadata.insert(name.to_owned(), span);
         }
