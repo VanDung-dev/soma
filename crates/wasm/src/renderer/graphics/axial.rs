@@ -7,8 +7,8 @@ impl AnatomyViewer {
         let (Some(capture), Some(plane)) = (&self.axial, &mut self.gpu.axial_plane) else {
             return Ok(());
         };
-        let (vertices, ends) = capture.section_mesh()?;
-        plane.upload(&self.gpu.gl, &vertices, ends)
+        let (vertices, faces) = capture.section_mesh()?;
+        plane.upload(&self.gpu.gl, &vertices, &faces)
     }
 
     pub(in crate::renderer) fn apply_axial_clip(&self) {
@@ -43,7 +43,6 @@ impl AnatomyViewer {
                 Gl::ONE,
                 Gl::ONE_MINUS_SRC_ALPHA,
             );
-            gl.depth_mask(!state.focused);
         }
         plane.draw_sections(
             gl,

@@ -152,6 +152,39 @@ impl AnatomyViewer {
         Ok(())
     }
 
+    pub fn face_structure(&mut self, id: &str, now: Option<f64>) -> Result<bool, JsValue> {
+        if now.is_some_and(|time| !time.is_finite() || time < 0.0) {
+            return Err(js_error("Invalid camera transition timestamp"));
+        }
+        let visible: std::collections::HashSet<_> = self
+            .scene
+            .parts
+            .iter()
+            .filter(|part| part.active && part.visible)
+            .map(|part| part.source_id.clone())
+            .collect();
+        if self.explosion.amount() > 0.0 || !visible.contains(id) {
+            return Ok(false);
+        }
+        let part = self.display_bounds(&[id.into()])?;
+        let visible = self.display_bounds(&visible.into_iter().collect::<Vec<_>>())?;
+        let (Some(part), Some(visible)) = (part, visible) else {
+            return Ok(false);
+        };
+        let mut goal = self
+            .camera_transition
+            .as_ref()
+            .map_or(&self.camera, |(goal, _)| goal)
+            .clone();
+        let turned = goal.turn_to_face(part, visible).map_err(js_error)?;
+        if turned {
+            let before = std::mem::replace(&mut self.camera, goal);
+            self.transition_camera(before, now);
+            self.shadow_cached.set(false);
+        }
+        Ok(turned)
+    }
+
     pub fn center(&mut self, x: f32, y: f32, now: Option<f64>) -> Result<(), JsValue> {
         if !x.is_finite()
             || !y.is_finite()

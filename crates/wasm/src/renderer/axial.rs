@@ -60,7 +60,7 @@ impl AxialCapture {
     pub(super) fn render_state(&self) -> AxialRenderState<'_> {
         self.scan.render_state()
     }
-    pub(super) fn section_mesh(&self) -> Result<(Vec<f32>, [usize; 4]), JsValue> {
+    pub(super) fn section_mesh(&self) -> Result<(Vec<f32>, Vec<[usize; 2]>), JsValue> {
         self.scan.section_mesh().map_err(js_error)
     }
     pub(super) fn cut_camera(

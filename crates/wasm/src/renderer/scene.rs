@@ -63,25 +63,6 @@ impl AnatomyViewer {
         self.set_visibility_ids(&ids)
     }
 
-    pub fn subset(&mut self, ids_json: JsValue) -> Result<(), JsValue> {
-        let ids: Vec<String> = super::util::read(ids_json)?;
-        let bounds = self.scene.subset(&ids).map_err(js_error)?;
-        self.reconstruction
-            .set_visibility(&self.scene.parts, None)
-            .map_err(js_error)?;
-        if let Some(bounds) = bounds {
-            self.cancel_camera_transition();
-            self.explosion_camera = None;
-            self.relayout_explosion()?;
-            self.explosion.finish();
-            self.camera
-                .fit(self.display_bounds(&ids)?.unwrap_or(bounds));
-        }
-        self.center_camera()?;
-        self.shadow_cached.set(false);
-        Ok(())
-    }
-
     pub fn select(&mut self, id: &str) -> Result<(), JsValue> {
         self.scene.select(id).map_err(js_error)?;
         Ok(())
@@ -137,7 +118,9 @@ impl AnatomyViewer {
         result?;
         self.scene.select("").map_err(js_error)?;
         let indices: std::collections::HashSet<_> = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .map(|pixel| pixel[0] as usize | (pixel[1] as usize) << 8 | (pixel[2] as usize) << 16)
             .collect();
         self.selection
