@@ -32,20 +32,22 @@ struct Reader<'a> {
     blocks: usize,
 }
 
+fn check_span(span: Span, length: u64) -> Result<()> {
+    ensure!(span.size <= MAX_BLOCK + 128 * 1024, "Invalid block range");
+    ensure!(
+        span.offset <= length && span.size as u64 <= length - span.offset,
+        "Truncated shard"
+    );
+    Ok(())
+}
+
 impl Reader<'_> {
     fn read(&mut self, span: Span) -> Result<Zeroizing<Vec<u8>>> {
-        ensure!(
-            span.shard < self.shard_count && span.size <= MAX_BLOCK + 128 * 1024,
-            "Invalid block range"
-        );
+        ensure!(span.shard < self.shard_count, "Invalid shard index");
         let path = shard(self.path, span.shard);
         ensure!(path.symlink_metadata()?.is_file(), "Invalid shard");
         let mut file = File::open(path)?;
-        let length = file.metadata()?.len();
-        ensure!(
-            span.offset <= length && span.size as u64 <= length - span.offset,
-            "Truncated shard"
-        );
+        check_span(span, file.metadata()?.len())?;
         file.seek(SeekFrom::Start(span.offset))?;
         let mut bytes = vec![0; span.size];
         file.read_exact(&mut bytes)?;
@@ -117,6 +119,44 @@ fn parse_metadata(name: &str, bytes: &[u8]) -> Result<Value> {
 }
 
 impl Library {
+    pub fn available_models(&self) -> Result<Vec<String>> {
+        let mut models = Vec::new();
+        let mut lengths = Vec::new();
+        for model in self.models() {
+            let (reader, index) = open(model, self.credentials(model)?)?;
+            if lengths.is_empty() {
+                for id in 0..index.shard_count {
+                    let file = shard(reader.path, id).symlink_metadata()?;
+                    ensure!(file.is_file(), "Invalid shard");
+                    lengths.push(file.len());
+                }
+            }
+            ensure!(
+                index.shard_count == lengths.len(),
+                "Inconsistent shard counts"
+            );
+            ensure!(
+                index.metadata.len() == METADATA.len()
+                    && METADATA
+                        .iter()
+                        .all(|name| index.metadata.contains_key(*name))
+                    && !index.systems.is_empty()
+                    && index.systems.values().all(|blocks| !blocks.is_empty()),
+                "Incomplete model index"
+            );
+            for span in index
+                .metadata
+                .values()
+                .chain(index.systems.values().flatten())
+            {
+                let length = *lengths.get(span.shard).context("Invalid shard index")?;
+                check_span(*span, length)?;
+            }
+            models.push(model.to_owned());
+        }
+        Ok(models)
+    }
+
     pub fn model_info(&self, model: &str) -> Result<ModelInfo> {
         let (mut reader, index) = open(model, self.credentials(model)?)?;
         ensure!(
