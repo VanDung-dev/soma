@@ -1,11 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use plastic_pack::Library;
+use ::pack::Library;
 use tauri::{Manager, WebviewWindow, ipc::Response};
 
-const KEY_FINGERPRINT: &str = env!("SOMA_PLASTIC_KEY_FINGERPRINT");
-const LOCKED: &str = "Plastic pack is locked";
-const INVALID: &str = "Invalid plastic pack";
+const LOCKED: &str = "Pack is locked";
+const INVALID: &str = "Invalid pack";
 
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -32,17 +31,9 @@ async fn with_library<T: Send + 'static>(
     window: WebviewWindow,
     read: impl FnOnce(Library) -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    if KEY_FINGERPRINT.is_empty() {
-        return Err(LOCKED);
-    }
     let root = app_root(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let library = Library::open(
-            &root.join("plastic-pack"),
-            &root.join("keys"),
-            KEY_FINGERPRINT,
-        )
-        .map_err(|_| LOCKED)?;
+        let library = Library::open(&root.join("pack"), &root.join("keys")).map_err(|_| LOCKED)?;
         read(library)
     })
     .await
@@ -50,7 +41,7 @@ async fn with_library<T: Send + 'static>(
 }
 
 #[tauri::command]
-pub async fn plastic_pack_models(window: WebviewWindow) -> Result<Vec<String>> {
+pub async fn pack_models(window: WebviewWindow) -> Result<Vec<String>> {
     with_library(window, |library| {
         let models = library.available_models().map_err(|_| INVALID)?;
         if !models.iter().any(|name| name == "male") || !models.iter().any(|name| name == "female")
@@ -63,7 +54,7 @@ pub async fn plastic_pack_models(window: WebviewWindow) -> Result<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn plastic_pack_systems(window: WebviewWindow, model: String) -> Result<Vec<String>> {
+pub async fn pack_systems(window: WebviewWindow, model: String) -> Result<Vec<String>> {
     with_library(window, move |library| {
         library.systems(&model).map_err(|_| INVALID)
     })

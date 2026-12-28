@@ -5,15 +5,14 @@ edition.workspace = true
 rust-version.workspace = true
 
 [build-dependencies]
-sha2 = "0.10.9"
 tauri-build.workspace = true
 
 [dependencies]
 catalog.workspace = true
 content = { path = "../../../crates/content" }
 getrandom = "0.4"
+pack = { path = "../../../pack", default-features = false }
 percent-encoding = "2"
-plastic-pack = { path = "../../../pack", default-features = false }
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 semver = "1"
