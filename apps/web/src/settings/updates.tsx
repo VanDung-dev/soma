@@ -132,7 +132,7 @@ export function useDesktopUpdates(desktop: boolean) {
 export function UpdateControls({ updates }: {
   updates: ReturnType<typeof useDesktopUpdates>;
 }) {
-  const { t, language } = useLanguage();
+  const { t } = useLanguage();
   const { settings, result, saving, error, load, check, setPreferences } = updates;
   const [installActivity, setInstallActivity] = useState<InstallActivity>();
   const [installFailed, setInstallFailed] = useState(false);
