@@ -21,6 +21,61 @@ pub struct CatalogData {
 }
 
 #[wasm_bindgen]
+pub struct PlasticModel {
+    data: crate::data::PlasticModel,
+}
+
+#[wasm_bindgen]
+impl PlasticModel {
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8]) -> Result<PlasticModel, JsValue> {
+        Ok(Self {
+            data: crate::data::PlasticModel::from_bytes(bytes)
+                .map_err(|e| JsValue::from_str(&e))?,
+        })
+    }
+
+    pub fn systems(&self) -> Vec<String> {
+        self.data.systems().to_vec()
+    }
+
+    pub fn flat_root(&self) -> Option<String> {
+        self.data.flat_root().map(str::to_owned)
+    }
+
+    pub fn catalog(&self, system: &str) -> Result<CatalogData, JsValue> {
+        Ok(CatalogData {
+            data: self
+                .data
+                .catalog(system)
+                .map_err(|e| JsValue::from_str(&e))?,
+        })
+    }
+
+    pub fn description(&self, id: &str) -> Result<JsValue, JsValue> {
+        value(&self.data.description(id))
+    }
+
+    pub fn files(&self) -> Vec<String> {
+        self.data.files()
+    }
+
+    pub fn metadata_text(&self, file: &str) -> Result<String, JsValue> {
+        self.data
+            .metadata_text(file)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    pub fn hidden_ids(&self, stored: &str) -> Option<Vec<String>> {
+        serde_json::from_str(stored).ok()
+    }
+
+    pub fn visibility_text(&self, ids: Vec<String>) -> Result<String, JsValue> {
+        serde_json::to_string(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}
+
+#[wasm_bindgen]
 pub struct PreparedModelMetadata {
     data: Option<crate::data::PreparedModelMetadata>,
 }
@@ -55,6 +110,10 @@ impl CatalogData {
         Ok(Self {
             data: crate::data::CatalogData::from_json(json).map_err(|e| JsValue::from_str(&e))?,
         })
+    }
+
+    pub fn plastic_explosion_groups(&self) -> Result<JsValue, JsValue> {
+        value(&self.data.plastic_explosion_groups())
     }
 
     pub fn roots(&self) -> Result<JsValue, JsValue> {

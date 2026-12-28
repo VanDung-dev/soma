@@ -11,9 +11,11 @@ pub use crate::views::{
 };
 
 mod model_loading;
+mod plastic;
 mod tree_search;
 pub use crate::hierarchy::{LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit};
 pub use model_loading::{ModelBundlePlan, ModelLoadPlan, PreparedModelMetadata};
+pub use plastic::{PlasticLayers, PlasticModel};
 pub use tree_search::TreeSearch;
 
 mod search;
@@ -34,12 +36,16 @@ impl CatalogData {
     }
     pub fn from_json(json: &str) -> Result<Self, String> {
         terminology::validate_sources()?;
-        Ok(Self {
-            hierarchy: CatalogHierarchy::from_json(json)?,
+        Ok(Self::new(CatalogHierarchy::from_json(json)?))
+    }
+
+    fn new(hierarchy: CatalogHierarchy) -> Self {
+        Self {
+            hierarchy,
             structures: Vec::new(),
             structure_index: HashMap::new(),
             search: SearchIndex::default(),
-        })
+        }
     }
 
     pub fn openstax_reference(&self, id: &str) -> Option<&'static OpenStaxReference> {
@@ -96,7 +102,7 @@ impl CatalogData {
         let part = &self.structures[i];
         StructureRow {
             source_id: &part.source_id,
-            names: structure_names(&part.source_name, &part.laterality),
+            names: self.hierarchy.structure_label(part),
             latin: &part.latin,
         }
     }
@@ -106,7 +112,7 @@ impl CatalogData {
             let part = &self.structures[*i];
             StructureDetail {
                 structure: part,
-                names: structure_names(&part.source_name, &part.laterality),
+                names: self.hierarchy.structure_label(part),
                 collection_names: part
                     .collections
                     .iter()
@@ -114,7 +120,7 @@ impl CatalogData {
                         !(name.as_bytes().first().is_some_and(u8::is_ascii_digit)
                             && name.as_bytes().get(1) == Some(&b':'))
                     })
-                    .map(|name| names(name))
+                    .map(|name| self.hierarchy.label(name))
                     .collect(),
             }
         })

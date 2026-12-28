@@ -1,4 +1,4 @@
-use super::{CatalogHierarchy, Names, Structure, names, structure_names, target_names};
+use super::{CatalogHierarchy, Names, Structure};
 use icu_collator::{
     Collator, CollatorBorrowed, CollatorPreferences,
     options::{AlternateHandling, CollatorOptions, MaxVariable, Strength},
@@ -126,14 +126,14 @@ impl SearchIndex {
         let compare = |a: &str, b: &str, mode: usize| collators[mode].compare(a, b);
         let labels: Vec<_> = structures
             .iter()
-            .map(|p| structure_names(&p.source_name, &p.laterality))
+            .map(|p| hierarchy.structure_label(p))
             .collect();
         self.rebuild_order(structures, &labels, compare);
         self.entries = structures
             .iter()
             .enumerate()
             .map(|(i, part)| {
-                let names = names(&part.source_name);
+                let names = hierarchy.label(&part.source_name);
                 let sides = match part.laterality.as_str() {
                     "left" => Some(["trai", "left"]),
                     "right" => Some(["phai", "right"]),
@@ -224,7 +224,7 @@ impl SearchIndex {
                 .targets()
                 .map(|(_, target)| target)
                 .map(|target| {
-                    let names = target_names(&target.source_name, &target.title);
+                    let names = hierarchy.target_label(target);
                     let exact: Vec<_> = [&target.source_name, &names.vi, &names.en]
                         .into_iter()
                         .map(|name| normalize(name))

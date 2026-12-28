@@ -1,7 +1,7 @@
 use catalog::Catalog;
 use content::data::{
-    CatalogData, LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit, SearchRow,
-    normalize, parse_metadata,
+    CatalogData, LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit,
+    PlasticModel, SearchRow, normalize, parse_metadata,
 };
 use serde_json::json;
 use std::collections::{HashMap, HashSet};
@@ -708,4 +708,47 @@ fn lesson_scene_visibility_edits_preserve_order_and_update_root_selection() {
         LessonSceneVisibilityEdit::HideAll,
     );
     assert!(visible.is_empty());
+}
+
+#[test]
+fn plastic_metadata_preserves_layer_order_and_resolves_shared_descriptions() {
+    let mut info = json!({
+        "model": "male",
+        "systems": ["Arterial", "Nervous"],
+        "metadata": {
+            "layers.json": {
+                "model": "male",
+                "layers": [
+                    {"id": "l1", "name": "Layer 1", "system_id": "n", "system": "Nervous"},
+                    {"id": "l2", "name": "Layer 1", "system_id": "a", "system": "Arterial"}
+                ],
+                "objects": [
+                    {"object_id": "one", "cid": 10, "full_name": "First", "layers": [0, 1]},
+                    {"object_id": "two", "cid": 10, "full_name": "Second", "layers": [1]}
+                ]
+            },
+            "descriptions.jsonl": [
+                {"cid": 10, "language": "en", "sections": [{"name": "Detail", "text": "Shared"}]}
+            ]
+        }
+    });
+    let model = PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap()).unwrap();
+    assert_eq!(model.systems(), ["Nervous", "Arterial"]);
+    assert_eq!(model.flat_root(), None);
+    for id in ["one", "two"] {
+        let description = serde_json::to_value(model.description(id)).unwrap();
+        assert_eq!(description["sections"][0]["text"], "Shared");
+    }
+    let catalog = model.catalog("").unwrap();
+    assert_eq!(
+        catalog.plastic_explosion_groups(),
+        [vec!["one"], vec!["two"]]
+    );
+    assert_eq!(
+        model.catalog("Arterial").unwrap().members("a").unwrap(),
+        ["two"]
+    );
+
+    info["systems"] = json!(["Arterial", "Unknown"]);
+    assert!(PlasticModel::from_bytes(&serde_json::to_vec(&info).unwrap()).is_err());
 }

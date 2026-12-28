@@ -1,5 +1,6 @@
 use crate::{
-    terminology::target_names,
+    metadata::Structure,
+    terminology::{Names, names, structure_names, target_names},
     views::{FolderView, ModelView, StructureRow, TargetView},
 };
 use catalog::{Catalog, StudyTarget};
@@ -8,6 +9,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 pub struct CatalogHierarchy {
     catalog: Catalog,
+    source_labels: bool,
     targets: HashMap<String, usize>,
     children: Vec<Vec<usize>>,
     roots: Vec<usize>,
@@ -18,6 +20,14 @@ pub struct CatalogHierarchy {
 impl CatalogHierarchy {
     pub(crate) fn from_json(json: &str) -> Result<Self, String> {
         let catalog = Catalog::from_json(json).map_err(|e| e.to_string())?;
+        Ok(Self::build(catalog, false))
+    }
+
+    pub(crate) fn from_layers(catalog: Catalog) -> Self {
+        Self::build(catalog, true)
+    }
+
+    fn build(catalog: Catalog, source_labels: bool) -> Self {
         let targets: HashMap<_, _> = catalog
             .targets
             .iter()
@@ -44,12 +54,14 @@ impl CatalogHierarchy {
             "group:muscular-system",
             "group:body-regions",
         ];
-        roots.sort_by_key(|i| {
-            system_order
-                .iter()
-                .position(|id| *id == catalog.targets[*i].group_id)
-                .unwrap_or(usize::MAX)
-        });
+        if !source_labels {
+            roots.sort_by_key(|i| {
+                system_order
+                    .iter()
+                    .position(|id| *id == catalog.targets[*i].group_id)
+                    .unwrap_or(usize::MAX)
+            });
+        }
         let direct: Vec<Vec<String>> = catalog
             .targets
             .iter()
@@ -72,14 +84,42 @@ impl CatalogHierarchy {
                 reveal_targets.entry(id.clone()).or_insert(i);
             }
         }
-        Ok(Self {
+        Self {
             catalog,
+            source_labels,
             targets,
             children,
             roots,
             direct,
             reveal_targets,
-        })
+        }
+    }
+
+    pub(crate) fn label(&self, source: &str) -> Names {
+        if self.source_labels {
+            Names {
+                vi: source.into(),
+                en: source.into(),
+            }
+        } else {
+            names(source)
+        }
+    }
+
+    pub(crate) fn structure_label(&self, part: &Structure) -> Names {
+        if self.source_labels {
+            self.label(&part.source_name)
+        } else {
+            structure_names(&part.source_name, &part.laterality)
+        }
+    }
+
+    pub(crate) fn target_label(&self, target: &StudyTarget) -> Names {
+        if self.source_labels {
+            self.label(&target.source_name)
+        } else {
+            target_names(&target.source_name, &target.title)
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -127,7 +167,7 @@ impl CatalogHierarchy {
         TargetView {
             id: &target.id,
             source_name: &target.source_name,
-            names: target_names(&target.source_name, &target.title),
+            names: self.target_label(target),
             count: Self::ids(target).len(),
             parent_id: target.parent_id.as_deref(),
             model: target.model.as_ref().map(|m| ModelView {
@@ -143,6 +183,9 @@ impl CatalogHierarchy {
     }
 
     pub fn roots(&self) -> Vec<TargetView<'_>> {
+        if self.source_labels {
+            return self.roots.iter().map(|&i| self.target_at(i)).collect();
+        }
         self.catalog
             .targets
             .iter()
