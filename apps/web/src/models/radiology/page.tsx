@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { Catalog } from "../../shared/catalog/types";
 import { useCatalog } from "../../shared/catalog/use-catalog";
 import { StructureSearch } from "../../shared/catalog/structure-search";
 import { useLanguage, type MessageKey } from "../../shared/i18n";
@@ -8,7 +9,8 @@ import { SettingsOptions, SettingsSwitch } from "../../shared/ui/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../../shared/viewer/contracts";
 import { ViewerRangeControl } from "../../shared/viewer/range-control";
 import { ModelWorkspace } from "../shared/workspace";
-import { RadiologyModel, type RadiologyControls } from "./model";
+import { PackContext, usePlasticModel, type usePack } from "../shared/pack";
+import { RadiologyModel, type PlasticRadiologySource, type RadiologyControls } from "./model";
 import { initialRadiologyRegion, radiologyRegions } from "./regions";
 import "./style.css";
 
@@ -45,8 +47,33 @@ const techniqueLabels: Record<ImagingTechnique, MessageKey> = {
 };
 
 export function RadiologyPage() {
+  const pack = useContext(PackContext);
+  return pack?.enabled ? <PlasticRadiology key={pack.radiologyModel} pack={pack} /> : <DefaultRadiology />;
+}
+
+function DefaultRadiology() {
+  const catalog = useCatalog("Radiology catalog initialization failed");
+  return <RadiologyWorkspace {...catalog} />;
+}
+
+function PlasticRadiology({ pack }: { pack: ReturnType<typeof usePack> }) {
+  const { t } = useLanguage();
+  const { data, catalog, start, failed, retry } = usePlasticModel(pack.radiologyModel);
+  const plastic = useMemo(() => data ? { data, start } : undefined, [data, start]);
+  const selector = <SettingsOptions id="radiology-plastic-model" label={t("study.pack.models")}
+    value={pack.radiologyModel} options={[["male", t("radiology.plasticMale")], ["female", t("radiology.plasticFemale")]]}
+    buttons hideLabel onChange={radiologyModel => pack.change({ radiologyModel })} />;
+  return <RadiologyWorkspace catalog={catalog} failed={failed} retry={retry} plastic={plastic} selector={selector} />;
+}
+
+function RadiologyWorkspace({ catalog, failed, retry, plastic, selector }: {
+  catalog?: Catalog;
+  failed: boolean;
+  retry: () => void;
+  plastic?: PlasticRadiologySource;
+  selector?: ReactNode;
+}) {
   const { language, otherLanguage, t } = useLanguage();
-  const { catalog, failed, retry } = useCatalog("Radiology catalog initialization failed");
   const [region, setRegion] = useState(initialRadiologyRegion);
   const [slice, setSlice] = useState<AxialSnapshot>();
   const [showPins, setShowPins] = useState(true);
@@ -84,7 +111,7 @@ export function RadiologyPage() {
 
   function selectRegion(id: string) {
     const next = radiologyRegions.find(option => option.id === id);
-    if (next && controls.current?.({ kind: "region", limits: next.limits, position: 50 })) {
+    if (next && controls.current?.({ kind: "region", limits: plastic ? next.plasticLimits : next.limits, position: 50 })) {
       setRegion(next);
       setQuery("");
       if (!window.matchMedia(desktopPanelQuery).matches) {
@@ -100,7 +127,7 @@ export function RadiologyPage() {
         options={planeGroups.map(({ label, options }) => [options[0], t(label)] as const)}
         buttons hideLabel disabled={!slice} onChange={plane => controls.current?.({ kind: "plane", plane })} />
       <div className="radiology-direction-control">
-        <span className="radiology-current-direction">{t("radiology.viewingFrom")} {viewingDirection}</span>
+        <span className="radiology-current-direction">{t("radiology.viewingFrom", { direction: viewingDirection })}</span>
         <button type="button" className="settings-option radiology-reverse-direction" disabled={!slice}
           aria-label={t("radiology.reverseDirectionLabel", { direction: viewingDirection })}
           onClick={() => controls.current?.({ kind: "plane", plane: planeGroup.options.find(option => option !== plane)! })}>
@@ -118,11 +145,14 @@ export function RadiologyPage() {
       navigation={<SidebarToggle ref={regionToggle} controls="radiology-regions-panel" expanded={regionsOpen}
         name={t("radiology.scanTargets")} onToggle={() => togglePanel("regions")} />}
       title={<h1 className="app-menu-title" id="radiology-study-title" title={title}>{title}</h1>}
-      actions={<SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
-        name={imageLabel} onToggle={() => togglePanel("scan")} />} />
+      actions={<>
+        {selector}
+        <SidebarToggle ref={scanToggle} controls="radiology-scan-panel" expanded={scanOpen}
+          name={imageLabel} onToggle={() => togglePanel("scan")} />
+      </>} />
 
     <main id="workspace" tabIndex={-1} className="radiology-stage" aria-labelledby="radiology-study-title">
-      {catalog ? <RadiologyModel catalog={catalog} capture={capture} ref={controls} onSnapshot={setSlice} hudControls={hudControls} />
+      {catalog ? <RadiologyModel catalog={catalog} plastic={plastic} capture={capture} ref={controls} onSnapshot={setSlice} hudControls={hudControls} />
         : <div className="model-focus-frame radiology-focus-frame">
           <div className="model-hud">
             {failed ? <><p className="model-status model-error" role="alert">{t("app.startup.error.title")}</p>
@@ -166,7 +196,7 @@ export function RadiologyPage() {
       </div>
       <div className="model-credit radiology-credit">
         <span>{t("radiology.educational")}</span>
-        <a href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer">{t("credit.summary")}</a>
+        {!selector && <a href="/models/z-anatomy/ATTRIBUTION.md" target="_blank" rel="noreferrer">{t("credit.summary")}</a>}
       </div>
     </aside>
 

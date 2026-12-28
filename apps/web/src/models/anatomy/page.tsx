@@ -1,9 +1,16 @@
+import { useContext } from "react";
 import { useCatalog } from "../../shared/catalog/use-catalog";
 import { useLanguage } from "../../shared/i18n";
+import { PackContext } from "../shared/pack";
+import { PlasticAnatomy } from "./plastic";
 import { ModelsWorkspace } from "./workspace";
-import "./style.css";
 
 export function AnatomyPage() {
+  const pack = useContext(PackContext);
+  return pack?.enabled ? <PlasticAnatomy key={pack.anatomyModel} pack={pack} /> : <AnatomyWorkspace />;
+}
+
+function AnatomyWorkspace() {
   const { t } = useLanguage();
   const { catalog, failed } = useCatalog("Catalog initialization failed", { logAfterUnmount: true });
 

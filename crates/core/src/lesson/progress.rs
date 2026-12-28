@@ -33,14 +33,18 @@ impl AnswerIds {
     }
 
     fn matches(&self, selected: &Self) -> bool {
-        let mut expected = HashSet::new();
-        !self.ids().is_empty()
-            && self.ids().len() == selected.ids().len()
-            && self
-                .ids()
-                .iter()
-                .all(|id| !id.is_empty() && expected.insert(id.as_str()))
-            && selected.ids().iter().all(|id| expected.remove(id.as_str()))
+        let ids = self.ids();
+        let selected = selected.ids();
+        if ids.is_empty() || ids.len() != selected.len() {
+            return false;
+        }
+        if let [id] = ids {
+            return !id.is_empty() && id == &selected[0];
+        }
+        let mut expected = HashSet::with_capacity(ids.len());
+        ids.iter()
+            .all(|id| !id.is_empty() && expected.insert(id.as_str()))
+            && selected.iter().all(|id| expected.remove(id.as_str()))
     }
 
     fn into_stored(self) -> Self {
@@ -258,16 +262,16 @@ impl Progress {
                 .get(&answer_key(&step.id, &question.id))
                 .is_some_and(|selected| question.answer_ids.matches(selected))
         };
-        let awaiting = |step: &Step| {
-            step.questions()
-                .iter()
-                .any(|question| !is_answered(step, question))
-        };
         let boundary = if preview {
             None
         } else {
             steps.iter().position(|step| {
-                issues.contains(&step.id) || !read.contains(step.id.as_str()) || awaiting(step)
+                issues.contains(&step.id)
+                    || !read.contains(step.id.as_str())
+                    || step
+                        .questions()
+                        .iter()
+                        .any(|question| !is_answered(step, question))
             })
         };
         let complete = matches!(self.position.as_ref(), Some(Position::Complete))
@@ -291,26 +295,26 @@ impl Progress {
         };
         let current = steps.get(index);
         let current_read = !preview && current.is_some_and(|step| read.contains(step.id.as_str()));
-        let can_study = !preview && current.is_some_and(|step| !issues.contains(&step.id));
+        let blocked = !preview && current.is_some_and(|step| issues.contains(&step.id));
         let locked = |index| boundary.is_some_and(|boundary| index > boundary);
         let questions = current.map_or(&[][..], Step::questions);
+        let correct_questions: Vec<_> = questions
+            .iter()
+            .filter(|question| current.is_some_and(|step| is_answered(step, question)))
+            .map(|question| question.id.as_str())
+            .collect();
+        let awaiting_answers = !preview && !blocked && correct_questions.len() < questions.len();
         Playback {
             index,
             complete,
             read: current_read,
-            awaiting_answers: can_study && current.is_some_and(awaiting),
-            next_locked: !complete
-                && !preview
-                && current.is_some_and(|step| issues.contains(&step.id) || awaiting(step)),
+            awaiting_answers,
+            next_locked: !complete && (blocked || awaiting_answers),
             questions_only: current.is_some_and(|step| {
                 !step.has_question_ref() && step.mode.as_deref() == Some("questions")
             }),
             show_questions: !questions.is_empty(),
-            correct_questions: questions
-                .iter()
-                .filter(|question| current.is_some_and(|step| is_answered(step, question)))
-                .map(|question| question.id.as_str())
-                .collect(),
+            correct_questions,
             rows: steps
                 .iter()
                 .enumerate()

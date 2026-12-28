@@ -36,7 +36,7 @@ test('Study lists lessons once and shares creation and import across section mod
     assert.match(markup, /Bài học tim/);
     assert.match(markup, /Luyện tập về tim/);
     assert.equal((markup.match(/class="study-card"/g) ?? []).length, 2);
-    assert.equal((markup.match(/Tạo Lesson/g) ?? []).length, 1);
+    assert.equal((markup.match(/Tạo bài học/g) ?? []).length, 1);
     assert.match(markup, /accept="\.somastudy"/);
     assert.equal((markup.match(/type="search"/g) ?? []).length, 1);
     assert.equal((markup.match(/aria-label="Xuất \.somastudy"/g) ?? []).length, 2);

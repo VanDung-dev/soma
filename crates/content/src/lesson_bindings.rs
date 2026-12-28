@@ -285,19 +285,6 @@ impl ImageEntry {
 }
 
 #[wasm_bindgen]
-pub fn lesson_image_aliases(existing: JsValue, incoming: JsValue) -> Result<JsValue, JsValue> {
-    let existing: Vec<ImageEntry> = read(existing)?;
-    let incoming: Vec<ImageEntry> = read(incoming)?;
-    value(
-        &lessons::image_aliases(
-            existing.into_iter().map(ImageEntry::into_bytes),
-            incoming.into_iter().map(ImageEntry::into_bytes),
-        )
-        .map_err(js_error)?,
-    )
-}
-
-#[wasm_bindgen]
 pub fn prepare_lesson_import(
     data: &str,
     stored: JsValue,

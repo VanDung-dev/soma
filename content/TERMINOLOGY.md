@@ -21,6 +21,12 @@ The initial glossary covers **3,658 of 3,666 distinct source names** across the 
 
 These labels, and any new names added by a later model import, fall back to the original name. The app never creates a translation by matching a substring or translating unknown anatomical names at runtime.
 
+## Detailed model names
+
+Detailed models do not use this glossary. Soma shows their names and descriptions exactly as the pack supplies them, in both interface languages.
+
+Detailed models are private. Names that exist only in a pack, their grouping into body regions and their tissue classes stay in that model's `soma.json`, which is packed with the model and never committed. See [Content tools](../README.md#content-tools).
+
 ## Editing and reuse
 
 Update `vi` to refine a draft translation; retain the exact JSON key so its source identity stays stable. `en` is the international/source display name, not an identifier. Check the actual structure and its Latin field when correcting ambiguous terms. The model importer writes the source names to the bundled model metadata. The glossary is maintained separately.

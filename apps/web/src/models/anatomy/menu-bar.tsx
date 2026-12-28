@@ -5,7 +5,7 @@ import { WorkspaceMenu } from "../../shared/ui/workspace-layout";
 import type { ReactNode, RefObject } from "react";
 
 export function MenuBar({ ref, disabled, canGoBack, canGoForward, onBack, onForward, cameraEnabled, cameraActive, onCameraChange,
-  cameraAccessPending, catalogToggle, informationToggle }: {
+  cameraAccessPending, catalogToggle, informationToggle, title, actions }: {
   ref: RefObject<HTMLElement | null>;
   disabled: boolean;
   canGoBack: boolean;
@@ -18,6 +18,8 @@ export function MenuBar({ ref, disabled, canGoBack, canGoForward, onBack, onForw
   cameraAccessPending: boolean;
   catalogToggle: ReactNode;
   informationToggle: ReactNode;
+  title?: string;
+  actions?: ReactNode;
 }) {
   const { t } = useLanguage();
   useShortcutBindings();
@@ -40,7 +42,7 @@ export function MenuBar({ ref, disabled, canGoBack, canGoForward, onBack, onForw
         onClick={() => onCameraChange(!cameraEnabled)}>
         <LineIcon name="camera" size={24} /><span className="camera-mode-switch" aria-hidden="true" />
       </button>
-    </>} title={<h1 className="app-menu-title" title={t("app.title")}>
-      <span className="anatomy-title-full">{t("app.title")}</span><span className="anatomy-title-compact">{t("app.titleCompact")}</span>
-    </h1>} actions={informationToggle} />;
+    </>} title={<h1 className="app-menu-title" title={title ?? t("app.title")}>
+      {title ?? <><span className="anatomy-title-full">{t("app.title")}</span><span className="anatomy-title-compact">{t("app.titleCompact")}</span></>}
+    </h1>} actions={<>{actions}{informationToggle}</>} />;
 }

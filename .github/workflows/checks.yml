@@ -7,12 +7,16 @@ on:
     paths: &check_paths
       - 'apps/web/**'
       - 'crates/**'
+      - 'pack/**'
       - 'content/**'
       - 'scripts/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'package.json'
       - 'package-lock.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'licenses/**'
       - '.github/workflows/checks.yml'
       - '!**/*.[mM][dD]'
       - '!**/*.[mM][dD][xX]'
@@ -59,5 +63,6 @@ jobs:
         run: npm exec --workspace apps/web -- vite build --mode desktop
       - run: cargo test --workspace --locked
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo clippy -p content -p wasm --target wasm32-unknown-unknown --locked -- -D warnings
       - run: npm run build
       - run: npm test

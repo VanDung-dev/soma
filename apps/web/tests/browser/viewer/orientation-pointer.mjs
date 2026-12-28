@@ -35,11 +35,16 @@ export async function checkAnatomyOverviewResize(page) {
   const expectProportions = (measured, expected, label) => {
     assert(measured.every((value, index) => Math.abs(value - expected[index]) < 0.004), `${label}: ${measured}`);
   };
+  const overview = () => page.evaluate(() => {
+    const top = Math.max(innerHeight * .125, document.querySelector('.app-menu-bar').getBoundingClientRect().bottom + 6);
+    const bottom = Math.min(innerHeight * .875, document.querySelector('.model-hud .explode-control').getBoundingClientRect().top - 44);
+    return [0.5, (top + bottom) / 2 / innerHeight, (bottom - top) / innerHeight];
+  });
   const sizes = [[1280, 800], [1152, 720], [1120, 700], [800, 500], [1367, 854], [1920, 1200], [1280, 800]];
   try {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      expectProportions(await measure(), [0.5, 0.5, 0.75], `Anatomy overview at ${width}×${height}`);
+      expectProportions(await measure(), await overview(), `Anatomy overview at ${width}×${height}`);
       if (width >= 1141) {
         const panelWidths = await page.locator('.catalog-panel, .information-panel').evaluateAll(async panels => {
           await Promise.all(panels.flatMap(panel => panel.getAnimations()).map(animation => animation.finished.catch(() => {})));
@@ -57,14 +62,14 @@ export async function checkAnatomyOverviewResize(page) {
       viewer.pan(-0.03, 0.02);
     });
     const manual = await measure();
-    assert(Math.abs(manual[2] - 0.75) > 0.01, 'Change the zoom before testing manual framing');
+    assert(Math.abs(manual[2] - (await overview())[2]) > 0.01, 'Change the zoom before testing manual framing');
     for (const [width, height] of sizes.slice(1)) {
       await page.setViewportSize({ width, height });
       expectProportions(await measure(), manual, `Manual camera at ${width}×${height}`);
     }
     await canvas.press('r');
     await page.evaluate(() => window.anatomyOverviewProbe.viewer.finish_camera_transition());
-    expectProportions(await measure(), [0.5, 0.5, 0.75], 'Reset restores the overview framing');
+    expectProportions(await measure(), await overview(), 'Reset restores the overview framing');
   } finally {
     await page.evaluate(() => {
       window.anatomyOverviewProbe.restore();

@@ -62,7 +62,7 @@ test('camera mode reclaims hidden panels without collapsing the viewport', async
       measureViewport(elements);
       assert.equal(elements.frame.style.left, left);
       assert.equal(elements.frame.style.width, width);
-      assert.equal(elements.frame.style.height, '712px');
+      assert.equal(elements.frame.style.height, '716px');
     }
     elements.catalog.hidden = elements.information.hidden = true;
     for (const compact of [false, true]) {
@@ -71,7 +71,7 @@ test('camera mode reclaims hidden panels without collapsing the viewport', async
       assert.equal(elements.frame.style.left, '12px');
       assert.equal(elements.frame.style.top, '72px');
       assert.equal(elements.frame.style.width, '976px');
-      assert.equal(elements.frame.style.height, '712px');
+      assert.equal(elements.frame.style.height, '716px');
       assert(camera[2] > normal[2]);
       assert(camera.every(value => value > 0 && value <= 1));
     }

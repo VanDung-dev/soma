@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CatalogData, initialize_lesson_progress, lesson_playback, LessonPackage, update_lesson_progress } from '../../fixtures/lesson-wasm.fixture.mjs';
 import { Catalog } from '../../../src/shared/catalog/index.ts';
-import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets, withLessonSectionMode } from '../../../src/study/shared/contract.ts';
+import { lessonLanguageTag, lessonMode, lessonPreviewIssues, lessonQuestionDisplay, lessonSceneStep, lessonSectionDisplay, lessonText, readLesson, validateLessonTargets } from '../../../src/study/shared/contract.ts';
 
 const text = en => ({ vi: '', en });
+const withMode = step => ({ ...step, mode: lessonMode(step) });
 const draft = { id: 'lesson-test', version: 1, title: text(''), summary: text(''), modelId: '', steps: [] };
 
 test('progress WASM restores legacy progress, merges saved answers and isolates preview', () => {
@@ -68,7 +69,7 @@ test('multiple questions validate active modes and preserve inactive drafts', ()
   const inactive = { ...step, mode: 'content', instruction: text('Read'), questions: [{ ...question, prompt: text(''), choices: [], answerId: '' }] };
   assert.deepEqual(readLesson({ ...lesson, steps: [inactive] }).steps[0], inactive);
   assert.equal(lessonMode(inactive), 'questions');
-  assert.equal(withLessonSectionMode({ ...inactive, questions: [question] }).mode, 'questions');
+  assert.equal(withMode({ ...inactive, questions: [question] }).mode, 'questions');
   assert.deepEqual(lessonSectionDisplay({ ...inactive, questions: [question] }, 'en', true).questions, []);
 });
 
@@ -99,7 +100,7 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
   const blank = { id: 'quiz-empty', prompt: text(' \t\u00a0'), choices: [
     { id: 'a', text: text('') }, { id: 'b', text: text(' ') },
   ], answerId: '', explanation: text('') };
-  const step = withLessonSectionMode({ id: 'quiz', kind: 'text', title: text('Practice'), instruction, questions: [question, blank] });
+  const step = withMode({ id: 'quiz', kind: 'text', title: text('Practice'), instruction, questions: [question, blank] });
   assert.equal(step.mode, 'questions');
   assert.deepEqual(lessonSectionDisplay(step, 'vi', true), { instructionLanguage: undefined, questions: [question] });
   const lesson = { ...draft, title: text('Practice'), steps: [step] };
@@ -109,7 +110,7 @@ test('Rust derives section modes and hides whitespace without dropping draft dat
     const reopened = LessonPackage.open('whitespace.somastudy', pack.export());
     try { assert.deepEqual(JSON.parse(reopened.lesson_json()).steps[0], step); } finally { reopened.free(); }
   } finally { pack.free(); }
-  const translated = withLessonSectionMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
+  const translated = withMode({ ...step, instruction: { ...instruction, en: 'Read this.' }, questions: [blank] });
   assert.equal(translated.mode, 'content');
   assert.deepEqual(lessonSectionDisplay(translated, 'vi', true), { instructionLanguage: 'en', questions: [] });
   assert.deepEqual(lessonSectionDisplay(translated, 'vi', false), { instructionLanguage: undefined, questions: [] });
@@ -155,28 +156,28 @@ test('lesson models include every system needed by setup and authored scenes wit
   const catalog = new Catalog(data);
   try {
     const lesson = { ...draft, modelId: 'bones', scene: { targetId: 'head' } };
-    assert.deepEqual(catalog.lessonModels(lesson), ['bones', 'muscles']);
-    assert.deepEqual(catalog.lessonModels({ ...lesson, steps: [{ kind: 'observe', targetId: 'joints', visibleIds: [joint] }] }), ['bones', 'muscles', 'joints']);
-    assert.deepEqual(catalog.lessonModels({ ...lesson, scene: { targetId: 'head', visibleIds: [] } }), ['bones']);
-    assert.deepEqual(catalog.lessonModels({ ...lesson, modelIds: ['bones', 'joints'] }), ['bones', 'joints', 'muscles']);
-    assert.deepEqual(catalog.lessonModels({ ...lesson, preloadModelIds: ['joints', 'bones'] }), ['joints', 'bones', 'muscles']);
-    assert.deepEqual(catalog.lessonModels({ ...lesson, modelId: '', modelIds: [], scene: undefined }), []);
-    assert.deepEqual(catalog.lessonModels({ ...draft, steps: [{ kind: 'text', targetId: 'joints', visibleIds: 3 }] }), []);
-    assert.deepEqual(catalog.lessonModels(draft), []);
-    assert.deepEqual(catalog.lessonSceneModels(lesson, { targetId: 'head', modelIds: [] }), []);
-    assert.deepEqual(catalog.lessonSceneModels(lesson, { targetId: 'head', modelIds: ['joints'] }), ['joints']);
-    assert.deepEqual(catalog.lessonSceneVisibleIds(lesson.scene), [jaw, masseter]);
-    assert.deepEqual(catalog.lessonSceneVisibleIds({ targetId: 'head', visibleIds: [] }), []);
-    assert.deepEqual(catalog.lessonSceneVisibleIds(), []);
-    assert.deepEqual(catalog.lessonTargets(['joints', 'bones', 'head', 'missing']).map(target => target.id),
+    assert.deepEqual(catalog.lessons.models(lesson), ['bones', 'muscles']);
+    assert.deepEqual(catalog.lessons.models({ ...lesson, steps: [{ kind: 'observe', targetId: 'joints', visibleIds: [joint] }] }), ['bones', 'muscles', 'joints']);
+    assert.deepEqual(catalog.lessons.models({ ...lesson, scene: { targetId: 'head', visibleIds: [] } }), ['bones']);
+    assert.deepEqual(catalog.lessons.models({ ...lesson, modelIds: ['bones', 'joints'] }), ['bones', 'joints', 'muscles']);
+    assert.deepEqual(catalog.lessons.models({ ...lesson, preloadModelIds: ['joints', 'bones'] }), ['joints', 'bones', 'muscles']);
+    assert.deepEqual(catalog.lessons.models({ ...lesson, modelId: '', modelIds: [], scene: undefined }), []);
+    assert.deepEqual(catalog.lessons.models({ ...draft, steps: [{ kind: 'text', targetId: 'joints', visibleIds: 3 }] }), []);
+    assert.deepEqual(catalog.lessons.models(draft), []);
+    assert.deepEqual(catalog.lessons.sceneModels(lesson, { targetId: 'head', modelIds: [] }), []);
+    assert.deepEqual(catalog.lessons.sceneModels(lesson, { targetId: 'head', modelIds: ['joints'] }), ['joints']);
+    assert.deepEqual(catalog.lessons.visibleIds(lesson.scene), [jaw, masseter]);
+    assert.deepEqual(catalog.lessons.visibleIds({ targetId: 'head', visibleIds: [] }), []);
+    assert.deepEqual(catalog.lessons.visibleIds(), []);
+    assert.deepEqual(catalog.lessons.targets(['joints', 'bones', 'head', 'missing']).map(target => target.id),
       ['joints', 'bones', 'head', 'jaw', 'skull']);
-    assert.deepEqual(catalog.editLessonSceneVisibility(['joints', 'bones'], 'skull', [jaw], {
+    assert.deepEqual(catalog.lessons.editVisibility(['joints', 'bones'], 'skull', [jaw], {
       kind: 'toggle', ids: catalog.members('joints'), shown: false, target: 'joints',
     }), [['bones'], 'skull', []]);
-    assert.deepEqual(catalog.editLessonSceneVisibility(['joints', 'bones'], 'skull', [joint], {
+    assert.deepEqual(catalog.lessons.editVisibility(['joints', 'bones'], 'skull', [joint], {
       kind: 'toggle', ids: catalog.members('bones'), shown: false, target: 'bones',
     }), [['joints'], 'joints', [joint]]);
-    assert.deepEqual(catalog.editLessonSceneVisibility(['bones'], 'head', [jaw, masseter], {
+    assert.deepEqual(catalog.lessons.editVisibility(['bones'], 'head', [jaw, masseter], {
       kind: 'toggle', ids: catalog.members('bones'), shown: true, target: 'bones',
     }), [['bones', 'muscles'], 'head', [jaw, masseter]]);
   } finally { catalog.free(); }

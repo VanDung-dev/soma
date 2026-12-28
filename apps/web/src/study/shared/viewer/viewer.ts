@@ -9,7 +9,7 @@ import type { LessonScene } from "../contract";
 
 export function useLessonSceneVisibleIds(catalog: Catalog, scene?: Pick<LessonScene, "targetId" | "visibleIds">) {
   const { targetId, visibleIds } = scene ?? {};
-  return useMemo(() => catalog.lessonSceneVisibleIds(targetId === undefined ? undefined : { targetId, visibleIds }),
+  return useMemo(() => catalog.lessons.visibleIds(targetId === undefined ? undefined : { targetId, visibleIds }),
     [catalog, targetId, visibleIds]);
 }
 

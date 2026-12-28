@@ -17,7 +17,7 @@
 .orientation-axes [data-direction="-1"] text { opacity: 0; }
 .orientation-axes g[aria-pressed="true"] text { opacity: 1; }
 .orientation-axes g:hover text { fill: #fff; opacity: 1; }
-.orientation-axes g:focus-visible circle:not(.orientation-hit-target) { fill: var(--selected-bg); stroke: var(--selected-bg); }
+.orientation-axes g:focus-visible circle:not(.orientation-hit-target) { fill: var(--focus-bg); stroke: var(--focus-bg); }
 .orientation-axes g:focus-visible text { fill: var(--text); opacity: 1; }
 
 .model-canvas { position: absolute; inset: 0; isolation: isolate; touch-action: none; overflow: hidden; }
@@ -35,9 +35,9 @@
 .model-snap-hint { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .model-progress { width: 180px; height: 4px; accent-color: var(--status); }
 .explode-control { pointer-events: auto; width: 100%; max-width: 300px; min-width: 0; margin: 0; padding: 12px 14px 6px; border: 1px solid var(--line); border-radius: var(--panel-radius); background: rgba(var(--panel-rgb),.96); }
-.explode-label { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; }
+.explode-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .explode-label > span { display: flex; flex-direction: column; gap: 2px; }
-.explode-label small { color: var(--muted); font-size: 10px; line-height: 1.35; }
+.explode-label small { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .explode-label output { color: var(--accent); font-variant-numeric: tabular-nums; }
 .explode-control input { display: block; width: 100%; min-height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .explode-control input:disabled { cursor: default; }

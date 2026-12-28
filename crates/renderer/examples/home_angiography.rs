@@ -29,6 +29,7 @@ fn main() -> Result<(), String> {
             tone: 0,
             tissue: TissueKind::Vascular,
             triangles: Vec::new(),
+            lumen: Vec::new(),
         };
         for part in scene.parts.iter().filter(|part| &part.source_id == id) {
             surface.append_indexed(&part.vertices, &part.indices, 0)?;

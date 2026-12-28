@@ -1,23 +1,35 @@
 use crate::{
-    terminology::target_names,
+    metadata::Structure,
+    terminology::{Names, names, structure_names, target_names},
     views::{FolderView, ModelView, StructureRow, TargetView},
 };
 use catalog::{Catalog, StudyTarget};
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet, VecDeque};
 
+const DEFAULT_ROW_LIMIT: usize = 40;
+
 pub struct CatalogHierarchy {
     catalog: Catalog,
+    source_labels: bool,
     targets: HashMap<String, usize>,
     children: Vec<Vec<usize>>,
     roots: Vec<usize>,
     direct: Vec<Vec<String>>,
-    reveal_targets: HashMap<String, usize>,
+    reveal_targets: HashMap<String, (usize, usize)>,
 }
 
 impl CatalogHierarchy {
     pub(crate) fn from_json(json: &str) -> Result<Self, String> {
         let catalog = Catalog::from_json(json).map_err(|e| e.to_string())?;
+        Ok(Self::build(catalog, false))
+    }
+
+    pub(crate) fn from_layers(catalog: Catalog) -> Self {
+        Self::build(catalog, true)
+    }
+
+    fn build(catalog: Catalog, source_labels: bool) -> Self {
         let targets: HashMap<_, _> = catalog
             .targets
             .iter()
@@ -44,12 +56,14 @@ impl CatalogHierarchy {
             "group:muscular-system",
             "group:body-regions",
         ];
-        roots.sort_by_key(|i| {
-            system_order
-                .iter()
-                .position(|id| *id == catalog.targets[*i].group_id)
-                .unwrap_or(usize::MAX)
-        });
+        if !source_labels {
+            roots.sort_by_key(|i| {
+                system_order
+                    .iter()
+                    .position(|id| *id == catalog.targets[*i].group_id)
+                    .unwrap_or(usize::MAX)
+            });
+        }
         let direct: Vec<Vec<String>> = catalog
             .targets
             .iter()
@@ -68,18 +82,47 @@ impl CatalogHierarchy {
             .collect();
         let mut reveal_targets = HashMap::new();
         for (i, ids) in direct.iter().enumerate() {
-            for id in ids {
-                reveal_targets.entry(id.clone()).or_insert(i);
+            for (position, id) in ids.iter().enumerate() {
+                let limit = (position + 1).max(DEFAULT_ROW_LIMIT);
+                reveal_targets.entry(id.clone()).or_insert((i, limit));
             }
         }
-        Ok(Self {
+        Self {
             catalog,
+            source_labels,
             targets,
             children,
             roots,
             direct,
             reveal_targets,
-        })
+        }
+    }
+
+    pub(crate) fn label(&self, source: &str) -> Names {
+        if self.source_labels {
+            Names {
+                vi: source.into(),
+                en: source.into(),
+            }
+        } else {
+            names(source)
+        }
+    }
+
+    pub(crate) fn structure_label(&self, part: &Structure) -> Names {
+        if self.source_labels {
+            self.label(&part.source_name)
+        } else {
+            structure_names(&part.source_name, &part.laterality)
+        }
+    }
+
+    pub(crate) fn target_label(&self, target: &StudyTarget) -> Names {
+        if self.source_labels {
+            self.label(&target.source_name)
+        } else {
+            target_names(&target.source_name, &target.title)
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -127,7 +170,7 @@ impl CatalogHierarchy {
         TargetView {
             id: &target.id,
             source_name: &target.source_name,
-            names: target_names(&target.source_name, &target.title),
+            names: self.target_label(target),
             count: Self::ids(target).len(),
             parent_id: target.parent_id.as_deref(),
             model: target.model.as_ref().map(|m| ModelView {
@@ -143,6 +186,9 @@ impl CatalogHierarchy {
     }
 
     pub fn roots(&self) -> Vec<TargetView<'_>> {
+        if self.source_labels {
+            return self.roots.iter().map(|&i| self.target_at(i)).collect();
+        }
         self.catalog
             .targets
             .iter()
@@ -163,20 +209,19 @@ impl CatalogHierarchy {
     }
 
     pub fn reveal(&self, id: &str) -> Vec<(String, usize)> {
-        let mut target = self
-            .reveal_targets
-            .get(id)
-            .or_else(|| self.targets.get(id))
-            .copied();
+        let mut target = self.reveal_targets.get(id).copied().or_else(|| {
+            self.targets
+                .get(id)
+                .map(|&index| (index, DEFAULT_ROW_LIMIT))
+        });
         let mut path = Vec::new();
-        while let Some(i) = target {
+        while let Some((i, limit)) = target {
             let entry = &self.catalog.targets[i];
-            let limit = self.direct[i]
-                .iter()
-                .position(|value| value == id)
-                .map_or(40, |p| (p + 1).max(40));
             path.push((entry.id.clone(), limit));
-            target = entry.parent_id.as_ref().map(|parent| self.targets[parent]);
+            target = entry
+                .parent_id
+                .as_ref()
+                .map(|parent| (self.targets[parent], DEFAULT_ROW_LIMIT));
         }
         path
     }
@@ -204,7 +249,7 @@ impl CatalogHierarchy {
     ) -> FolderView<'a> {
         let target = &self.catalog.targets[i];
         let opened = open.contains(&target.id);
-        let limit = limits.get(&target.id).copied().unwrap_or(40);
+        let limit = limits.get(&target.id).copied().unwrap_or(DEFAULT_ROW_LIMIT);
         FolderView {
             target: self.target_at(i),
             visible: Self::ids(target)

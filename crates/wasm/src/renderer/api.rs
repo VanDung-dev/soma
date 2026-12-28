@@ -36,6 +36,7 @@ impl AnatomyViewer {
             },
             js_sys::Float32Array::new_with_length(0),
             js_sys::Uint32Array::new_with_length(0),
+            None,
         )?;
         viewer.background_camera = Some(viewer.camera.clone());
         Ok(viewer)
@@ -46,8 +47,8 @@ impl AnatomyViewer {
         canvas: HtmlCanvasElement,
         prepared: js_sys::Array,
     ) -> Result<AnatomyViewer, JsValue> {
-        let (packed, vertices, indices) = prepared_buffers(prepared)?;
-        Self::from_buffers(canvas, packed, vertices, indices)
+        let (packed, vertices, indices, colors) = prepared_buffers(prepared)?;
+        Self::build(canvas, packed, vertices, indices, colors)
     }
 
     #[wasm_bindgen(js_name = appendPrepared)]
@@ -61,7 +62,7 @@ impl AnatomyViewer {
             return Err(js_error("Leave explosion mode before appending geometry"));
         }
         self.reconstruction.check_time(now).map_err(js_error)?;
-        let (packed, vertices, indices) = prepared_buffers(prepared)?;
+        let (packed, vertices, indices, colors) = prepared_buffers(prepared)?;
         let known: HashSet<_> = self
             .scene
             .parts
@@ -79,7 +80,7 @@ impl AnatomyViewer {
         if let Some(axial) = &mut self.axial {
             axial.collect(&packed, &vertices, &indices, &known)?;
         }
-        let vao = self.gpu.upload(vertices, indices)?;
+        let vao = self.gpu.upload(vertices, indices, colors)?;
         let first = self.scene.parts.len();
         if first == 0 {
             self.scene.bounds = packed.scene.bounds;

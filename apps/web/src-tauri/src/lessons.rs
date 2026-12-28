@@ -21,7 +21,7 @@ fn store(app: &AppHandle) -> Result<(PathBuf, File), String> {
         .path()
         .app_local_data_dir()
         .map_err(message)?
-        .join("lessons");
+        .join("study");
     fs::create_dir_all(&root).map_err(message)?;
     let lock = File::options()
         .read(true)

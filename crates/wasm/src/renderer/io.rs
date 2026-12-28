@@ -1,5 +1,5 @@
 use ::renderer::{Camera, PackedScene, Scene, glb_bytes};
-use js_sys::{Float32Array, Function, Uint8Array, Uint32Array};
+use js_sys::{Float32Array, Function, Uint8Array, Uint16Array, Uint32Array};
 use std::borrow::Cow;
 use wasm_bindgen::prelude::*;
 
@@ -7,8 +7,8 @@ use super::util::js_error;
 
 pub(crate) fn prepared_buffers(
     prepared: js_sys::Array,
-) -> Result<(PackedScene, Float32Array, Uint32Array), JsValue> {
-    if prepared.length() != 3
+) -> Result<(PackedScene, Float32Array, Uint32Array, Option<Uint16Array>), JsValue> {
+    if !matches!(prepared.length(), 3 | 4)
         || !prepared.get(0).is_instance_of::<Float32Array>()
         || !prepared.get(1).is_instance_of::<Uint32Array>()
     {
@@ -24,7 +24,19 @@ pub(crate) fn prepared_buffers(
     packed
         .validate(vertices.length() as usize, indices.length() as usize)
         .map_err(js_error)?;
-    Ok((packed, vertices, indices))
+    let colors = if prepared.length() == 4 {
+        let colors = prepared
+            .get(3)
+            .dyn_into::<Uint16Array>()
+            .map_err(|_| js_error("Invalid vertex colors"))?;
+        if colors.length() as usize != packed.vertex_count * 4 {
+            return Err(js_error("Vertex color count differs"));
+        }
+        Some(colors)
+    } else {
+        None
+    };
+    Ok((packed, vertices, indices, colors))
 }
 
 pub(crate) fn load_packages(packages: js_sys::Array, ids_json: &str) -> Result<Scene, JsValue> {
@@ -52,6 +64,14 @@ pub fn prepare_packages(
         load_packages(packages, ids_json)?,
         overview.unwrap_or(false),
     )
+}
+
+#[wasm_bindgen]
+pub fn prepare_plastic_system(bytes: &[u8]) -> Result<js_sys::Array, JsValue> {
+    let (scene, colors) = Scene::from_plastic_system(bytes).map_err(js_error)?;
+    let prepared = pack(scene, false)?;
+    prepared.push(&Uint16Array::from(colors.as_slice()));
+    Ok(prepared)
 }
 
 #[wasm_bindgen]

@@ -8,16 +8,12 @@ import { createServer } from 'vite';
 test('bilingual names preserve source identity and have safe, explicit fallbacks', async () => {
   const server = await createServer({ server: { middlewareMode: true, watch: null, hmr: false, ws: false }, appType: 'custom' });
   try {
-    const { anatomy_names, structure_name, target_name } = await initCatalogWasm(server);
-    assert.equal(structure_name('Femur', 'left', 'vi'), 'Xương đùi · trái');
-    assert.equal(structure_name('Femur', 'left', 'en'), 'Femur · left');
+    const { anatomy_names } = await initCatalogWasm(server);
+    assert.deepEqual(anatomy_names('Femur'), { vi: 'Xương đùi', en: 'Femur' });
     assert.deepEqual(anatomy_names('An unmapped source'), { vi: 'An unmapped source', en: 'An unmapped source' });
     assert.deepEqual(anatomy_names('constructor'), { vi: 'constructor', en: 'constructor' });
     assert.equal(anatomy_names('Gluteus maximus muscle.e').vi, 'Cơ mông lớn');
     assert.equal(anatomy_names('Optic nerve (II)').vi, 'Thần kinh thị giác (II)');
-    assert.equal(target_name('Femur', 'Femur', 'vi'), 'Xương đùi');
-    assert.equal(target_name('1: Skeletal system', 'Hệ xương', 'vi'), 'Hệ xương');
-    assert.equal(target_name('1: Skeletal system', 'Hệ xương', 'en'), 'Skeletal system');
 
     const catalog = JSON.parse(await readFile(new URL('../../../../../content/catalog.json', import.meta.url)));
     const glossary = JSON.parse(await readFile(new URL('../../../../../content/anatomy-terminology.json', import.meta.url)));

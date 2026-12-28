@@ -14,7 +14,7 @@ mod uniforms;
 mod util;
 
 use ::renderer::{Bounds, Camera, Explosion, PackedScene, Reconstruction, Scene, Separation};
-use js_sys::{Float32Array, Uint32Array};
+use js_sys::{Float32Array, Uint16Array, Uint32Array};
 use std::cell::Cell;
 use std::collections::HashSet;
 use wasm_bindgen::{JsCast, prelude::*};
@@ -64,24 +64,12 @@ pub struct AnatomyViewer {
 }
 
 impl AnatomyViewer {
-    pub(crate) fn from_buffers(
-        canvas: HtmlCanvasElement,
-        packed: PackedScene,
-        vertices: Float32Array,
-        indices: Uint32Array,
-    ) -> Result<Self, JsValue> {
-        // Only prepare_packages output crosses this internal worker interface; GLB validation runs there.
-        packed
-            .validate(vertices.length() as usize, indices.length() as usize)
-            .map_err(js_error)?;
-        Self::build(canvas, packed, vertices, indices)
-    }
-
     fn build(
         canvas: HtmlCanvasElement,
         packed: PackedScene,
         vertices: Float32Array,
         indices: Uint32Array,
+        colors: Option<Uint16Array>,
     ) -> Result<Self, JsValue> {
         let PackedScene {
             scene,
@@ -100,7 +88,7 @@ impl AnatomyViewer {
         let uniforms = Uniforms::load(&gl, gpu.program.as_ref().unwrap())?;
         let sphere_uniforms = SphereUniforms::load(&gl, gpu.sphere_program.as_ref().unwrap())?;
         let outline_uniforms = OutlineUniforms::load(&gl, gpu.outline_program.as_ref().unwrap())?;
-        gpu.upload(vertices, indices)?;
+        gpu.upload(vertices, indices, colors)?;
         gpu.framebuffer = Some(
             gl.create_framebuffer()
                 .ok_or_else(|| js_error("Cannot allocate picking framebuffer"))?,

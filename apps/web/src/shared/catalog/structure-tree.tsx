@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { AnatomyNames, Catalog, FolderView } from "./types";
+import type { AnatomyNames, Catalog, FolderView, StudyTarget } from "./types";
 import { useLanguage } from "../i18n";
 import { CheckboxIcon, LineIcon } from "../ui/icons";
 import "./structure.css";
@@ -16,6 +16,7 @@ interface TreeSearch {
 
 interface TreeProps {
   catalog: Catalog;
+  flatRoot?: StudyTarget;
   rootId?: string;
   rootIds?: readonly string[];
   visibleIds: ReadonlySet<string>;
@@ -48,7 +49,7 @@ function VisibilityCheckbox({ count, total, label, disabled, onChange }: {
 
 export const StructureTree = memo(function StructureTree(props: TreeProps) {
   const { t } = useLanguage();
-  const { search, reveal } = props;
+  const { search, reveal, flatRoot } = props;
   const path = useMemo(() => {
     if (!reveal) return [];
     const entries = props.catalog.reveal(reveal.id);
@@ -64,8 +65,12 @@ export const StructureTree = memo(function StructureTree(props: TreeProps) {
   }, [path, reveal]);
   const displayedOpen = searchExpansion && searchExpansion.search === search ? searchExpansion.open : search?.initialOpen ?? open;
   const displayedLimits = search?.limits ?? limits;
-  const rows = useMemo(() => props.catalog.tree(displayedOpen, displayedLimits, [...props.visibleIds]),
-    [props.catalog, displayedOpen, displayedLimits, props.visibleIds]);
+  const rows = useMemo(() => {
+    if (!flatRoot) return props.catalog.tree(displayedOpen, displayedLimits, [...props.visibleIds]);
+    const { id, parent_id, count } = flatRoot;
+    const tree = props.catalog.tree(parent_id ? [parent_id, id] : [id], { [id]: count }, [...props.visibleIds]);
+    return (parent_id ? tree.flatMap(root => root.children) : tree).filter(folder => folder.target.id === id);
+  }, [props.catalog, displayedOpen, displayedLimits, props.visibleIds, flatRoot]);
   const grow = useCallback((id: string, limit: number) => setLimits(current => current[id] === limit ? current : { ...current, [id]: limit }), []);
   const toggle = (folder: FolderView) => {
     const descendants = (node: FolderView): string[] => [node.target.id, ...node.children.flatMap(descendants)];
@@ -135,6 +140,29 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
   const current = props.targetId === target.id;
   const children = search ? folder.children.filter(child => search.folders.has(child.target.id)) : folder.children;
   const structures = search ? folder.structures.filter(part => search.structures.get(part.source_id) === target.id) : folder.structures;
+  const partRows = () => structures.map((part, index) => {
+    const id = part.source_id, title = part.names[language];
+    const current = props.selected === id;
+    const latin = part.latin !== title && part.latin !== part.names[otherLanguage] ? highlight?.(part.latin) : undefined;
+    return <li key={id} ref={revealId === id && target.id === revealTarget ? revealRow : undefined}
+      className={`tree-row part-row${current ? " is-selected" : ""}`} data-structure-id={id}
+      onDoubleClick={() => { if (!props.disabled) props.onFocus([id]); }}>
+      <VisibilityCheckbox count={Number(props.visibleIds.has(id))} total={1} label={title} disabled={props.disabled}
+        onChange={shown => props.onVisibility([id], shown)} />
+      <button className="tree-name" disabled={props.disabled} aria-current={current ? "true" : undefined}
+        data-search-best={search?.bestId === id || undefined}
+        aria-keyshortcuts="Shift+Enter" title={t("tree.focusHint", { name: title })}
+        onKeyDown={event => { if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); props.onFocus([id]); } }}
+        onClick={() => props.onSelect(id)} onFocus={event => {
+          if (searching) return;
+          if (index >= folder.limit - 10 && folder.more) grow(target.id, Math.min(folder.limit + 40, folder.total));
+          if (event.currentTarget.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard") props.onSelect(id);
+        }}>
+        {renderNames(part.names)}
+        {latin && <small lang="la">{latin}</small>}</button>
+    </li>;
+  });
+  if (props.flatRoot) return <>{partRows()}</>;
   const focusFolder = () => { if (!props.disabled && target.count) props.onFocus([], target.id); };
   return <li data-target-id={target.id} ref={revealId === target.id ? revealRow : undefined}>
     <div className={`tree-row folder-row${current ? " is-selected" : ""}`} onDoubleClick={focusFolder}>
@@ -155,28 +183,7 @@ function Folder({ folder, props, open, grow, toggle, revealRow, revealId, reveal
     </div>
     {opened && <ul>
       {children.map(child => <Folder key={child.target.id} folder={child} props={props} open={open} grow={grow} toggle={toggle} revealRow={revealRow} revealId={revealId} revealTarget={revealTarget} />)}
-      {structures.map((part, index) => {
-        const id = part.source_id, title = part.names[language];
-        const current = props.selected === id;
-        const latin = part.latin !== title && part.latin !== part.names[otherLanguage] ? highlight?.(part.latin) : undefined;
-        return <li key={id} ref={revealId === id && target.id === revealTarget ? revealRow : undefined}
-          className={`tree-row part-row${current ? " is-selected" : ""}`} data-structure-id={id}
-          onDoubleClick={() => { if (!props.disabled) props.onFocus([id]); }}>
-          <VisibilityCheckbox count={Number(props.visibleIds.has(id))} total={1} label={title} disabled={props.disabled}
-            onChange={shown => props.onVisibility([id], shown)} />
-          <button className="tree-name" disabled={props.disabled} aria-current={current ? "true" : undefined}
-            data-search-best={search?.bestId === id || undefined}
-            aria-keyshortcuts="Shift+Enter" title={t("tree.focusHint", { name: title })}
-            onKeyDown={event => { if (event.key === "Enter" && event.shiftKey) { event.preventDefault(); props.onFocus([id]); } }}
-            onClick={() => props.onSelect(id)} onFocus={event => {
-              if (searching) return;
-              if (index >= folder.limit - 10 && folder.more) grow(target.id, Math.min(folder.limit + 40, folder.total));
-              if (event.currentTarget.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard") props.onSelect(id);
-            }}>
-            {renderNames(part.names)}
-            {latin && <small lang="la">{latin}</small>}</button>
-        </li>;
-      })}
+      {partRows()}
       {!searching && folder.more && <li ref={more} className="tree-load-more" aria-hidden="true" />}
     </ul>}
   </li>;

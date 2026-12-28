@@ -156,7 +156,7 @@ export async function checkModuleLayout() {
   assert(content.dataset.page === name, 'Render the module at its own URL');
   const currentNavigation = root.querySelector('.module-nav [aria-current="page"]');
   assert(currentNavigation.getAttribute('href') === '/' + name, 'Mark the current module in navigation');
-  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Home', 'Anatomy', 'Radiology', 'Study']), 'Show every module in navigation');
+  assert(JSON.stringify([...root.querySelectorAll('.module-nav a')].map(link => link.textContent)) === JSON.stringify(['Trang chủ', 'Giải phẫu', 'Chẩn đoán hình ảnh', 'Học tập']), 'Show every module in navigation');
   assert(root.querySelector('.module-brand').getAttribute('href') === '/home' && !root.querySelector('.brand-mark'), 'The brand must link to Home without a mark');
   const outer = content.getBoundingClientRect(), inner = space.getBoundingClientRect();
   const inset = parseFloat(getComputedStyle(space).left);
@@ -225,7 +225,7 @@ export async function checkModuleLayout() {
     assert(technique.querySelector('[data-value="radiograph"]').textContent === 'X-quang', 'Show the localized X-ray option');
     assert(plane.getAttribute('aria-label') === 'Kiểu lát cắt và hướng nhìn'
       && [...plane.querySelectorAll('.graphics-options button')].map(option => option.textContent).join(',') === 'Lát ngang,Lát trán,Lát dọc'
-      && plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn Từ phía đầu'
+      && plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn từ phía đầu'
       && plane.querySelector('.radiology-reverse-direction').textContent === 'Đổi hướng', 'Show three slice types and the current viewing direction');
     const range = workspace.querySelector('.radiology-position input[type="range"]');
     const image = workspace.querySelector('.radiology-scan canvas');
@@ -336,7 +336,7 @@ export async function checkModuleLayout() {
     selectOption(plane, 'coronal');
     const coronalImage = currentImage.toDataURL();
     assert(coronalImage !== axialImage && !workspace.querySelector('.radiology-position .viewer-range-endpoints'), 'Render the coronal section without endpoint labels');
-    assert(plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn Từ phía trước', 'Start each slice type at its default direction');
+    assert(plane.querySelector('.radiology-current-direction').textContent === 'Đang nhìn từ phía trước', 'Start each slice type at its default direction');
     reverseDirection();
     assert(currentImage.toDataURL() !== coronalImage && scanPanel.querySelector('.radiology-side-right').textContent === 'Trái', 'Render the reverse coronal view from posterior with matching side labels');
     selectOption(plane, 'sagittal');

@@ -65,7 +65,7 @@ The Rust catalog plans model loads and validates bundle metadata before the geom
 | Host | Draft storage | Export |
 | --- | --- | --- |
 | Web | Metadata in `localStorage`. Referenced HTML, scene and question tables, and images in IndexedDB. | Browser download |
-| Tauri | Drafts and resources under `lessons/` in app data. | Native save dialog |
+| Tauri | Drafts and resources under `study/` in app data. | Native save dialog |
 
 Rust defines the draft format, including content hashes for HTML references and JSONL for scene and question tables. A worker uses content WASM to read and write `.somastudy` packages. The editor keeps uploaded images in its session until Save. The host checks the previous revision, validates referenced resources through Rust, stages the bytes, then commits metadata. On library import, Rust deduplicates images and rewrites references before the same save flow. On macOS and Windows, opening an associated file starts a separate document session. Saving replaces the original package if its contents still match the last version read by Soma.
 

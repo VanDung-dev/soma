@@ -1,3 +1,6 @@
+pub(crate) mod glb;
+mod plastic;
+
 use crate::{Bounds, Primitive};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -24,19 +27,13 @@ impl Scene {
         region: Option<Bounds>,
         offset: impl Fn(usize) -> glam::Vec3,
     ) -> Result<Option<Bounds>, String> {
-        self.bounds_for(ids)?;
-        let ids: HashSet<_> = ids.iter().map(String::as_str).collect();
-        Ok(self
-            .parts
-            .iter()
-            .enumerate()
-            .filter(|(_, part)| part.active && ids.contains(part.source_id.as_str()))
-            .map(|(index, part)| part.bounds.translated(offset(index)))
-            .filter_map(|bounds| match region {
+        self.focus_bounds(ids, |index, bounds| {
+            let bounds = bounds.translated(offset(index));
+            match region {
                 Some(region) => bounds.intersection(region),
                 None => Some(bounds),
-            })
-            .reduce(Bounds::union))
+            }
+        })
     }
 
     pub fn label_positions(
@@ -209,17 +206,33 @@ impl Scene {
     }
 
     pub fn bounds_for(&self, ids: &[String]) -> Result<Option<Bounds>, String> {
+        self.focus_bounds(ids, |_, bounds| Some(bounds))
+    }
+
+    fn focus_bounds(
+        &self,
+        ids: &[String],
+        transform: impl Fn(usize, Bounds) -> Option<Bounds>,
+    ) -> Result<Option<Bounds>, String> {
         let requested: HashSet<_> = ids.iter().map(String::as_str).collect();
-        let parts: Vec<_> = self
-            .parts
-            .iter()
-            .filter(|p| p.active && requested.contains(p.source_id.as_str()))
-            .collect();
-        let known: HashSet<_> = parts.iter().map(|p| p.source_id.as_str()).collect();
-        if requested.len() != ids.len() || requested != known {
+        if requested.len() != ids.len() {
             return Err("Unknown or duplicate focus structure ID".into());
         }
-        Ok(parts.into_iter().map(|p| p.bounds).reduce(Bounds::union))
+        let mut found = HashSet::new();
+        let bounds = self
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, part)| part.active && requested.contains(part.source_id.as_str()))
+            .filter_map(|(i, part)| {
+                found.insert(part.source_id.as_str());
+                transform(i, part.bounds)
+            })
+            .reduce(Bounds::union);
+        if found.len() != ids.len() {
+            return Err("Unknown or duplicate focus structure ID".into());
+        }
+        Ok(bounds)
     }
 
     pub fn inspect(&mut self, action: &str) -> Result<Option<Bounds>, String> {

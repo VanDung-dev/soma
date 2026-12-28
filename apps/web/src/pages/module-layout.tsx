@@ -1,10 +1,13 @@
 import type { MouseEventHandler, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { LogicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLanguage } from "../shared/i18n";
+import { PackContext } from "../models/shared/pack";
+import { AlertCard } from "../shared/ui/alert-card";
+import { SettingsSwitch } from "../shared/ui/controls";
 import { LineIcon } from "../shared/ui/icons";
 import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
 import type { pageAtPath } from "./routes";
@@ -19,6 +22,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   const macOS = tauri && /Macintosh|Mac OS X/.test(navigator.userAgent);
   const windows = tauri && /Windows/.test(navigator.userAgent);
   const { t } = useLanguage();
+  const pack = useContext(PackContext);
+  const [packErrorOpen, setPackErrorOpen] = useState(false);
   useShortcutBindings();
   const settingsShortcut = shortcutLabels("settings");
   const settingsLink = useRef<HTMLAnchorElement>(null);
@@ -89,6 +94,11 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>
           {t("settings.updates.notice")}
         </a>}
+        {pack && pack.models.length > 0 && <SettingsSwitch id="pack-mode" className="pack-mode"
+          role="switch" label={t("module.pack")} checked={pack.enabled} onChange={enabled => pack.change({ enabled })} />}
+        {pack?.error && <button type="button" className="module-update-link" onClick={() => setPackErrorOpen(true)}>
+          {t("module.packError")}
+        </button>}
         <a ref={settingsLink} className="module-settings" href="/settings" draggable={false} aria-current={page === "settings" ? "page" : undefined}
           aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
           title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
@@ -101,6 +111,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         <button className="window-control window-control-close" aria-label={t("window.close")} title={t("window.close")} onClick={() => { void getCurrentWindow().close(); }}><span className="window-control-icon close" /></button>
       </div>}
     </header>
+    {packErrorOpen && pack?.error && <AlertCard title={t("module.packError")} message={t(pack.error)}
+      onCancel={() => setPackErrorOpen(false)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setPackErrorOpen(false) }]} />}
     <div className="module-content" data-page={page}>
       {page === "settings" ? children : <div className="model-space">{children}</div>}
     </div>

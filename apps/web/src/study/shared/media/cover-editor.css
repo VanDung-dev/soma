@@ -100,7 +100,7 @@ dialog .lesson-cover-modal-header h2 {
   background: rgba(0, 0, 0, .72);
   color: #fff;
   border-radius: var(--inner-radius);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   pointer-events: none;
   white-space: nowrap;

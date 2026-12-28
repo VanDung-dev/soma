@@ -21,6 +21,59 @@ pub struct CatalogData {
 }
 
 #[wasm_bindgen]
+pub struct PlasticModel {
+    data: crate::data::PlasticModel,
+}
+
+#[wasm_bindgen]
+impl PlasticModel {
+    #[wasm_bindgen(constructor)]
+    pub fn new(bytes: &[u8]) -> Result<PlasticModel, JsValue> {
+        Ok(Self {
+            data: crate::data::PlasticModel::from_bytes(bytes)
+                .map_err(|e| JsValue::from_str(&e))?,
+        })
+    }
+
+    pub fn systems(&self) -> Vec<String> {
+        self.data.systems().to_vec()
+    }
+
+    pub fn flat_root(&self) -> Option<String> {
+        self.data.flat_root().map(str::to_owned)
+    }
+
+    pub fn radiology(&self) -> Result<JsValue, JsValue> {
+        value(&self.data.radiology().map_err(|e| JsValue::from_str(&e))?)
+    }
+
+    pub fn catalog(&self, system: &str) -> Result<CatalogData, JsValue> {
+        Ok(CatalogData {
+            data: self
+                .data
+                .catalog(system)
+                .map_err(|e| JsValue::from_str(&e))?,
+        })
+    }
+
+    pub fn description(&self, id: &str) -> Result<JsValue, JsValue> {
+        value(&self.data.description(id))
+    }
+
+    pub fn cutaway_ids(&self) -> Vec<String> {
+        self.data.cutaway_ids()
+    }
+
+    pub fn hidden_ids(&self, stored: &str) -> Option<Vec<String>> {
+        serde_json::from_str(stored).ok()
+    }
+
+    pub fn visibility_text(&self, ids: Vec<String>) -> Result<String, JsValue> {
+        serde_json::to_string(&ids).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+}
+
+#[wasm_bindgen]
 pub struct PreparedModelMetadata {
     data: Option<crate::data::PreparedModelMetadata>,
 }
@@ -55,6 +108,10 @@ impl CatalogData {
         Ok(Self {
             data: crate::data::CatalogData::from_json(json).map_err(|e| JsValue::from_str(&e))?,
         })
+    }
+
+    pub fn plastic_explosion_groups(&self) -> Result<JsValue, JsValue> {
+        value(&self.data.plastic_explosion_groups())
     }
 
     pub fn roots(&self) -> Result<JsValue, JsValue> {
@@ -159,14 +216,6 @@ impl CatalogData {
         self.data.ingest_model_metadata(data);
         Ok(())
     }
-    pub fn ingest_metadata(&mut self, root: &str, json: &str) -> Result<JsValue, JsValue> {
-        value(
-            &self
-                .data
-                .ingest(root, json)
-                .map_err(|e| JsValue::from_str(&e))?,
-        )
-    }
     pub fn finish(&mut self) -> Result<(), JsValue> {
         let options = js_sys::Intl::Collator::new(&js_sys::Array::new(), &js_sys::Object::new())
             .resolved_options();
@@ -184,36 +233,8 @@ impl CatalogData {
     pub fn openstax_reference(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.openstax_reference(id))
     }
-    pub fn search(&self, query: &str, language: &str, limit: usize) -> Result<JsValue, JsValue> {
-        value(&self.data.search(query, language, limit))
-    }
     pub fn search_tree(&self, query: &str, language: &str) -> Result<JsValue, JsValue> {
         value(&self.data.search_tree(query, language))
-    }
-    pub fn search_targets(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        let ids: Vec<String> = read(ids)?;
-        value(
-            &self
-                .data
-                .search_targets(query, language, limit, &ids)
-                .map_err(|e| JsValue::from_str(&e))?,
-        )
-    }
-    pub fn search_structures(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: JsValue,
-    ) -> Result<JsValue, JsValue> {
-        let ids: Vec<String> = read(ids)?;
-        value(&self.data.search_structures(query, language, limit, &ids))
     }
     pub fn reveal(&self, id: &str) -> Result<JsValue, JsValue> {
         value(&self.data.reveal(id))
@@ -239,24 +260,6 @@ pub fn anatomy_names(source: &str) -> Result<JsValue, JsValue> {
 #[wasm_bindgen]
 pub fn wikipedia_reference(source: &str) -> Result<JsValue, JsValue> {
     value(&crate::data::reference(source).map_err(|e| JsValue::from_str(&e))?)
-}
-
-#[wasm_bindgen]
-pub fn structure_name(source: &str, side: &str, language: &str) -> String {
-    let names = crate::data::structure_names(source, side);
-    if language == "en" { names.en } else { names.vi }
-}
-
-#[wasm_bindgen]
-pub fn target_name(source: &str, title: &str, language: &str) -> String {
-    let names = crate::data::target_names(source, title);
-    if language == "en" { names.en } else { names.vi }
-}
-
-#[wasm_bindgen]
-pub fn validate_metadata(json: &str, expected: JsValue) -> Result<JsValue, JsValue> {
-    let expected: Vec<String> = read(expected)?;
-    value(&crate::data::parse_metadata(json, &expected).map_err(|e| JsValue::from_str(&e))?)
 }
 
 #[wasm_bindgen]

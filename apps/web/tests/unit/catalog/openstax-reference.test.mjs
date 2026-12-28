@@ -80,7 +80,7 @@ test('OpenStax adds attributed related web readings without replacing Wikipedia'
       if (originalWindow === undefined) delete globalThis.window;
       else globalThis.window = originalWindow;
     }
-    store.clearMetadata();
+    store.metadata.clear();
     assert.equal(store.openstaxReference(femur.source_id), undefined);
   } finally {
     store?.free();

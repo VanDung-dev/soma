@@ -12,6 +12,7 @@
     "test": "npm run test --workspace apps/web",
     "test:browser": "npm run test:browser --workspace apps/web",
     "models:import": "npm run models:import --workspace scripts",
+    "pack": "cargo run --release --locked -p pack -- pack",
     "desktop:dev": "npm run desktop:dev --workspace apps/web",
     "desktop:build": "npm run desktop:build --workspace apps/web"
   },

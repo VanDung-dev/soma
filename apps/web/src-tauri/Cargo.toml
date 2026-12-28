@@ -11,6 +11,7 @@ tauri-build.workspace = true
 catalog.workspace = true
 content = { path = "../../../crates/content" }
 getrandom = "0.4"
+pack = { path = "../../../pack", default-features = false }
 percent-encoding = "2"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }

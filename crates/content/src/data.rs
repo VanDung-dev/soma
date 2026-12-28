@@ -3,17 +3,15 @@ use std::collections::{HashMap, HashSet};
 
 pub use crate::metadata::{Structure, parse_metadata};
 use crate::terminology;
-pub use crate::terminology::{
-    Names, OpenStaxReference, names, reference, structure_names, target_names,
-};
-pub use crate::views::{
-    FolderView, ModelView, SearchPage, SearchRow, StructureDetail, StructureRow, TargetView,
-};
+pub use crate::terminology::{Names, OpenStaxReference, names, reference};
+pub use crate::views::{FolderView, ModelView, StructureDetail, StructureRow, TargetView};
 
 mod model_loading;
+mod plastic;
 mod tree_search;
 pub use crate::hierarchy::{LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit};
 pub use model_loading::{ModelBundlePlan, ModelLoadPlan, PreparedModelMetadata};
+pub use plastic::{PlasticLayers, PlasticModel, PlasticScan};
 pub use tree_search::TreeSearch;
 
 mod search;
@@ -34,12 +32,16 @@ impl CatalogData {
     }
     pub fn from_json(json: &str) -> Result<Self, String> {
         terminology::validate_sources()?;
-        Ok(Self {
-            hierarchy: CatalogHierarchy::from_json(json)?,
+        Ok(Self::new(CatalogHierarchy::from_json(json)?))
+    }
+
+    fn new(hierarchy: CatalogHierarchy) -> Self {
+        Self {
+            hierarchy,
             structures: Vec::new(),
             structure_index: HashMap::new(),
             search: SearchIndex::default(),
-        })
+        }
     }
 
     pub fn openstax_reference(&self, id: &str) -> Option<&'static OpenStaxReference> {
@@ -58,13 +60,6 @@ impl CatalogData {
         self.structures.clear();
         self.structure_index.clear();
         self.search.clear();
-    }
-
-    pub fn ingest(&mut self, root: &str, json: &str) -> Result<Vec<String>, String> {
-        let parts = parse_metadata(json, &self.hierarchy.model(root)?.structure_ids)?;
-        let ids = parts.iter().map(|p| p.source_id.clone()).collect();
-        self.ingest_model_parts(parts);
-        Ok(ids)
     }
 
     fn ingest_model_parts(&mut self, parts: Vec<Structure>) {
@@ -96,7 +91,7 @@ impl CatalogData {
         let part = &self.structures[i];
         StructureRow {
             source_id: &part.source_id,
-            names: structure_names(&part.source_name, &part.laterality),
+            names: self.hierarchy.structure_label(part),
             latin: &part.latin,
         }
     }
@@ -106,7 +101,7 @@ impl CatalogData {
             let part = &self.structures[*i];
             StructureDetail {
                 structure: part,
-                names: structure_names(&part.source_name, &part.laterality),
+                names: self.hierarchy.structure_label(part),
                 collection_names: part
                     .collections
                     .iter()
@@ -114,57 +109,14 @@ impl CatalogData {
                         !(name.as_bytes().first().is_some_and(u8::is_ascii_digit)
                             && name.as_bytes().get(1) == Some(&b':'))
                     })
-                    .map(|name| names(name))
+                    .map(|name| self.hierarchy.label(name))
                     .collect(),
             }
         })
     }
 
-    pub fn search(&self, query: &str, language: &str, limit: usize) -> SearchPage<'_> {
-        self.page(self.search.search(&self.hierarchy, query, language), limit)
-    }
     fn search_hits(&self, query: &str) -> Vec<SearchHit> {
         self.search.search_hits(query, &self.hierarchy)
-    }
-    pub fn search_targets(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: &[String],
-    ) -> Result<SearchPage<'_>, String> {
-        Ok(self.page(
-            self.search
-                .search_targets(&self.hierarchy, query, language, ids)?,
-            limit,
-        ))
-    }
-    pub fn search_structures(
-        &self,
-        query: &str,
-        language: &str,
-        limit: usize,
-        ids: &[String],
-    ) -> SearchPage<'_> {
-        self.page(
-            self.search
-                .search_structures(&self.structures, query, language, ids),
-            limit,
-        )
-    }
-
-    fn page(&self, matches: Vec<SearchHit>, limit: usize) -> SearchPage<'_> {
-        SearchPage {
-            total: matches.len(),
-            items: matches
-                .into_iter()
-                .take(limit)
-                .map(|hit| match hit {
-                    SearchHit::Structure(i) => SearchRow::Structure(self.row(i)),
-                    SearchHit::Target(i) => SearchRow::Target(self.target_at(i)),
-                })
-                .collect(),
-        }
     }
 
     pub fn members(&self, id: &str) -> Option<&[String]> {

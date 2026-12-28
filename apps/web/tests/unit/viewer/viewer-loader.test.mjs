@@ -38,9 +38,9 @@ test('archive is opened once and each load prepares only its requested systems',
       terminate() {}
     };
     for (const roots of [[second.root_id], [second.root_id, first.root_id]]) {
-      const { bundle } = catalog.modelLoadPlan(roots);
+      const { bundle } = catalog.metadata.plan(roots);
       for await (const { metadata } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
-        catalog.ingestModelMetadata(metadata);
+        catalog.metadata.ingest(metadata);
       }
     }
     assert.deepEqual(requests, [`/${archivePath}`]);
@@ -50,9 +50,9 @@ test('archive is opened once and each load prepares only its requested systems',
       { files: [0, 1], ids: [first.source_ids, second.source_ids] },
     ]);
     failPreparation = true;
-    const { bundle } = catalog.modelLoadPlan([first.root_id]);
+    const { bundle } = catalog.metadata.plan([first.root_id]);
     for await (const { metadata } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
-      catalog.ingestModelMetadata(metadata);
+      catalog.metadata.ingest(metadata);
     }
     assert.equal(extractions, 2);
     assert.deepEqual(requests, [`/${archivePath}`, `/${archivePath}`]);
@@ -77,7 +77,7 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
     const { Catalog } = await server.ssrLoadModule('/src/shared/catalog/index.ts');
     catalog = new Catalog(new wasm.CatalogData());
     const roots = catalog.roots.slice(0, 5);
-    const bundle = { ...catalog.modelLoadPlan(roots.map(root => root.id).reverse()).bundle, path: 'models/z-anatomy/z-anatomy.glb.br' };
+    const bundle = { ...catalog.metadata.plan(roots.map(root => root.id).reverse()).bundle, path: 'models/z-anatomy/z-anatomy.glb.br' };
     const expected = roots.flatMap(root => payload.metadata[root.id].structures.map(part => part.source_id));
     assert.deepEqual(bundle.rootIds, roots.map(root => root.id));
     globalThis.indexedDB = undefined;
@@ -107,7 +107,7 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
     const controller = new AbortController(), progress = [], completed = [];
     for await (const { geometry, metadata } of loadModels(catalog, bundle, controller.signal, count => progress.push(count))) {
       assert.equal(catalog.detail(expected[0]), undefined, 'Keep metadata staged until the geometry can be accepted');
-      catalog.ingestModelMetadata(metadata);
+      catalog.metadata.ingest(metadata);
       assert.equal(catalog.detail(expected[0]).source_id, expected[0]);
       completed.push(geometry[0][0]);
     }
@@ -119,7 +119,7 @@ test('one GLB and one JSON supply ordered metadata and clean up cancellation and
     assert(signals.every(signal => signal.aborted));
     assert(!controller.signal.aborted);
 
-    catalog.clearMetadata();
+    catalog.metadata.clear();
     const cancelled = new AbortController();
     const cancelling = loadModels(catalog, bundle, cancelled.signal, () => cancelled.abort());
     await assert.rejects(cancelling.next(), { name: 'AbortError' });
@@ -202,7 +202,7 @@ test('model cache reuses decoded GLBs, migrates compressed records and tolerates
       terminate() {}
     };
     const bundle = { path: 'models/z-anatomy/z-anatomy.glb.br', metadataPath: 'models/z-anatomy/z-anatomy.json', rootIds: ['test'], sha256: version };
-    const catalog = { prepareModelMetadata: () => ({ geometry_ids: () => [['test'], ['test']], free() {} }) };
+    const catalog = { metadata: { prepare: () => ({ geometry_ids: () => [['test'], ['test']], free() {} }) } };
     const load = async () => {
       bundle.sha256 = version;
       const result = [];

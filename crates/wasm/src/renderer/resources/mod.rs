@@ -1,4 +1,4 @@
-use js_sys::{Float32Array, Uint32Array};
+use js_sys::{Float32Array, Uint16Array, Uint32Array};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{
     WebGl2RenderingContext as Gl, WebGlBuffer, WebGlFramebuffer, WebGlProgram, WebGlRenderbuffer,
@@ -54,6 +54,7 @@ impl Resources {
         &mut self,
         vertices: Float32Array,
         indices: Uint32Array,
+        colors: Option<Uint16Array>,
     ) -> Result<usize, JsValue> {
         let gl = &self.gl;
         let vao = gl
@@ -82,6 +83,18 @@ impl Resources {
         gl.vertex_attrib_pointer_with_i32(0, 3, Gl::FLOAT, false, 24, 0);
         gl.enable_vertex_attrib_array(1);
         gl.vertex_attrib_pointer_with_i32(1, 3, Gl::FLOAT, false, 24, 12);
+        if let Some(colors) = colors {
+            let buffer = gl
+                .create_buffer()
+                .ok_or_else(|| js_error("Cannot allocate vertex color buffer"))?;
+            self.buffers.push(buffer);
+            gl.bind_buffer(Gl::ARRAY_BUFFER, self.buffers.last());
+            gl.buffer_data_with_array_buffer_view(Gl::ARRAY_BUFFER, &colors, Gl::STATIC_DRAW);
+            gl.enable_vertex_attrib_array(2);
+            gl.vertex_attrib_pointer_with_i32(2, 4, Gl::UNSIGNED_SHORT, true, 0, 0);
+        } else {
+            gl.vertex_attrib4f(2, 1.0, 1.0, 1.0, -1.0);
+        }
         if gl.get_error() != Gl::NO_ERROR {
             return Err(js_error("GPU geometry upload failed"));
         }

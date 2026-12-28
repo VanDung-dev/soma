@@ -81,7 +81,8 @@ test('lesson structure setup loads combined and legacy metadata through the Rust
     assert.deepEqual(requests, [archivePath]);
     const root = source.targets.find(target => target.model);
     const part = bundle.metadata[root.id].structures[0].source_id;
-    assert(combined.identities().includes(part), 'Index the loaded metadata before publishing readiness');
+    const { names } = combined.detail(part);
+    assert(Object.hasOwn(combined.searchTree(names.en, 'en').structures, part), 'Index the loaded metadata before publishing readiness');
 
     const legacyPath = 'models/z-anatomy/skeletal-system.json';
     root.model.path = 'models/z-anatomy/skeletal-system.glb';
@@ -91,7 +92,7 @@ test('lesson structure setup loads combined and legacy metadata through the Rust
     requests.length = 0;
     await loadModelMetadata(mixed, controller.signal);
     assert.deepEqual(requests, [legacyPath]);
-    assert.deepEqual(mixed.identities(), combined.identities());
+    assert.deepEqual(mixed.metadata.finish(), combined.metadata.finish());
 
     const cancelled = await createCatalogFixture(server, source);
     catalogs.push(cancelled);
@@ -100,7 +101,7 @@ test('lesson structure setup loads combined and legacy metadata through the Rust
       return Response.json(bundle);
     };
     await assert.rejects(loadModelMetadata(cancelled, controller.signal), { name: 'AbortError' });
-    assert.deepEqual(cancelled.identities(), []);
+    assert.deepEqual(cancelled.metadata.finish(), []);
   } finally {
     for (const [name, value] of Object.entries(original)) {
       if (value === undefined) delete globalThis[name]; else globalThis[name] = value;

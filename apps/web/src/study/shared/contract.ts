@@ -102,10 +102,6 @@ export function lessonMode({ instruction, questions, questionRef }: LessonStep):
   return content.lesson_section_mode({ instruction, questions, questionRef }) as LessonMode;
 }
 
-export function withLessonSectionMode(step: LessonStep): LessonStep {
-  return { ...step, mode: lessonMode(step) };
-}
-
 export function lessonSectionDisplay({ mode, instruction, questions = [], questionRef }: LessonStep, language: Language, fallback: boolean) {
   const { instructionLanguage, questionIds } = content.lesson_section_display({ mode, instruction, questions, questionRef }, language, fallback) as {
     instructionLanguage?: Language; questionIds: string[];

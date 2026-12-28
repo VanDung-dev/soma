@@ -109,6 +109,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Files, String> {
         return Err("Invalid lesson TAR size".into());
     }
     let mut files = Files::new();
+    let mut content_count = 0;
     let mut offset = 0;
     while offset + 1024 <= bytes.len() {
         let header = &bytes[offset..offset + 512];
@@ -121,6 +122,9 @@ pub fn unpack(bytes: &[u8]) -> Result<Files, String> {
         }
         let path = field(header, 0, 100)?;
         let size = octal(header, 124, 12)?;
+        if content_hash(path).is_some() {
+            content_count += 1;
+        }
         let checksum: usize = header
             .iter()
             .enumerate()
@@ -143,12 +147,7 @@ pub fn unpack(bytes: &[u8]) -> Result<Files, String> {
             || size == 0 && !section_path(path)
             || size > entry_limit(path)
             || files.len() >= entry_count_limit()
-            || (content_hash(path).is_some()
-                && files
-                    .keys()
-                    .filter(|path| content_hash(path).is_some())
-                    .count()
-                    >= CONTENT_COUNT_LIMIT)
+            || content_count > CONTENT_COUNT_LIMIT
             || offset + 512 + block(size) + 1024 > bytes.len()
         {
             return Err("Invalid lesson TAR entry".into());

@@ -92,7 +92,11 @@ impl HandInput {
             || region
                 .iter()
                 .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
-            || region.chunks_exact(4).any(|r| r[0] > r[2] || r[1] > r[3])
+            || region
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|r| r[0] > r[2] || r[1] > r[3])
             || self.timestamp.is_some_and(|before| timestamp <= before)
         {
             self.reset();
@@ -115,14 +119,18 @@ impl HandInput {
         };
         let eligible = |point| {
             contains(&region[..4], point)
-                && !region[4..].chunks_exact(4).any(|r| contains(r, point))
+                && !region[4..]
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .any(|r| contains(r, point))
         };
         let mut detected = [None; 2];
         let mut seen = [false; 2];
-        for hand in hands.chunks_exact(65) {
+        for hand in hands.as_chunks::<65>().0 {
             if ![0.0, 1.0].contains(&hand[0])
                 || !(0.0..=1.0).contains(&hand[1])
-                || hand[2..].chunks_exact(3).any(|p| {
+                || hand[2..].as_chunks::<3>().0.iter().any(|p| {
                     !(-0.5..=1.5).contains(&p[0])
                         || !(-0.5..=1.5).contains(&p[1])
                         || p[2].abs() > 10.0

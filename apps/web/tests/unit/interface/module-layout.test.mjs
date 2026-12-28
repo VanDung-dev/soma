@@ -61,7 +61,7 @@ test('Home and module routes share one workspace and navigation returns to Home'
       assertCurrentLink(markup, '/study');
       assert.match(markup, /class="study-library-page"/);
       assert.match(markup, /accept="\.somastudy"/);
-      assert(markup.includes('Tạo Lesson'));
+      assert(markup.includes('Tạo bài học'));
     }
     for (const route of ['/lessons/example-lesson', '/lessons/example-lesson/edit']) {
       assertCurrentLink(render(route), '/study');

@@ -3,7 +3,7 @@ import type { Catalog } from "./types";
 import { useLanguage } from "../i18n";
 import "./structure.css";
 
-export function useStructureSearch(catalog: Catalog, query: string, enabled: boolean) {
+export function useStructureSearch(catalog: Catalog, query: string, enabled: boolean, flatRootId?: string) {
   const { language } = useLanguage();
   const term = query.trim();
   return useMemo(() => {
@@ -11,10 +11,15 @@ export function useStructureSearch(catalog: Catalog, query: string, enabled: boo
     const result = catalog.searchTree(term, language);
     if (!result) return;
     const highlights = new Map(Object.entries(result.highlights));
+    const structures = new Map(Object.entries(result.structures));
+    let bestId = result.bestId;
+    if (flatRootId && (!bestId || structures.get(bestId) !== flatRootId)) {
+      bestId = [...structures].find(([, folder]) => folder === flatRootId)?.[0];
+    }
     return {
-      bestId: result.bestId,
+      bestId,
       folders: new Set(result.folders),
-      structures: new Map(Object.entries(result.structures)),
+      structures,
       initialOpen: result.initialOpen,
       limits: result.limits,
       highlight(value: string) {
@@ -25,7 +30,7 @@ export function useStructureSearch(catalog: Catalog, query: string, enabled: boo
         return <>{label.slice(0, start)}<mark className="structure-tree-match">{label.slice(start, end)}</mark>{label.slice(end)}</>;
       },
     };
-  }, [catalog, enabled, language, term]);
+  }, [catalog, enabled, language, term, flatRootId]);
 }
 
 export const StructureSearch = memo(function StructureSearch({ query, onChange, disabled, empty }: {

@@ -789,3 +789,21 @@ fn shadow_volume_tightens_while_zooming() {
     assert!(matrix.is_finite());
     assert!(matrix.project_point3(center).abs().max_element() <= 1.0);
 }
+
+#[test]
+fn a_structure_on_the_far_side_turns_the_camera_to_the_side_that_shows_it() {
+    let bounds = |z: f32, half: f32| Bounds {
+        min: Vec3::new(-half, -half, z - half),
+        max: Vec3::new(half, half, z + half),
+    };
+    let body = bounds(0.0, 1.0);
+    let (back, front, middle) = (bounds(-0.6, 0.1), bounds(0.6, 0.1), bounds(-0.05, 0.1));
+    let mut camera = Camera::new(body);
+    assert!(!camera.turn_to_face(front, body).unwrap());
+    assert!(!camera.turn_to_face(middle, body).unwrap());
+    assert!(camera.turn_to_face(back, body).unwrap());
+    assert!(camera.eye().z < body.min.z);
+    assert!(!camera.turn_to_face(back, body).unwrap());
+    assert!(camera.turn_to_face(front, body).unwrap());
+    assert!(camera.eye().z > body.max.z);
+}

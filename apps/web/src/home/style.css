@@ -14,7 +14,7 @@
 .home-module-copy { display: flex; flex-shrink: 0; flex-direction: column; gap: 8px; padding: 16px 12px 12px; }
 .home-module-copy strong { font-size: 20px; line-height: 1.2; }
 .home-module-copy > span { min-height: 2.9em; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.home-credit { margin: 16px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; text-align: right; }
+.home-credit { margin: 16px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; text-align: right; }
 .home-credit a { color: inherit; text-underline-offset: 3px; }
 @media (max-width: 700px), (max-height: 620px) {
   .home-page { align-items: start; padding: 24px 16px; }

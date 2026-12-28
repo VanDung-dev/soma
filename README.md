@@ -43,6 +43,7 @@ cargo fmt --all --check
 npm exec --workspace apps/web -- vite build --mode desktop
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo clippy -p content -p wasm --target wasm32-unknown-unknown --locked -- -D warnings
 ```
 
 The desktop frontend build prepares assets for the workspace-wide Rust checks. To test just the four libraries in `crates/`, run `cargo test --locked -p core -p content -p renderer -p wasm`. [CI workflow](.github/workflows/checks.yml)
@@ -120,6 +121,16 @@ brew install librsvg
 ```
 
 ## Content tools
+
+Run `npm run pack -- outputs/plastic-gib` from the repository root to package GLB models and their metadata. Replace `outputs/plastic-gib` with your source directory or omit it to use that default. Each successful run prints a new `outputs/pack-build.XXXXXX/` directory containing `pack/` and `keys/soma.key`. To choose both destination directories, run `npm run pack -- <source> <output> <keys>`.
+
+Detailed models are private. Keep their sources, names and packs out of Git; `outputs/` is ignored. A model folder may contain `soma.json`, which is encrypted with the model:
+
+- `preview`: the camera `angle` as three degrees, and `first_layer` to draw only the first layer. A model without it has no preview.
+- `muscle_regions`: records with a region `name` and its `structures`, for the whole-body models.
+- `tissues`: structure names for each scan tissue, such as `skin`, `airway` or `bloodWall`. Structures that are not listed get their tissue from their body system.
+
+Names match exactly, without a trailing `(Left)` or `(Right)`. Soma logs names that match nothing.
 
 The offline model and Wikipedia tools use Python 3.13. Run their tests from the repository root.
 

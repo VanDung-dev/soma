@@ -8,6 +8,7 @@ const settingsKeys = {
   graphics: "human-atlas-graphics",
   shortcuts: "soma-shortcuts",
   camera: "soma-camera-device",
+  pack: "soma-pack",
 } as const;
 
 type Setting = keyof typeof settingsKeys;
@@ -22,7 +23,7 @@ const saveListeners = new Set<() => void>();
 function readBrowserSetting(name: Setting): unknown {
   try {
     const value = window.localStorage.getItem(settingsKeys[name]);
-    return value !== null && (name === "graphics" || name === "shortcuts") ? JSON.parse(value) : value;
+    return value !== null && (name === "graphics" || name === "shortcuts" || name === "pack") ? JSON.parse(value) : value;
   } catch { return undefined; }
 }
 

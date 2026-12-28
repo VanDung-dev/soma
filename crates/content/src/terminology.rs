@@ -60,7 +60,7 @@ pub fn names(source: &str) -> Names {
         })
 }
 
-pub fn structure_names(source: &str, laterality: &str) -> Names {
+pub(crate) fn structure_names(source: &str, laterality: &str) -> Names {
     let mut result = names(source);
     let side = match laterality {
         "left" => Some(("trái", "left")),
@@ -74,7 +74,7 @@ pub fn structure_names(source: &str, laterality: &str) -> Names {
     result
 }
 
-pub fn target_names(source: &str, title: &str) -> Names {
+pub(crate) fn target_names(source: &str, title: &str) -> Names {
     let mut result = names(source);
     if title != source {
         result.vi = title.into();

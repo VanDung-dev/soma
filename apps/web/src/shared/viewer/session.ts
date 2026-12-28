@@ -31,7 +31,7 @@ export class StudySession {
     canGoBack: false, canGoForward: false,
   };
 
-  constructor(readonly catalog: Catalog) {}
+  constructor(readonly catalog: Catalog, private readonly readSelection = false) {}
 
   getSnapshot = (): Readonly<StudyState> => this.state;
   subscribe = (listener: () => void) => {
@@ -54,7 +54,7 @@ export class StudySession {
     const readerWasAvailable = canReadStructure(this.state, this.state.readingId) || !!this.state.targetId;
     const readerRemainsAvailable = !!this.state.targetId || canReadStructure({ movingId, separatedIds }, this.state.readingId);
     this.update({ ...patch, ...(patch.structureIds ? { visibleIds: visibleIds ?? new Set(patch.structureIds) } : {}),
-      ...(readerWasAvailable && !readerRemainsAvailable ? { readerExpanded: false } : {}) });
+      ...(!this.readSelection && readerWasAvailable && !readerRemainsAvailable ? { readerExpanded: false } : {}) });
   };
 
   private explosionIds() { return this.state.readingId ? [this.state.readingId] : this.state.focusedIds; }
@@ -97,10 +97,12 @@ export class StudySession {
 
   browseStructure = (id: string) => {
     if (!this.viewer?.select(id)) return false;
-    this.update({ readingId: id, readerExpanded: canReadStructure(this.state, id) && this.state.readerExpanded,
-      targetId: undefined, focusedIds: [], ...this.record({ kind: "structure", id, focused: false }) });
-    this.retargetExplosion();
+    this.pick(id);
     return true;
+  };
+
+  browseTreeStructure = (id: string) => {
+    if (this.browseStructure(id)) this.viewer?.face(id);
   };
 
   browseTarget = (id: string) => {
@@ -111,7 +113,8 @@ export class StudySession {
   };
 
   pick = (id: string, { retargetExplosion = true }: { retargetExplosion?: boolean } = {}) => {
-    this.update({ readingId: id, readerExpanded: canReadStructure(this.state, id) && this.state.readerExpanded, targetId: undefined, focusedIds: [],
+    this.update({ readingId: id, readerExpanded: !!id && (this.readSelection || canReadStructure(this.state, id)) && this.state.readerExpanded,
+      targetId: undefined, focusedIds: [],
       ...(id ? this.record({ kind: "structure", id, focused: false }) : {}) });
     if (retargetExplosion) this.retargetExplosion();
   };
@@ -131,15 +134,20 @@ export class StudySession {
   }
 
   restoreHiddenIds = (ids: string[]) => {
-    const hidden = new Set(ids.filter(id => this.state.structureIds.includes(id)));
+    const loaded = new Set(this.state.structureIds);
+    const hidden = new Set(ids.filter(id => loaded.has(id)));
     const toHide = [...this.state.visibleIds].filter(id => hidden.has(id));
     if (toHide.length && !this.viewer?.changeVisibility(toHide, false)) return false;
-    this.update({ visibleIds: new Set(this.state.structureIds.filter(id => !hidden.has(id))) });
+    for (const id of hidden) loaded.delete(id);
+    this.update({ visibleIds: loaded });
     return true;
   };
 
   showScene = (ids: string[]) => {
-    if (!ids.every(id => this.state.structureIds.includes(id))) return false;
+    if (ids.length) {
+      const loaded = new Set(this.state.structureIds);
+      if (!ids.every(id => loaded.has(id))) return false;
+    }
     const visibility = ids.length
       ? this.viewer?.focus(ids, true)
       : this.viewer?.changeVisibility(this.state.structureIds, false);

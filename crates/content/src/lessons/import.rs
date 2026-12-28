@@ -29,7 +29,7 @@ pub fn prepare_image_import<T: AsRef<[u8]>>(
     Ok((lesson, additions))
 }
 
-pub fn image_aliases<T: AsRef<[u8]>>(
+fn image_aliases<T: AsRef<[u8]>>(
     existing: impl IntoIterator<Item = (String, T)>,
     incoming: impl IntoIterator<Item = (String, T)>,
 ) -> Result<Vec<(String, String)>, String> {

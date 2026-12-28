@@ -34,19 +34,6 @@ pub struct StructureDetail<'a> {
 }
 
 #[derive(Serialize)]
-#[serde(untagged)]
-pub enum SearchRow<'a> {
-    Structure(StructureRow<'a>),
-    Target(TargetView<'a>),
-}
-
-#[derive(Serialize)]
-pub struct SearchPage<'a> {
-    pub total: usize,
-    pub items: Vec<SearchRow<'a>>,
-}
-
-#[derive(Serialize)]
 pub struct FolderView<'a> {
     pub target: TargetView<'a>,
     pub visible: usize,

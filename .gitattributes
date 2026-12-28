@@ -5,3 +5,4 @@ crates/renderer/tests/** linguist-vendored
 crates/content/tests/** linguist-vendored
 crates/core/tests/** linguist-vendored
 crates/wasm/tests/** linguist-vendored
+pack/tests/** linguist-vendored

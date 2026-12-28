@@ -21,7 +21,7 @@ pub(in crate::renderer) struct AxialPlane {
     program: WebGlProgram,
     vao: WebGlVertexArrayObject,
     buffer: WebGlBuffer,
-    ends: [i32; 4],
+    faces: Vec<[i32; 2]>,
     projection: WebGlUniformLocation,
     edges: WebGlUniformLocation,
     height: WebGlUniformLocation,
@@ -52,7 +52,7 @@ impl AxialPlane {
         capture: &AxialRenderState<'_>,
         mode: AxialPlaneMode,
     ) {
-        if self.ends[3] == 0 {
+        if self.faces.is_empty() {
             return;
         }
         self.bind(gl, camera, mode);
@@ -61,13 +61,29 @@ impl AxialPlane {
         gl.uniform3i(Some(&self.selected_part), r, g, b);
         gl.uniform1i(Some(&self.focused), i32::from(capture.focused));
         gl.uniform4fv_with_f32_array(Some(&self.clip), &capture.clip);
-        let [region_fill, region_lines, slice_fill, slice_lines] = self.ends;
-        gl.draw_arrays(Gl::TRIANGLES, 0, region_fill);
-        gl.draw_arrays(Gl::LINES, region_fill, region_lines - region_fill);
-        if capture.clipped {
-            gl.uniform4fv_with_f32_array(Some(&self.clip), &[0.0; 4]);
-            gl.draw_arrays(Gl::TRIANGLES, region_lines, slice_fill - region_lines);
-            gl.draw_arrays(Gl::LINES, slice_fill, slice_lines - slice_fill);
+        let write_depth = match mode {
+            AxialPlaneMode::Pick => true,
+            AxialPlaneMode::Cut => !capture.focused,
+            AxialPlaneMode::Guide | AxialPlaneMode::Outline => false,
+        };
+        let mut start = 0;
+        for (index, &[fill, lines]) in self.faces.iter().enumerate() {
+            if capture.clipped && index + 1 == self.faces.len() {
+                gl.uniform4fv_with_f32_array(Some(&self.clip), &[0.0; 4]);
+            }
+            let draw = || {
+                gl.draw_arrays(Gl::TRIANGLES, start, fill - start);
+                gl.draw_arrays(Gl::LINES, fill, lines - fill);
+            };
+            gl.depth_mask(false);
+            draw();
+            if write_depth {
+                gl.depth_mask(true);
+                gl.color_mask(false, false, false, false);
+                draw();
+                gl.color_mask(true, true, true, true);
+            }
+            start = lines;
         }
     }
 
@@ -92,9 +108,9 @@ impl AxialPlane {
         &mut self,
         gl: &Gl,
         vertices: &[f32],
-        ends: [usize; 4],
+        faces: &[[usize; 2]],
     ) -> Result<(), JsValue> {
-        let count = i32::try_from(ends[3]).map_err(js_error)?;
+        i32::try_from(vertices.len() / SECTION_VERTEX_FLOATS).map_err(js_error)?;
         gl.bind_buffer(Gl::ARRAY_BUFFER, Some(&self.buffer));
         gl.buffer_data_with_array_buffer_view(
             Gl::ARRAY_BUFFER,
@@ -105,7 +121,10 @@ impl AxialPlane {
         if gl.get_error() != Gl::NO_ERROR {
             return Err(js_error("Cannot upload axial surface geometry"));
         }
-        self.ends = [ends[0] as i32, ends[1] as i32, ends[2] as i32, count];
+        self.faces = faces
+            .iter()
+            .map(|face| face.map(|end| end as i32))
+            .collect();
         Ok(())
     }
 
@@ -160,7 +179,7 @@ impl AxialPlane {
                 program: program.clone(),
                 vao,
                 buffer,
-                ends: [0; 4],
+                faces: Vec::new(),
                 projection,
                 edges,
                 height,

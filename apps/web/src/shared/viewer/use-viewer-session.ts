@@ -10,13 +10,13 @@ type SessionViewerOptions = Omit<ViewerOptions, "onState" | "onOrientation" | "o
   onState?: ViewerOptions["onState"];
 };
 
-export function useViewerSession(catalog: Catalog, sessionKey?: string) {
+export function useViewerSession(catalog: Catalog, sessionKey?: string, readSelection = false) {
   const [graphics] = useGraphicsSettings();
   const currentGraphics = useRef(graphics);
   const [fps, setFps] = useState(0);
   const orientation = useRef<OrientationAxesHandle>(null);
   const runtime = useRef<ViewerRuntime | null>(null);
-  const session = useMemo(() => new StudySession(catalog), [catalog, sessionKey]);
+  const session = useMemo(() => new StudySession(catalog, readSelection), [catalog, sessionKey, readSelection]);
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
 
   const connect = useCallback((host: HTMLElement, options: SessionViewerOptions) => {

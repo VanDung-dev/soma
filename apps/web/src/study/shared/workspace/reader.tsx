@@ -18,7 +18,7 @@ export function useStudyReaderProject(lesson: Lesson, catalog: Catalog) {
   const locale = lessonDisplayLocale(language);
   const usesModel = lesson.steps.some(step => step.kind !== "text" && step.modelIds?.length !== 0)
     && lesson.steps.some(step => step.showModel !== false && (step.kind === "text" || step.modelIds?.length !== 0));
-  const modelIds = useMemo(() => catalog.lessonModels(lesson), [catalog, lesson]);
+  const modelIds = useMemo(() => catalog.lessons.models(lesson), [catalog, lesson]);
   const members = useMemo(() => [...new Set(modelIds.flatMap(id => catalog.members(id)))], [catalog, modelIds]);
   const issues = useMemo(() => lessonPreviewIssues(lesson, members, id => catalog.members(id)), [catalog, lesson, members]);
   return { locale, usesModel, modelIds, members, issues };

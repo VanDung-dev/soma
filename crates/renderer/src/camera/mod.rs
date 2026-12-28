@@ -230,7 +230,7 @@ impl Camera {
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         for part in parts {
-            for vertex in part.vertices.chunks_exact(6) {
+            for vertex in part.vertices.as_chunks::<6>().0 {
                 let point = matrix.project_point3(Vec3::from_slice(vertex));
                 min = min.min(point);
                 max = max.max(point);
@@ -397,6 +397,20 @@ impl Camera {
             self.yaw + yaw,
             (self.pitch + pitch).clamp(-1.55, 1.55),
         )
+    }
+    pub fn turn_to_face(&mut self, part: Bounds, visible: Bounds) -> Result<bool, String> {
+        let offset = part.center() - visible.center();
+        let hidden = offset.dot(self.orbit_offset().normalize());
+        if hidden > -0.1 * (visible.max.z - visible.min.z) {
+            return Ok(false);
+        }
+        let yaw = if offset.z < 0.0 {
+            std::f32::consts::PI
+        } else {
+            0.0
+        };
+        self.orient_around(visible.center(), yaw, 0.0)?;
+        Ok(true)
     }
     pub fn orient_around(&mut self, pivot: Vec3, yaw: f32, pitch: f32) -> Result<(), String> {
         if !pivot.is_finite()
