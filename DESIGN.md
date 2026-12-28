@@ -15,7 +15,8 @@ colors:
     accent-hover: "#e7ddd2"
     control-hover: "#eee8df"
     row-hover: "#e7e2d8"
-    selected-bg: "#e7ddd2"
+    selected-bg: "#ece4da"
+    focus-bg: "#c4ab93"
     muted: "#62675f"
     muted-dark: "#4b504b"
     muted-light: "#656963"
@@ -27,7 +28,7 @@ colors:
     shadow: "rgb(39, 52, 45)"
     highlight: "#fff"
   dark:
-    primary: "#d98c80"
+    primary: "#e5a195"
     text: "#e6e8e5"
     page-bg: "#292b2a"
     surface: "#333634"
@@ -39,6 +40,7 @@ colors:
     control-hover: "#3e4440"
     row-hover: "#3a403c"
     selected-bg: "#4e3e39"
+    focus-bg: "#74574d"
     muted: "#b5bab7"
     muted-dark: "#c8ccca"
     muted-light: "#a6ada9"
@@ -82,7 +84,7 @@ typography:
     lineHeight: 1.5
   home-credit:
     fontFamily: Lato
-    fontSize: 11px
+    fontSize: 12px
     fontWeight: 400
     lineHeight: 1.4
 rounded:
@@ -171,11 +173,11 @@ This document describes the current shared web and Tauri UI at its default scale
 
 ## Colors
 
-`page-bg` is the app shell, `panel-bg` frames a panel or card, and `surface` is used for inset reading surfaces and many controls. `primary` maps to CSS `--accent`. The red accent marks selected items, links, and important controls. `selected-bg`, `control-hover`, and `row-hover` provide separate background roles. The `line` tokens distinguish resting, stronger, and hover borders. `status` is used for quiet status text. Camera readiness, errors, and destructive actions have local semantic colors.
+`page-bg` is the app shell, `panel-bg` frames a panel or card, and `surface` is used for inset reading surfaces and many controls. `primary` maps to CSS `--accent`. The red accent marks selected items, links, and important controls. `selected-bg`, `control-hover`, and `row-hover` provide separate background roles. `focus-bg` marks keyboard focus on buttons, links, and selection controls; text fields use `selected-bg`. The `line` tokens distinguish resting, stronger, and hover borders. `status` is used for quiet status text. Camera readiness, errors, and destructive actions have local semantic colors.
 
 System theme is the default. Settings can select light or dark explicitly, and the effective mode sets `data-theme` on the document root. Within the shared module frame, Anatomy, the lesson workspace, and Settings use `--workspace-bg`, an ellipse centered at `48% 35%`, with the center, middle, and edge tokens at `0%`, `60%`, and `100%`. [Shared colors and background](apps/web/src/style.css) · [Module frame](apps/web/src/pages/module-layout.tsx) · [Settings background](apps/web/src/settings/style.css) · [Theme selection](apps/web/src/shared/preferences/theme.tsx)
 
-The current navigation selection uses `primary` text on `selected-bg`. The token pair measures `4.41:1` in light mode and `3.87:1` in dark mode, below `4.5:1` for normal text. [Module navigation](apps/web/src/pages.css) · [Settings navigation](apps/web/src/settings/style.css)
+The current navigation selection uses `primary` text on `selected-bg`. The token pair measures `4.69:1` in light mode and `4.76:1` in dark mode, above `4.5:1` for normal text. Keyboard focus uses `text` on `focus-bg`, which measures `2.08:1` in light mode and `2.01:1` in dark mode against `panel-bg`. [Module navigation](apps/web/src/pages.css) · [Settings navigation](apps/web/src/settings/style.css)
 
 ## Typography
 
