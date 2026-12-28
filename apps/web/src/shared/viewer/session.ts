@@ -97,9 +97,7 @@ export class StudySession {
 
   browseStructure = (id: string) => {
     if (!this.viewer?.select(id)) return false;
-    this.update({ readingId: id, readerExpanded: (this.readSelection || canReadStructure(this.state, id)) && this.state.readerExpanded,
-      targetId: undefined, focusedIds: [], ...this.record({ kind: "structure", id, focused: false }) });
-    this.retargetExplosion();
+    this.pick(id);
     return true;
   };
 
@@ -132,15 +130,20 @@ export class StudySession {
   }
 
   restoreHiddenIds = (ids: string[]) => {
-    const hidden = new Set(ids.filter(id => this.state.structureIds.includes(id)));
+    const loaded = new Set(this.state.structureIds);
+    const hidden = new Set(ids.filter(id => loaded.has(id)));
     const toHide = [...this.state.visibleIds].filter(id => hidden.has(id));
     if (toHide.length && !this.viewer?.changeVisibility(toHide, false)) return false;
-    this.update({ visibleIds: new Set(this.state.structureIds.filter(id => !hidden.has(id))) });
+    for (const id of hidden) loaded.delete(id);
+    this.update({ visibleIds: loaded });
     return true;
   };
 
   showScene = (ids: string[]) => {
-    if (!ids.every(id => this.state.structureIds.includes(id))) return false;
+    if (ids.length) {
+      const loaded = new Set(this.state.structureIds);
+      if (!ids.every(id => loaded.has(id))) return false;
+    }
     const visibility = ids.length
       ? this.viewer?.focus(ids, true)
       : this.viewer?.changeVisibility(this.state.structureIds, false);

@@ -6,7 +6,7 @@ import { getContent } from "../../shared/core";
 import { preparePlasticSystem } from "../../shared/viewer/models/loader";
 import type { ViewerRuntime } from "../../shared/viewer/runtime";
 
-export function usePlasticPack() {
+export function usePack() {
   const [models, setModels] = useState<string[]>([]);
   const [enabled, setEnabled] = useState(false);
   const [anatomyModel, setAnatomyModel] = useState("male");
@@ -17,7 +17,7 @@ export function usePlasticPack() {
     let request = 0;
     const refresh = () => {
       const current = ++request;
-      void invoke<string[]>("plastic_pack_models").then(names => {
+      void invoke<string[]>("pack_models").then(names => {
         if (current !== request) return;
         setModels(names);
         if (!names.length) setEnabled(false);
@@ -40,7 +40,7 @@ export function usePlasticPack() {
     anatomyModel, setAnatomyModel, radiologyModel, setRadiologyModel };
 }
 
-export const PlasticPackContext = createContext<ReturnType<typeof usePlasticPack> | null>(null);
+export const PackContext = createContext<ReturnType<typeof usePack> | null>(null);
 
 export function usePlasticModel(model: string, system = "") {
   const [data, setData] = useState<PlasticModel | null>();

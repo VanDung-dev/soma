@@ -1,12 +1,12 @@
 import { useContext } from "react";
 import { useCatalog } from "../../shared/catalog/use-catalog";
 import { useLanguage } from "../../shared/i18n";
-import { PlasticPackContext } from "../shared/plastic-pack";
+import { PackContext } from "../shared/pack";
 import { PlasticAnatomy } from "./plastic";
 import { ModelsWorkspace } from "./workspace";
 
 export function AnatomyPage() {
-  const pack = useContext(PlasticPackContext);
+  const pack = useContext(PackContext);
   return pack?.enabled ? <PlasticAnatomy key={pack.anatomyModel} pack={pack} /> : <AnatomyWorkspace />;
 }
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlasticModel } from "../../content/content";
 import { useLanguage } from "../../shared/i18n";
 import { PopoverPanel } from "../../shared/ui/popover-panel";
-import { usePlasticModel, type usePlasticPack } from "../shared/plastic-pack";
+import { usePlasticModel, type usePack } from "../shared/pack";
 import { ModelsWorkspace } from "./workspace";
 
 type Description = {
@@ -47,11 +47,11 @@ function ModelCard({ model, selected, onSelect }: { model: string; selected: boo
   </button>;
 }
 
-function ModelPicker({ pack }: { pack: ReturnType<typeof usePlasticPack> }) {
+function ModelPicker({ pack }: { pack: ReturnType<typeof usePack> }) {
   const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const title = t("study.plasticPack.models");
+  const title = t("study.pack.models");
   const select = (model: string) => {
     setOpen(false);
     trigger.current?.focus();
@@ -62,7 +62,7 @@ function ModelPicker({ pack }: { pack: ReturnType<typeof usePlasticPack> }) {
     <button ref={trigger} className="settings-option plastic-model" aria-haspopup="dialog" aria-expanded={open}
       onClick={() => setOpen(true)}>{title}</button>
     {open && <PopoverPanel id="plastic-model-picker" className="plastic-model-picker" title={title}
-      closeLabel={t("study.plasticPack.closeModels")} autoOpen onClose={() => setOpen(false)}>
+      closeLabel={t("study.pack.closeModels")} autoOpen onClose={() => setOpen(false)}>
       <div className="plastic-model-options">
         <button aria-pressed={pack.anatomyModel === "female"} onClick={() => select("female")}>
           {t("radiology.plasticFemale")}
@@ -71,7 +71,7 @@ function ModelPicker({ pack }: { pack: ReturnType<typeof usePlasticPack> }) {
           {t("radiology.plasticMale")}
         </button>
       </div>
-      <div className="plastic-model-grid" role="group" aria-label={t("study.plasticPack.detailed")}>
+      <div className="plastic-model-grid" role="group" aria-label={t("study.pack.detailed")}>
         {pack.models.filter(name => name !== "female" && name !== "male").map(name =>
           <ModelCard key={name} model={name} selected={pack.anatomyModel === name} onSelect={() => select(name)} />)}
       </div>
@@ -84,8 +84,8 @@ function PlasticMetadata({ model, data, onClose }: { model: string; data: Plasti
   const [file, setFile] = useState("layers.json");
   const text = useMemo(() => data.metadata_text(file), [data, file]);
   return <PopoverPanel id="plastic-metadata" className="plastic-metadata" title={model}
-    closeLabel={t("study.plasticPack.closeJson")} autoOpen onClose={onClose}>
-    <select className="settings-select" aria-label={t("study.plasticPack.file")} value={file}
+    closeLabel={t("study.pack.closeJson")} autoOpen onClose={onClose}>
+    <select className="settings-select" aria-label={t("study.pack.file")} value={file}
       onChange={event => setFile(event.target.value)}>
       {data.files().map(name => <option key={name}>{name}</option>)}
     </select>
@@ -93,7 +93,7 @@ function PlasticMetadata({ model, data, onClose }: { model: string; data: Plasti
   </PopoverPanel>;
 }
 
-export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePlasticPack> }) {
+export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePack> }) {
   const { t, language } = useLanguage();
   const model = pack.anatomyModel;
   const [system, setSystem] = useState("");
@@ -116,7 +116,7 @@ export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePlasticPac
   const selector = <ModelPicker pack={pack} />;
   if (!data || !catalog || !viewerSource) return <main className="startup">
     {selector}
-    {failed ? <><p role="alert">{t("study.plasticPack.unavailable")}</p>
+    {failed ? <><p role="alert">{t("study.pack.unavailable")}</p>
       <button onClick={retry}>{t("app.reload")}</button></>
       : <p role="status">{t("viewer.status.loading")}</p>}
   </main>;
@@ -130,8 +130,8 @@ export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePlasticPac
           onClick={() => setJsonOpen(true)}>JSON</button>
       </>,
       catalogControls: systems.length > 1 && <select className="settings-select plastic-system"
-        aria-label={t("study.plasticPack.system")} value={system} onChange={event => setSystem(event.target.value)}>
-        <option value="">{t("study.plasticPack.all")}</option>
+        aria-label={t("study.pack.system")} value={system} onChange={event => setSystem(event.target.value)}>
+        <option value="">{t("study.pack.all")}</option>
         {systems.map(name => <option key={name}>{name}</option>)}
       </select>,
       information: (part, target) => {

@@ -3,7 +3,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
 import { StudyPage } from "./study/page";
-import { PlasticPackContext, usePlasticPack } from "./models/shared/plastic-pack";
+import { PackContext, usePack } from "./models/shared/pack";
 import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
 import { useLessonHostExit } from "./study/shared/workspace/exit";
 import type { LessonExitGuard } from "./study/shared/workspace/exit";
@@ -53,7 +53,7 @@ function AppRoute() {
   const updates = useDesktopUpdates(desktop);
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || page === "anatomy");
-  const plasticPack = usePlasticPack();
+  const pack = usePack();
   useLessonHostExit(lessonExit, editing, desktop);
 
   function exitGuardFor(next: string) {
@@ -206,7 +206,7 @@ function AppRoute() {
       navLink?.focus({ preventScroll: true });
     });
   };
-  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PlasticPackContext value={plasticPack}>
+  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PackContext value={pack}>
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
@@ -216,7 +216,7 @@ function AppRoute() {
     {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
       onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}
     </ModuleLayout>
-  </PlasticPackContext></CameraDevicesContext></GraphicsSettingsContext>;
+  </PackContext></CameraDevicesContext></GraphicsSettingsContext>;
 }
 
 export function App() {

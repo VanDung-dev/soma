@@ -9,7 +9,7 @@ import { SettingsOptions, SettingsSwitch } from "../../shared/ui/controls";
 import type { AxialSnapshot, ImagingTechnique, SlicePlane } from "../../shared/viewer/contracts";
 import { ViewerRangeControl } from "../../shared/viewer/range-control";
 import { ModelWorkspace } from "../shared/workspace";
-import { PlasticPackContext, usePlasticModel, type usePlasticPack } from "../shared/plastic-pack";
+import { PackContext, usePlasticModel, type usePack } from "../shared/pack";
 import { RadiologyModel, type PlasticRadiologySource, type RadiologyControls } from "./model";
 import { initialRadiologyRegion, radiologyRegions } from "./regions";
 import "./style.css";
@@ -47,7 +47,7 @@ const techniqueLabels: Record<ImagingTechnique, MessageKey> = {
 };
 
 export function RadiologyPage() {
-  const pack = useContext(PlasticPackContext);
+  const pack = useContext(PackContext);
   return pack?.enabled ? <PlasticRadiology key={pack.radiologyModel} pack={pack} /> : <DefaultRadiology />;
 }
 
@@ -56,11 +56,11 @@ function DefaultRadiology() {
   return <RadiologyWorkspace {...catalog} />;
 }
 
-function PlasticRadiology({ pack }: { pack: ReturnType<typeof usePlasticPack> }) {
+function PlasticRadiology({ pack }: { pack: ReturnType<typeof usePack> }) {
   const { t } = useLanguage();
   const { data, catalog, start, failed, retry } = usePlasticModel(pack.radiologyModel);
   const plastic = useMemo(() => data ? { data, start } : undefined, [data, start]);
-  const selector = <SettingsOptions id="radiology-plastic-model" label={t("study.plasticPack.models")}
+  const selector = <SettingsOptions id="radiology-plastic-model" label={t("study.pack.models")}
     value={pack.radiologyModel} options={[["male", t("radiology.plasticMale")], ["female", t("radiology.plasticFemale")]]}
     buttons hideLabel onChange={pack.setRadiologyModel} />;
   return <RadiologyWorkspace catalog={catalog} failed={failed} retry={retry} plastic={plastic} selector={selector} />;
