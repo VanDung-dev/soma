@@ -63,7 +63,9 @@ struct Instance {
 
 fn vectors(bytes: &[u8]) -> Vec<[f32; 3]> {
     bytes
-        .chunks_exact(12)
+        .as_chunks::<12>()
+        .0
+        .iter()
         .map(|v| {
             std::array::from_fn(|i| f32::from_le_bytes(v[i * 4..i * 4 + 4].try_into().unwrap()))
         })
@@ -110,10 +112,25 @@ impl Scene {
                 .get(&mesh.material)
                 .ok_or("Unknown plastic material")?;
             let colors: Vec<u16> = take(c)?
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                 .collect();
-            let translucent = colors.chunks_exact(4).any(|rgba| rgba[3] < u16::MAX);
+            let mut total = [0.0; 3];
+            for rgba in colors.as_chunks::<4>().0 {
+                for (sum, &value) in total.iter_mut().zip(rgba) {
+                    *sum += f64::from(value);
+                }
+            }
+            let scale = (p / 12) as f64 * f64::from(u16::MAX);
+            let cut_color =
+                std::array::from_fn(|channel| color[channel] * (total[channel] / scale) as f32);
+            let translucent = colors
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|rgba| rgba[3] < u16::MAX);
             if !translucent && color[3] == 1.0 {
                 color[3] = opacity.unwrap_or(1.0);
             }
@@ -139,6 +156,7 @@ impl Scene {
                     indices,
                     bounds,
                     color,
+                    cut_color,
                     roughness: 0.6,
                     metallic: 0.0,
                     specular: 0.04,

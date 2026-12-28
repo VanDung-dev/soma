@@ -13,7 +13,7 @@ fn scene() -> Scene {
     .map(|(id, x)| {
         serde_json::json!({
             "source_id": id, "bounds": {"min": [x, 0.0, 0.0], "max": [x + 0.3, 0.3, 0.3]},
-            "color": [0.5, 0.5, 0.5, 1.0], "roughness": 0.6, "metallic": 0.0,
+            "color": [0.5, 0.5, 0.5, 1.0], "cut_color": [0.5, 0.5, 0.5], "roughness": 0.6, "metallic": 0.0,
             "specular": 0.04, "subsurface": 0.0, "double_sided": false,
             "blend": false, "alpha_cutoff": 0.0, "active": true, "visible": true
         })

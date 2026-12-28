@@ -8,6 +8,7 @@ pub struct AxialImage {
     size: usize,
     pixels: Vec<usize>,
     markers: Vec<Option<[f32; 2]>>,
+    air: Vec<bool>,
     tones: Option<Vec<u8>>,
 }
 
@@ -34,10 +35,12 @@ impl AxialImage {
                 size,
                 pixels: Vec::new(),
                 markers: vec![None; count],
+                air: Vec::new(),
                 tones: None,
             };
         }
         let mut pixels = vec![0; size * size];
+        let mut air = vec![false; size * size];
         for patch in section.patches() {
             for triangle in &patch.triangles {
                 let [a, b, c] = triangle.map(|point| frame.project_plane(point, size as f32));
@@ -56,6 +59,7 @@ impl AxialImage {
                         let v = ab.perp_dot(delta) / area;
                         if u >= -1e-5 && v >= -1e-5 && u + v <= 1.00001 {
                             pixels[y * size + x] = patch.surface + 1;
+                            air[y * size + x] = patch.air;
                         }
                     }
                 }
@@ -78,6 +82,7 @@ impl AxialImage {
                         let fraction = ((point - a).dot(edge) / length).clamp(0.0, 1.0);
                         if point.distance_squared(a + edge * fraction) <= 0.75 * 0.75 {
                             pixels[y * size + x] = patch.surface + 1;
+                            air[y * size + x] = false;
                         }
                     }
                 }
@@ -88,6 +93,7 @@ impl AxialImage {
             size,
             pixels,
             markers,
+            air,
             tones: None,
         }
     }
@@ -98,8 +104,13 @@ impl AxialImage {
             size,
             pixels,
             markers,
+            air: Vec::new(),
             tones: Some(tones),
         }
+    }
+
+    pub fn is_air(&self, offset: usize) -> bool {
+        self.pixels[offset] == 0 || self.air.get(offset).copied().unwrap_or(false)
     }
 
     pub fn tones(&self) -> Option<&[u8]> {

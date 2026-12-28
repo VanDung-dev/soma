@@ -1,6 +1,12 @@
 use crate::Bounds;
 use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+const INWARD_VOLUME: f32 = 0.014;
+const SMOOTH_EDGE: f32 = 0.7;
+const LINING_SAMPLE: usize = 128;
+pub(crate) const AIR_TONE: u8 = 19;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -34,25 +40,46 @@ impl ImagingTechnique {
         match (self, surface.tissue) {
             (Self::Ct, TissueKind::Bone) => 232,
             (Self::Ct, TissueKind::Lung) => 48,
-            (Self::Ct, TissueKind::Fluid) => 65,
+            (Self::Ct | Self::Mri, TissueKind::Airway) => AIR_TONE,
+            (Self::Ct, TissueKind::Fluid | TissueKind::Arachnoid | TissueKind::Dura) => 100,
+            (Self::Ct, TissueKind::Membrane | TissueKind::Fat | TissueKind::Skin) => 82,
+            (Self::Ct, TissueKind::Vascular) => 165,
+            (
+                Self::Ct,
+                TissueKind::Soft | TissueKind::Organ | TissueKind::Bronchus | TissueKind::Brain,
+            ) => 110 + surface.tone / 5,
             (Self::Mri, TissueKind::Bone) => 29,
             (Self::Mri, TissueKind::Lung) => 23,
-            (Self::Mri, TissueKind::Fluid) => 218,
+            (Self::Mri, TissueKind::Fluid | TissueKind::Arachnoid | TissueKind::Dura) => 218,
             (Self::Mri, TissueKind::Vascular) => 87,
-            (Self::Mri, TissueKind::Soft) => 45 + (f32::from(surface.tone) * 0.62) as u8,
+            (Self::Mri, TissueKind::Membrane | TissueKind::Fat | TissueKind::Skin) => 215,
+            (
+                Self::Mri,
+                TissueKind::Soft | TissueKind::Organ | TissueKind::Bronchus | TissueKind::Brain,
+            ) => 45 + (f32::from(surface.tone) * 0.62) as u8,
             _ => surface.tone,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum TissueKind {
     #[default]
     Soft,
+    Organ,
     Bone,
     Vascular,
+    BloodWall,
     Lung,
     Fluid,
+    Membrane,
+    Fat,
+    Skin,
+    Dura,
+    Arachnoid,
+    Airway,
+    Bronchus,
+    Brain,
 }
 
 impl SlicePlane {
@@ -339,9 +366,58 @@ pub struct AxialSurface {
     pub tone: u8,
     pub tissue: TissueKind,
     pub triangles: Vec<[Vec3; 3]>,
+    pub lumen: Vec<[Vec3; 3]>,
 }
 
 impl AxialSurface {
+    pub fn find_lumen(&mut self) {
+        self.lumen = match self.lining() {
+            Some(lining) => lining.iter().map(|&index| self.triangles[index]).collect(),
+            None => self.triangles.iter().map(|&[a, b, c]| [a, c, b]).collect(),
+        };
+    }
+
+    pub fn fill_lumen(&mut self) {
+        let mut lining = vec![false; self.triangles.len()];
+        for index in self.lining().into_iter().flatten() {
+            lining[index] = true;
+        }
+        let mut lining = lining.into_iter();
+        self.triangles.retain(|_| lining.next() != Some(true));
+    }
+
+    fn lining(&self) -> Option<Vec<usize>> {
+        let faces_wall = |index: usize| {
+            let [a, b, c] = self.triangles[index];
+            let direction = (b - a).cross(c - a);
+            self.triangles
+                .iter()
+                .any(|other| faces_ray(other, (a + b + c) / 3.0, direction))
+        };
+        let mut patches = smooth_patches(&self.triangles);
+        patches.retain(|patch| {
+            let sample = patch.iter().step_by(patch.len().div_ceil(LINING_SAMPLE));
+            let count = sample.len();
+            sample.filter(|&&index| faces_wall(index)).count() * 2 > count
+        });
+        let lining = patches.concat();
+        (lining.len() >= self.triangles.len() / 5).then_some(lining)
+    }
+
+    pub(crate) fn faces_inward(&self, center: Vec3) -> bool {
+        let (volume, area) =
+            self.triangles
+                .iter()
+                .fold((0.0, 0.0), |(volume, area), &[a, b, c]| {
+                    let normal = (b - a).cross(c - a);
+                    (
+                        volume + normal.dot(a - center) / 6.0,
+                        area + normal.length() / 2.0,
+                    )
+                });
+        volume < -INWARD_VOLUME * area.powf(1.5)
+    }
+
     pub fn append_indexed(
         &mut self,
         vertices: &[f32],
@@ -353,7 +429,7 @@ impl AxialSurface {
             let vertex = vertices.get(offset..offset + 3)?;
             Some(Vec3::new(vertex[0], vertex[1], vertex[2]))
         };
-        for triangle in indices.chunks_exact(3) {
+        for triangle in indices.as_chunks::<3>().0 {
             let [Some(a), Some(b), Some(c)] = [
                 position(triangle[0]),
                 position(triangle[1]),
@@ -365,6 +441,60 @@ impl AxialSurface {
         }
         Ok(())
     }
+}
+
+fn smooth_patches(triangles: &[[Vec3; 3]]) -> Vec<Vec<usize>> {
+    let mut edges = HashMap::<_, Vec<usize>>::new();
+    let mut normals = Vec::with_capacity(triangles.len());
+    for (index, &[a, b, c]) in triangles.iter().enumerate() {
+        normals.push((b - a).cross(c - a).normalize_or_zero());
+        for ends in [[a, b], [b, c], [c, a]] {
+            let mut edge = ends.map(|point| point.to_array().map(f32::to_bits));
+            edge.sort_unstable();
+            edges.entry(edge).or_default().push(index);
+        }
+    }
+    let mut adjacent = vec![Vec::new(); triangles.len()];
+    for sharing in edges.values() {
+        for &a in sharing {
+            adjacent[a].extend(
+                sharing
+                    .iter()
+                    .copied()
+                    .filter(|&b| normals[a].dot(normals[b]) > SMOOTH_EDGE),
+            );
+        }
+    }
+    let mut seen = vec![false; triangles.len()];
+    let mut patches = Vec::new();
+    for start in 0..triangles.len() {
+        let mut pending = vec![start];
+        let mut patch = Vec::new();
+        while let Some(index) = pending.pop() {
+            if !std::mem::replace(&mut seen[index], true) {
+                patch.push(index);
+                pending.extend(&adjacent[index]);
+            }
+        }
+        if !patch.is_empty() {
+            patches.push(patch);
+        }
+    }
+    patches
+}
+
+fn faces_ray(&[a, b, c]: &[Vec3; 3], origin: Vec3, direction: Vec3) -> bool {
+    let (ab, ac) = (b - a, c - a);
+    let determinant = -direction.dot(ab.cross(ac));
+    if determinant <= 0.0 {
+        return false;
+    }
+    let offset = origin - a;
+    let turn = offset.cross(direction);
+    let u = ac.dot(turn) / determinant;
+    let v = -ab.dot(turn) / determinant;
+    let distance = offset.dot(ab.cross(ac)) / determinant;
+    u >= 0.0 && v >= 0.0 && u + v <= 1.0 && distance > 1e-4
 }
 
 pub(crate) fn pixel_edge(value: f32, size: usize) -> usize {
@@ -382,7 +512,8 @@ pub(crate) fn intersect(triangle: &[Vec3; 3], normal: Vec3, level: f32) -> Optio
         let a_depth = a.dot(normal);
         let b_depth = b.dot(normal);
         if (a_depth > level) != (b_depth > level) {
-            points[count] = a.lerp(b, (level - a_depth) / (b_depth - a_depth));
+            let start = usize::from(a_depth <= level);
+            points[start] = a.lerp(b, (level - a_depth) / (b_depth - a_depth));
             count += 1;
         }
     }

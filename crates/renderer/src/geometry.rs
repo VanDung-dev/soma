@@ -62,6 +62,7 @@ pub struct Primitive {
     pub indices: Vec<u32>,
     pub bounds: Bounds,
     pub color: [f32; 4],
+    pub cut_color: [f32; 3],
     pub roughness: f32,
     pub metallic: f32,
     pub specular: f32,
@@ -90,7 +91,7 @@ pub(crate) fn transform_mesh(
         return Err("Invalid triangle indices".into());
     }
     if transform.determinant() < 0.0 {
-        for tri in indices.chunks_exact_mut(3) {
+        for tri in indices.as_chunks_mut::<3>().0 {
             tri.swap(1, 2);
         }
     }

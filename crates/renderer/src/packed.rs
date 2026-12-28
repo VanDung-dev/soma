@@ -35,6 +35,7 @@ impl PackedScene {
                     || !bounds_valid(p.bounds)
                     || p.color
                         .iter()
+                        .chain(&p.cut_color)
                         .any(|v| !v.is_finite() || !(0.0..=1.0).contains(v))
                     || !p.roughness.is_finite()
                     || !(0.0..=1.0).contains(&p.roughness)

@@ -4,7 +4,7 @@ use renderer::{Bounds, Camera, Explosion, Primitive, Reconstruction, Scene, Sepa
 fn scene() -> Scene {
     let part = |id: &str, min: [f32; 3], max: [f32; 3]| -> Primitive {
         serde_json::from_value(serde_json::json!({
-            "source_id": id, "bounds": {"min": min, "max": max}, "color": [0.5,0.5,0.5,1.0],
+            "source_id": id, "bounds": {"min": min, "max": max}, "color": [0.5,0.5,0.5,1.0], "cut_color": [0.5, 0.5, 0.5],
             "roughness": 0.6, "metallic": 0.0, "specular": 0.04, "subsurface": 0.0,
             "double_sided": false, "blend": false, "alpha_cutoff": 0.0,
             "active": true, "visible": true

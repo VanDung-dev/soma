@@ -7,7 +7,7 @@ use support::ModelFixture;
 fn inventory_replacement_hides_the_old_system_before_revealing_the_new_one() {
     let mut parts: Vec<Primitive> = (0..2).map(|i| serde_json::from_value(serde_json::json!({
         "source_id": i.to_string(), "bounds": {"min": [0.0,i as f32,0.0], "max": [0.1,i as f32 + 0.1,0.1]},
-        "color": [0.5,0.5,0.5,1.0], "roughness": 0.6, "metallic": 0.0,
+        "color": [0.5,0.5,0.5,1.0], "cut_color": [0.5, 0.5, 0.5], "roughness": 0.6, "metallic": 0.0,
         "specular": 0.04, "subsurface": 0.0, "double_sided": false, "blend": false,
         "alpha_cutoff": 0.0, "active": true, "visible": i == 0
     })).unwrap()).collect();
@@ -39,7 +39,7 @@ fn inventory_replacement_hides_the_old_system_before_revealing_the_new_one() {
 fn visibility_reveals_only_changed_parts_and_reverses_from_the_displayed_value() {
     let mut parts: Vec<Primitive> = (0..3).map(|i| serde_json::from_value(serde_json::json!({
         "source_id": i.to_string(), "bounds": {"min": [0.0,i as f32,0.0], "max": [0.1,i as f32 + 0.1,0.1]},
-        "color": [0.5,0.5,0.5,1.0], "roughness": 0.6, "metallic": 0.0,
+        "color": [0.5,0.5,0.5,1.0], "cut_color": [0.5, 0.5, 0.5], "roughness": 0.6, "metallic": 0.0,
         "specular": 0.04, "subsurface": 0.0, "double_sided": false, "blend": false,
         "alpha_cutoff": 0.0, "active": true, "visible": true
     })).unwrap()).collect();

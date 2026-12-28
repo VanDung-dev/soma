@@ -181,6 +181,7 @@ fn load_node(
             let (vertices, bounds) = transform_mesh(transform, &positions, &normals, &mut indices)?;
             let material = primitive.material();
             let pbr = material.pbr_metallic_roughness();
+            let [red, green, blue, alpha] = pbr.base_color_factor();
             let surface: Surface = material
                 .extras()
                 .as_ref()
@@ -200,7 +201,8 @@ fn load_node(
                 vertices,
                 indices,
                 bounds,
-                color: pbr.base_color_factor(),
+                color: [red, green, blue, alpha],
+                cut_color: [red, green, blue],
                 roughness: pbr.roughness_factor(),
                 metallic: pbr.metallic_factor(),
                 specular: surface.source_specular,

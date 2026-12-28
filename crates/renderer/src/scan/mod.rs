@@ -1,3 +1,4 @@
+use crate::axial::AIR_TONE;
 use crate::{
     AxialFrame, AxialImage, AxialProjection, AxialRegionLimits, AxialSection, AxialSurface, Bounds,
     Camera, ImagingTechnique, PackedScene, Scene, SlicePlane, TissueKind, part_pick_rgb,
@@ -7,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 
 pub const AXIAL_IMAGE_SIZE: usize = 320;
 pub const SECTION_VERTEX_FLOATS: usize = 9;
+const AIR_COLOR: [u8; 3] = [24; 3];
 
 pub struct AxialScan {
     source_ids: Vec<String>,
@@ -21,10 +23,12 @@ pub struct AxialScan {
     image: Option<AxialImage>,
     cut_section: Option<AxialSection>,
     projection: Option<AxialProjection>,
+    meters_per_unit: f32,
     colors: Vec<u8>,
     cut_materials: Vec<CutMaterial>,
     position: u8,
     plane: SlicePlane,
+    split_organs: bool,
     technique: ImagingTechnique,
     selected: Option<usize>,
     clipped: bool,
@@ -48,6 +52,17 @@ struct TissueIds {
     vascular: HashSet<String>,
     lung: HashSet<String>,
     fluid: HashSet<String>,
+    membrane: HashSet<String>,
+    fat: HashSet<String>,
+    skin: HashSet<String>,
+    arachnoid: HashSet<String>,
+    airway: HashSet<String>,
+    dura: HashSet<String>,
+    bronchus: HashSet<String>,
+    brain: HashSet<String>,
+    organ: HashSet<String>,
+    #[serde(rename = "bloodWall")]
+    blood_wall: HashSet<String>,
 }
 
 #[derive(Deserialize)]
@@ -57,20 +72,46 @@ pub struct AxialSettings {
     plane: SlicePlane,
     technique: ImagingTechnique,
     region: Option<AxialRegionLimits>,
+    #[serde(rename = "metersPerUnit")]
+    meters_per_unit: f32,
     #[serde(default)]
     clipped: bool,
 }
 
 impl TissueIds {
+    fn has_named_organs(&self) -> bool {
+        !self.organ.is_empty()
+    }
+
     fn tissue(&self, id: &str) -> TissueKind {
         if self.fluid.contains(id) {
             TissueKind::Fluid
         } else if self.lung.contains(id) {
             TissueKind::Lung
+        } else if self.blood_wall.contains(id) {
+            TissueKind::BloodWall
         } else if self.vascular.contains(id) {
             TissueKind::Vascular
         } else if self.bone.contains(id) {
             TissueKind::Bone
+        } else if self.membrane.contains(id) {
+            TissueKind::Membrane
+        } else if self.fat.contains(id) {
+            TissueKind::Fat
+        } else if self.skin.contains(id) {
+            TissueKind::Skin
+        } else if self.arachnoid.contains(id) {
+            TissueKind::Arachnoid
+        } else if self.airway.contains(id) {
+            TissueKind::Airway
+        } else if self.dura.contains(id) {
+            TissueKind::Dura
+        } else if self.bronchus.contains(id) {
+            TissueKind::Bronchus
+        } else if self.organ.contains(id) {
+            TissueKind::Organ
+        } else if self.brain.contains(id) {
+            TissueKind::Brain
         } else {
             TissueKind::Soft
         }
@@ -127,6 +168,7 @@ impl AxialScan {
                     tone: 0,
                     tissue: settings.tissues.tissue(id),
                     triangles: Vec::new(),
+                    lumen: Vec::new(),
                 })
                 .collect(),
             surface_bounds: vec![None; source_ids.len()],
@@ -140,6 +182,8 @@ impl AxialScan {
             image: None,
             cut_section: None,
             projection: None,
+            meters_per_unit: settings.meters_per_unit,
+            split_organs: settings.tissues.has_named_organs(),
             colors: vec![0; AXIAL_IMAGE_SIZE * AXIAL_IMAGE_SIZE * 4],
             cut_materials: Vec::new(),
             position: settings.position.min(100),
@@ -164,6 +208,23 @@ impl AxialScan {
         let source = scene
             .bounds_for(&self.source_ids)?
             .ok_or_else(|| String::from("The axial model has no bounds"))?;
+        for surface in &mut self.surfaces {
+            match surface.tissue {
+                TissueKind::Bronchus => surface.find_lumen(),
+                TissueKind::BloodWall => {
+                    surface.fill_lumen();
+                    surface.tissue = TissueKind::Vascular;
+                }
+                _ => {}
+            }
+        }
+        for (surface, bounds) in self.surfaces.iter_mut().zip(&self.surface_bounds) {
+            if surface.tissue == TissueKind::Skin
+                && bounds.is_some_and(|bounds| surface.faces_inward(bounds.center()))
+            {
+                surface.tissue = TissueKind::Membrane;
+            }
+        }
         let mut parts = HashMap::new();
         for (index, part) in scene.parts.iter().enumerate() {
             parts
@@ -173,13 +234,18 @@ impl AxialScan {
         self.cut_materials = self
             .source_ids
             .iter()
-            .map(|id| {
+            .zip(&self.surfaces)
+            .map(|(id, surface)| {
                 let &(index, part) = parts
                     .get(id.as_str())
                     .ok_or_else(|| String::from("An axial structure has no material"))?;
-                let [r, g, b, _] = part.color;
                 Ok(CutMaterial {
-                    color: [r, g, b].map(|value| (value.sqrt() * 255.0).round() as u8),
+                    color: if surface.tissue == TissueKind::Airway {
+                        AIR_COLOR
+                    } else {
+                        part.cut_color
+                            .map(|value| (value.sqrt() * 255.0).round() as u8)
+                    },
                     pick: part_pick_rgb(index),
                 })
             })
@@ -258,7 +324,11 @@ impl AxialScan {
                 self.toggle_selection(next);
             }
             AxialCommand::Pick(x, y) => {
-                let next = self.image.as_ref().and_then(|image| image.pick(x, y));
+                let next = self
+                    .image
+                    .as_ref()
+                    .and_then(|image| image.pick(x, y))
+                    .filter(|&index| self.in_region(index));
                 self.toggle_selection(next);
             }
         }
@@ -356,12 +426,25 @@ impl AxialScan {
         AxialSection::from_surfaces(
             frame,
             level,
-            self.region_indices.iter().filter_map(|&index| {
-                let bounds = self.surface_bounds[index]?;
-                let [near, far] = bounds.projected_range(normal);
-                (level >= near - 5e-6 && level <= far + 5e-6)
-                    .then_some((index, &self.surfaces[index]))
-            }),
+            self.surfaces
+                .iter()
+                .enumerate()
+                .filter_map(|(index, surface)| {
+                    let whole = matches!(
+                        surface.tissue,
+                        TissueKind::Soft
+                            | TissueKind::Organ
+                            | TissueKind::Brain
+                            | TissueKind::Vascular
+                            | TissueKind::Lung
+                            | TissueKind::Fluid
+                    );
+                    if whole && !self.in_region(index) {
+                        return None;
+                    }
+                    let [near, far] = self.surface_bounds[index]?.projected_range(normal);
+                    (level >= near - 5e-6 && level <= far + 5e-6).then_some((index, surface))
+                }),
         )
     }
 
@@ -409,7 +492,7 @@ impl AxialScan {
             }
             let vertices = read_vertices(first * 6, (last + 1) * 6);
             let surface = &mut self.surfaces[index];
-            let [r, g, b, _] = part.color;
+            let [r, g, b] = part.cut_color;
             let lightness = (r * 0.2126 + g * 0.7152 + b * 0.0722).sqrt();
             surface.tone = surface.tone.max((48.0 + lightness * 184.0) as u8);
             surface.append_indexed(&vertices, &indices, first)?;
@@ -427,6 +510,8 @@ impl AxialScan {
                 AxialProjection::from_surfaces(
                     AXIAL_IMAGE_SIZE,
                     frame,
+                    self.meters_per_unit,
+                    self.split_organs,
                     self.region_indices
                         .iter()
                         .map(|&index| (index, &self.surfaces[index])),
@@ -453,6 +538,10 @@ impl AxialScan {
         Ok(())
     }
 
+    fn in_region(&self, index: usize) -> bool {
+        self.region_indices.binary_search(&index).is_ok()
+    }
+
     fn has_marker(&self, index: usize) -> bool {
         self.image
             .as_ref()
@@ -466,16 +555,20 @@ impl AxialScan {
         for (offset, (&pixel, rgba)) in image
             .pixels()
             .iter()
-            .zip(self.colors.chunks_exact_mut(4))
+            .zip(self.colors.as_chunks_mut::<4>().0)
             .enumerate()
         {
             let index = pixel.checked_sub(1);
             let [r, g, b] = if index.is_some() && index == self.selected {
                 [222, 143, 132]
             } else {
-                let tone = image.tones().map(|tones| tones[offset]).unwrap_or_else(|| {
-                    index.map_or(19, |index| self.technique.slice_tone(&self.surfaces[index]))
-                });
+                let tone = match (image.tones(), index) {
+                    (Some(tones), _) => tones[offset],
+                    (None, Some(index)) if !image.is_air(offset) => {
+                        self.technique.slice_tone(&self.surfaces[index])
+                    }
+                    _ => AIR_TONE,
+                };
                 [tone; 3]
             };
             rgba.copy_from_slice(&[r, g, b, 255]);
@@ -506,43 +599,32 @@ impl AxialScan {
         }
     }
 
-    pub fn section_mesh(&self) -> Result<(Vec<f32>, [usize; 4]), String> {
+    pub fn section_mesh(&self) -> Result<(Vec<f32>, Vec<[usize; 2]>), String> {
         let mut vertices = Vec::new();
-        let mut append = |frame: AxialFrame, level, section: &AxialSection, lines: bool| {
-            for patch in section.patches() {
-                let material = &self.cut_materials[patch.surface];
-                let mut vertex = |point| {
-                    vertices.extend_from_slice(&frame.world_point(point, level).to_array());
-                    vertices.extend(material.color.map(f32::from));
-                    vertices.extend(material.pick.map(f32::from));
-                };
-                if lines {
-                    patch
-                        .open_segments
-                        .iter()
-                        .flatten()
-                        .copied()
-                        .for_each(&mut vertex);
-                } else {
-                    patch
-                        .triangles
-                        .iter()
-                        .flatten()
-                        .copied()
-                        .for_each(&mut vertex);
+        let mut append = |frame: AxialFrame, level, section: &AxialSection| {
+            [false, true].map(|lines| {
+                for patch in section.patches() {
+                    let material = &self.cut_materials[patch.surface];
+                    let color = if patch.air { AIR_COLOR } else { material.color };
+                    let points = if lines {
+                        patch.open_segments.as_flattened()
+                    } else {
+                        patch.triangles.as_flattened()
+                    };
+                    for &point in points {
+                        vertices.extend_from_slice(&frame.world_point(point, level).to_array());
+                        vertices.extend(color.map(f32::from));
+                        vertices.extend(material.pick.map(f32::from));
+                    }
                 }
-            }
-            vertices.len() / SECTION_VERTEX_FLOATS
+                vertices.len() / SECTION_VERTEX_FLOATS
+            })
         };
-        let mut ends = [0; 4];
-        for (index, lines) in [false, true].into_iter().enumerate() {
-            ends[index] = if index == 0 { 0 } else { ends[index - 1] };
-            for face in &self.region_faces {
-                ends[index] = append(face.frame, face.level, &face.section, lines);
-            }
-        }
-        ends[2] = ends[1];
-        ends[3] = ends[1];
+        let mut faces: Vec<_> = self
+            .region_faces
+            .iter()
+            .map(|face| append(face.frame, face.level, &face.section))
+            .collect();
         if self.clipped {
             let frame = self
                 .frame()
@@ -551,10 +633,9 @@ impl AxialScan {
                 .cut_section
                 .as_ref()
                 .ok_or_else(|| String::from("The axial section is unavailable"))?;
-            ends[2] = append(frame, frame.level(self.position), section, false);
-            ends[3] = append(frame, frame.level(self.position), section, true);
+            faces.push(append(frame, frame.level(self.position), section));
         }
-        Ok((vertices, ends))
+        Ok((vertices, faces))
     }
 
     pub fn snapshot(&self) -> AxialSnapshot<'_> {
@@ -574,13 +655,14 @@ impl AxialScan {
             let order = self
                 .selected
                 .into_iter()
-                .chain(image.largest_markers(self.source_ids.len()));
+                .chain(image.largest_markers(self.source_ids.len()))
+                .filter(|&index| self.in_region(index));
             for index in order {
                 let Some(point) = image.markers()[index] else {
                     continue;
                 };
                 if chosen.iter().all(|other: &[f32; 2]| {
-                    (point[0] - other[0]).hypot(point[1] - other[1]) >= 0.09
+                    (point[0] - other[0]).hypot(point[1] - other[1]) >= 0.11
                 }) {
                     chosen.push(point);
                     pins.push(self.source_ids[index].as_str());

@@ -171,7 +171,7 @@ fn left_hand_pans_without_rotating_or_zooming() {
     assert_eq!(first.mode, "pan");
     assert!(first.commands.is_empty());
     let mut moved = hand(0.0, 0.43, 0.01);
-    for point in moved[2..].chunks_exact_mut(3) {
+    for point in moved[2..].as_chunks_mut::<3>().0 {
         point[1] += 0.02;
     }
     let result = input.update(&moved, 33.0, 1.0);
