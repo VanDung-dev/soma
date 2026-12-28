@@ -191,7 +191,7 @@ impl AxialFrame {
             .max(f32::EPSILON)
             * 0.56;
         let [near, far] = bounds.projected_range(normal);
-        let inset = size.dot(normal.abs()) * 0.005;
+        let margin = size.dot(normal.abs()) * 0.005;
         Self {
             edges: [u - half, v - half, u + half, v + half],
             bounds,
@@ -199,8 +199,8 @@ impl AxialFrame {
             view,
             plane,
             region_clip,
-            start: far - inset,
-            end: near + inset,
+            start: far + margin,
+            end: near - margin,
         }
     }
 

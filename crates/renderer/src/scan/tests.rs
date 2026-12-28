@@ -56,6 +56,32 @@ fn axial_position_runs_from_superior_to_inferior_and_changes_visible_structures(
 }
 
 #[test]
+fn slice_endpoints_clear_the_region_in_every_view() {
+    let bounds = Bounds {
+        min: [-1.0, -2.0, -3.0].into(),
+        max: [2.0, 4.0, 1.0].into(),
+    };
+    let surfaces = [AxialSurface {
+        tone: 180,
+        tissue: TissueKind::Soft,
+        triangles: box_mesh([-1.0, 2.0], [-2.0, 4.0], [-3.0, 1.0]),
+    }];
+    for plane in SlicePlane::ALL {
+        let frame = AxialFrame::for_plane(bounds, plane);
+        let [near, far] = frame.depth_range();
+        assert!(frame.level(0) > far && frame.level(1) < far);
+        assert!(frame.level(100) < near && frame.level(99) > near);
+        for position in [0, 100] {
+            let level = frame.level(position);
+            let section = AxialSection::new(frame, level, &surfaces);
+            assert!(section.patches().is_empty());
+            let image = AxialImage::from_section(80, frame, &section, surfaces.len());
+            assert_eq!(image.markers(), &[None]);
+        }
+    }
+}
+
+#[test]
 fn axial_raster_keeps_holes_and_places_markers_on_pickable_pixels() {
     let mut triangles = box_mesh([-1.5, 1.5], [-1.0, 1.0], [-1.5, 1.5]);
     triangles.extend(box_mesh([-0.6, 0.6], [-1.0, 1.0], [-0.6, 0.6]));
