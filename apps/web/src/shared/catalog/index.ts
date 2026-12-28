@@ -20,6 +20,7 @@ export class Catalog {
   }
   target(id: string): StudyTarget | undefined { return this.data.target(id); }
   members(id: string): string[] { return this.data.members(id) ?? []; }
+  plasticExplosionGroups(): string[][] { return this.data.plastic_explosion_groups(); }
   lessonSceneVisibleIds(scene?: SceneSelection): string[] { return this.data.lesson_scene_visible_ids(scene); }
   lessonSceneModels({ modelId, modelIds }: ModelSelection, scene?: SceneSelection): string[] {
     return this.data.lesson_scene_models(modelId, modelIds, scene);

@@ -98,7 +98,7 @@ export class ViewerRuntime implements StudyViewer {
     this.canvas.addEventListener("webglcontextlost", this.contextLost);
   }
 
-  async startPrepared(load: (signal: AbortSignal) => AsyncIterable<PreparedGeometry>) {
+  async startPrepared(catalog: Catalog, load: (signal: AbortSignal) => AsyncIterable<PreparedGeometry>) {
     if (this.disposed || this.failed) return;
     this.loadAbort?.abort();
     const request = this.loadAbort = new AbortController();
@@ -106,22 +106,21 @@ export class ViewerRuntime implements StudyViewer {
     try {
       const wasm = await getWasm();
       request.signal.throwIfAborted();
+      this.initializeBackground(wasm);
+      const animate = !this.motion.matches && this.options.animateInitialReconstruction !== false;
+      const started = performance.now();
       let loadedSystems = 0;
       for await (const geometry of load(request.signal)) {
         request.signal.throwIfAborted();
-        if (this.viewer) this.viewer.appendPrepared(geometry, performance.now(), false);
-        else this.viewer = wasm.AnatomyViewer.fromPrepared(this.canvas, geometry);
+        if (this.viewer) this.viewer.appendPrepared(geometry, started, animate);
+        else {
+          this.viewer = wasm.AnatomyViewer.fromPrepared(this.canvas, geometry);
+          this.viewer.begin_reconstruction(started, animate);
+        }
         this.options.onState({ loadedSystems: ++loadedSystems, status: "preparing" });
       }
       if (!this.viewer) throw new Error("Empty model");
-      this.viewer.start_reconstruction(performance.now(), false);
-      this.resizeCanvas();
-      this.viewer.inspect("reset");
-      this.setGraphics(this.graphics);
-      if (this.failed) return;
-      this.phase = "ready";
-      this.options.onState({ building: false, error: false });
-      this.scheduleRender();
+      this.finishLoading(catalog, catalog.plasticExplosionGroups(), animate);
     } catch (cause) {
       if (!request.signal.aborted) this.fail(cause, "loadError");
     }
@@ -163,20 +162,24 @@ export class ViewerRuntime implements StudyViewer {
         }
       }
       if (this.disposed || this.loadAbort !== request) return;
-      this.viewer!.start_reconstruction(performance.now(), animate);
-      this.resizeCanvas();
-      this.viewer!.inspect("reset");
-      this.setGraphics(this.graphics);
-      this.viewer!.configure_explosion(plan.explosionGroups);
-      if (this.options.background) this.viewer!.set_visibility([]);
-      if (this.failed) throw new Error("Model rendering failed");
-      this.structureIds = catalog.finish();
-      this.phase = "ready"; this.animating = animate;
-      this.options.onState({ structureIds: this.structureIds, building: animate, status: "finishing" });
-      this.scheduleRender();
+      this.finishLoading(catalog, plan.explosionGroups, animate);
     } catch (cause) {
       if (!this.disposed && this.loadAbort === request) this.fail(cause, "loadError");
     }
+  }
+
+  private finishLoading(catalog: Catalog, groups: string[][], animate: boolean) {
+    this.viewer!.start_reconstruction(performance.now(), animate);
+    this.resizeCanvas();
+    this.viewer!.inspect("reset");
+    this.setGraphics(this.graphics);
+    this.viewer!.configure_explosion(groups);
+    if (this.options.background) this.viewer!.set_visibility([]);
+    if (this.failed) throw new Error("Model rendering failed");
+    this.structureIds = catalog.finish();
+    this.phase = "ready"; this.animating = animate;
+    this.options.onState({ structureIds: this.structureIds, building: animate, status: "finishing" });
+    this.scheduleRender();
   }
 
   private initializeBackground(wasm: Awaited<ReturnType<typeof getWasm>>) {

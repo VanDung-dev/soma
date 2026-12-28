@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { Catalog } from "../../shared/catalog/types";
+import type { ReactNode } from "react";
+import type { Catalog, StructureDetail, StudyTarget } from "../../shared/catalog/types";
+import type { ViewerRuntime } from "../../shared/viewer/runtime";
 import { StructureTree } from "../../shared/catalog/structure-tree";
 import { StructureSearch, useStructureSearch } from "../../shared/catalog/structure-search";
 import { useCameraKeys } from "../../shared/keyboard/use-camera-keys";
@@ -22,9 +24,27 @@ import { SidebarToggle } from "../../shared/ui/workspace-layout";
 import { shortcutAction } from "../../shared/keyboard/shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./storage";
 
-export function ModelViewer({ catalog }: { catalog: Catalog }) {
+export type ModelViewerProps = {
+  catalog: Catalog;
+  source?: {
+    title: string;
+    flatRoot?: StudyTarget;
+    start: (viewer: ViewerRuntime) => Promise<void>;
+    loadHidden: () => Promise<string[] | null>;
+    saveHidden: (ids: string[]) => Promise<void>;
+    menuActions: ReactNode;
+    catalogControls: ReactNode;
+    information: (part?: StructureDetail, target?: StudyTarget) => ReactNode;
+  };
+};
+
+export function ModelViewer({ catalog, source }: ModelViewerProps) {
   const { language, otherLanguage, t } = useLanguage();
-  const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog);
+  const readSelection = !!source;
+  const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog, undefined, readSelection);
+  const start = source?.start;
+  const loadHidden = source?.loadHidden ?? loadAnatomyHiddenIds;
+  const saveHidden = source?.saveHidden ?? saveAnatomyHiddenIds;
   const [hold, setHold] = useState<ViewerHold | null>(null);
   const [snapTarget, setSnapTarget] = useState("");
   const { setCompactPanel, togglePanel, isOpen } = useWorkspacePanels<"catalog" | "information">(null);
@@ -46,7 +66,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   const restoredVisibility = useRef(false);
   const { structureIds, building, error, loadedSystems, selected, readingId, targetId,
     visibleIds, readerExpanded, explosionAmount, movingId, separatedIds, reveal, canGoBack, canGoForward } = state;
-  const search = useStructureSearch(catalog, query, !building && !error);
+  const search = useStructureSearch(catalog, query, !building && !error, source?.flatRoot?.id);
   useCameraKeys(building || error, session.control);
   const roots = session.catalog.roots;
   const target = useMemo(() => targetId ? catalog.target(targetId) : undefined, [catalog, targetId]);
@@ -55,6 +75,7 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
 
   useEffect(() => {
     let active = true;
+    restoredVisibility.current = false;
     let hiddenIds: string[] | null = null;
     const viewer = connect(host.current!, { viewport: focusViewport, frameOverviewToWindow: true,
       onState: patch => {
@@ -65,23 +86,25 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
         }
       }, onPick: id => {
         session.pick(id, { retargetExplosion: false });
+        if (readSelection && id) session.revealStructure(id);
         viewer.focusExplodedSelection();
       }, onHide: ids => session.changeVisibility(ids, false), onHold: setHold, onSnap: setSnapTarget });
-    void loadAnatomyHiddenIds().catch(error => {
-      console.error("Could not load Anatomy visibility", error);
+    void loadHidden().catch(error => {
+      console.error("Could not load model visibility", error);
       return null;
     }).then(async saved => {
       if (!active) return;
       hiddenIds = saved;
-      await viewer.start(catalog);
+      if (start) await start(viewer);
+      else await viewer.start(catalog);
     });
     return () => { active = false; disconnect(viewer); };
-  }, [session, connect, disconnect]);
+  }, [session, connect, disconnect, catalog, start, loadHidden, readSelection]);
   useEffect(() => {
     if (!restoredVisibility.current) return;
     const hiddenIds = state.structureIds.filter(id => !state.visibleIds.has(id)).sort();
-    void saveAnatomyHiddenIds(hiddenIds).catch(error => console.error("Could not save Anatomy visibility", error));
-  }, [state.structureIds, state.visibleIds]);
+    void saveHidden(hiddenIds).catch(error => console.error("Could not save model visibility", error));
+  }, [state.structureIds, state.visibleIds, saveHidden]);
   const performAction = useCallback((action: ReturnType<typeof shortcutAction>) => {
     if (!action) return;
     const current = session.getSnapshot();
@@ -109,9 +132,9 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: data.key, code: data.code, metaKey: data.metaKey, ctrlKey: data.ctrlKey, shiftKey: data.shiftKey, bubbles: true, cancelable: true }));
     };
     document.addEventListener("keydown", keyDown);
-    window.addEventListener("message", frameKeyDown);
+    if (!readSelection) window.addEventListener("message", frameKeyDown);
     return () => { document.removeEventListener("keydown", keyDown); window.removeEventListener("message", frameKeyDown); };
-  }, [performAction]);
+  }, [performAction, readSelection]);
   useEffect(() => {
     const panels = [catalogPanel.current!, informationPanel.current!];
     const centerControls = () => {
@@ -146,12 +169,8 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   }, [session, setCompactPanel]);
   const selectedPart = useMemo(() => catalog.detail(readingId), [catalog, readingId, structureIds]);
   const snapPart = useMemo(() => catalog.detail(snapTarget), [catalog, snapTarget, structureIds]);
-  const canReadReference = !!selectedPart && canReadStructure(state, readingId);
-  const referenceName = canReadReference ? selectedPart.source_name : target?.source_name;
-  const openstaxId = selectedPart?.source_id ?? target?.id ?? "";
-  const openstaxReference = useMemo(() => catalog.openstaxReference(openstaxId), [catalog, openstaxId, structureIds]);
   const names = selectedPart?.names ?? target?.names;
-  const heading = names?.[language] ?? t("information.defaultTitle");
+  const heading = names?.[language] ?? source?.title ?? t("information.defaultTitle");
   const otherHeading = names?.[otherLanguage];
   const readerToggleLabel = t(readerExpanded ? "information.collapse" : "information.expand");
   const panelToggle = (target: "catalog" | "information", name: string) => {
@@ -162,18 +181,20 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
   return (
     <>
       <MenuBar ref={menuBar} disabled={building || error} canGoBack={canGoBack} canGoForward={canGoForward}
+        title={source?.title} actions={source?.menuActions}
         catalogToggle={panelToggle("catalog", t("catalog.heading"))} informationToggle={panelToggle("information", t("information.panel.label"))}
         cameraEnabled={handCameraEnabled} cameraActive={handCameraActive || cameras.accessActive} onCameraChange={setHandCameraEnabled}
         cameraAccessPending={cameras.requesting} onBack={session.back} onForward={session.forward} />
       <aside id={catalogId} ref={catalogPanel} className="workspace-side-panel workspace-panel-surface catalog-panel" hidden={!isOpen("catalog")} aria-label={t("catalog.navigation.label")}>
         <div className="catalog-heading"><h2>{t("catalog.heading")}</h2><span>{t("catalog.systemCount", { count: catalog.groupCount })}</span></div>
+        {source?.catalogControls}
         <div className="tree-actions">
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, true)}>{t("catalog.showAll")}</button>
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, false)}>{t("catalog.hideAll")}</button>
         </div>
         <StructureSearch query={query} onChange={setQuery} disabled={building || error} empty={!!search && !search.bestId} />
         <div className="catalog-tree">
-          <StructureTree catalog={catalog} visibleIds={visibleIds} selected={selected} targetId={targetId} reveal={reveal} disabled={building || error}
+          <StructureTree catalog={catalog} flatRoot={source?.flatRoot} visibleIds={visibleIds} selected={selected} targetId={targetId} reveal={reveal} disabled={building || error}
             search={search} onVisibility={(ids, shown) => session.changeVisibility(ids, shown)} onFocus={focusStructures} onSelect={session.browseStructure}
             onTarget={session.browseTarget} />
         </div>
@@ -220,20 +241,37 @@ export function ModelViewer({ catalog }: { catalog: Catalog }) {
               {selectedPart ? <>
                 {selectedPart.latin && <p className="latin-name" lang="la">{selectedPart.latin}</p>}
                 <p className="collection-names">{selectedPart.collection_names.map(name => name[language]).join(" · ")}</p>
-              </> : !target && <p className="information-overview">{t("information.overview")}</p>}
+              </> : !target && !source && <p className="information-overview">{t("information.overview")}</p>}
             </div>
-            {referenceName ? <WikipediaReader key={referenceName} name={referenceName} expanded={readerExpanded}
-              actions={<OpenStaxLink reference={openstaxReference} compact={!readerExpanded} />} />
-              : openstaxReference && <div className="reader-actions"><OpenStaxLink reference={openstaxReference} compact={!readerExpanded} /></div>}
-            <div className="model-credit">
-              <div className="credit-sources">
-                <a href={`${import.meta.env.BASE_URL}models/z-anatomy/ATTRIBUTION.md`} target="_blank" rel="noreferrer" aria-label={t("credit.link")} title={t("credit.summary")}>{readerExpanded ? t("credit.summary") : "Z-Anatomy"}</a>
-                <OpenStaxReading reference={openstaxReference} compact={!readerExpanded} />
-              </div>
-            </div>
+            {source ? source.information(selectedPart, target) : <AnatomyReferences catalog={catalog}
+              part={selectedPart} target={target} readable={canReadStructure(state, readingId)} expanded={readerExpanded} />}
           </div>
         </div>
       </aside>
     </>
   );
+}
+
+function AnatomyReferences({ catalog, part, target, readable, expanded }: {
+  catalog: Catalog;
+  part?: StructureDetail;
+  target?: StudyTarget;
+  readable: boolean;
+  expanded: boolean;
+}) {
+  const { t } = useLanguage();
+  const referenceName = readable && part ? part.source_name : target?.source_name;
+  const id = part?.source_id ?? target?.id ?? "";
+  const reference = useMemo(() => catalog.openstaxReference(id), [catalog, id, part]);
+  return <>
+    {referenceName ? <WikipediaReader key={referenceName} name={referenceName} expanded={expanded}
+      actions={<OpenStaxLink reference={reference} compact={!expanded} />} />
+      : reference && <div className="reader-actions"><OpenStaxLink reference={reference} compact={!expanded} /></div>}
+    <div className="model-credit">
+      <div className="credit-sources">
+        <a href={`${import.meta.env.BASE_URL}models/z-anatomy/ATTRIBUTION.md`} target="_blank" rel="noreferrer" aria-label={t("credit.link")} title={t("credit.summary")}>{expanded ? t("credit.summary") : "Z-Anatomy"}</a>
+        <OpenStaxReading reference={reference} compact={!expanded} />
+      </div>
+    </div>
+  </>;
 }

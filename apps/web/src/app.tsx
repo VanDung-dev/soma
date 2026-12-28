@@ -3,7 +3,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import { LanguageProvider, useLanguage } from "./shared/i18n";
 import { HomePage } from "./home/page";
 import { StudyPage } from "./study/page";
-import { PlasticPackPage } from "./study/plastic-pack";
+import { PlasticPackContext, usePlasticPack } from "./models/shared/plastic-pack";
 import { studyDocumentPath, studyRouteAtPath } from "./study/routes";
 import { useLessonHostExit } from "./study/shared/workspace/exit";
 import type { LessonExitGuard } from "./study/shared/workspace/exit";
@@ -53,6 +53,7 @@ function AppRoute() {
   const updates = useDesktopUpdates(desktop);
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || page === "anatomy");
+  const plasticPack = usePlasticPack();
   useLessonHostExit(lessonExit, editing, desktop);
 
   function exitGuardFor(next: string) {
@@ -205,18 +206,17 @@ function AppRoute() {
       navLink?.focus({ preventScroll: true });
     });
   };
-  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}>
+  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PlasticPackContext value={plasticPack}>
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
     {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
       : Page ? <Page />
-      : page === "plastic-pack" && desktop ? <PlasticPackPage />
       : studyRoute ? <StudyPage key={activeFile?.id} route={studyRoute} navigate={goTo} exitRef={lessonExit}
         file={activeFile} onFileSaved={setOpenFile} />
       : <PageMessage title="app.notFound" description="app.notFoundDescription" />}
     {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
       onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}
     </ModuleLayout>
-  </CameraDevicesContext></GraphicsSettingsContext>;
+  </PlasticPackContext></CameraDevicesContext></GraphicsSettingsContext>;
 }
 
 export function App() {

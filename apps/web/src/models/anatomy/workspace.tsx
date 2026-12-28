@@ -1,9 +1,9 @@
-import type { Catalog } from "../../shared/catalog/types";
 import { ModelWorkspace } from "../shared/workspace";
-import { ModelViewer } from "./model-viewer";
+import { ModelViewer, type ModelViewerProps } from "./model-viewer";
+import "./style.css";
 
-export function ModelsWorkspace({ catalog }: { catalog: Catalog }) {
+export function ModelsWorkspace(props: ModelViewerProps) {
   return <ModelWorkspace className="anatomy-workspace">
-    <ModelViewer catalog={catalog} />
+    <ModelViewer {...props} />
   </ModelWorkspace>;
 }

@@ -31,7 +31,7 @@ export class StudySession {
     canGoBack: false, canGoForward: false,
   };
 
-  constructor(readonly catalog: Catalog) {}
+  constructor(readonly catalog: Catalog, private readonly readSelection = false) {}
 
   getSnapshot = (): Readonly<StudyState> => this.state;
   subscribe = (listener: () => void) => {
@@ -54,7 +54,7 @@ export class StudySession {
     const readerWasAvailable = canReadStructure(this.state, this.state.readingId) || !!this.state.targetId;
     const readerRemainsAvailable = !!this.state.targetId || canReadStructure({ movingId, separatedIds }, this.state.readingId);
     this.update({ ...patch, ...(patch.structureIds ? { visibleIds: visibleIds ?? new Set(patch.structureIds) } : {}),
-      ...(readerWasAvailable && !readerRemainsAvailable ? { readerExpanded: false } : {}) });
+      ...(!this.readSelection && readerWasAvailable && !readerRemainsAvailable ? { readerExpanded: false } : {}) });
   };
 
   private explosionIds() { return this.state.readingId ? [this.state.readingId] : this.state.focusedIds; }
@@ -97,7 +97,7 @@ export class StudySession {
 
   browseStructure = (id: string) => {
     if (!this.viewer?.select(id)) return false;
-    this.update({ readingId: id, readerExpanded: canReadStructure(this.state, id) && this.state.readerExpanded,
+    this.update({ readingId: id, readerExpanded: (this.readSelection || canReadStructure(this.state, id)) && this.state.readerExpanded,
       targetId: undefined, focusedIds: [], ...this.record({ kind: "structure", id, focused: false }) });
     this.retargetExplosion();
     return true;
@@ -111,7 +111,8 @@ export class StudySession {
   };
 
   pick = (id: string, { retargetExplosion = true }: { retargetExplosion?: boolean } = {}) => {
-    this.update({ readingId: id, readerExpanded: canReadStructure(this.state, id) && this.state.readerExpanded, targetId: undefined, focusedIds: [],
+    this.update({ readingId: id, readerExpanded: !!id && (this.readSelection || canReadStructure(this.state, id)) && this.state.readerExpanded,
+      targetId: undefined, focusedIds: [],
       ...(id ? this.record({ kind: "structure", id, focused: false }) : {}) });
     if (retargetExplosion) this.retargetExplosion();
   };

@@ -49,6 +49,9 @@
   padding: 4px; border-radius: var(--control-radius); line-height: 1.2; overflow-wrap: anywhere;
 }
 .radiology-workspace .settings-option:focus-visible { background: var(--control-hover); }
+.radiology-workspace .app-menu-history { align-items: center; }
+.radiology-workspace .app-menu-actions .graphics-options-row { min-height: 28px; grid-template-columns: 1fr; }
+.radiology-workspace .app-menu-actions .settings-option { min-width: 54px; }
 .radiology-region-options .graphics-options-row { grid-template-columns: minmax(0, 1fr); }
 .radiology-technique-options .graphics-options-row { grid-template-columns: minmax(0, 1fr); }
 .radiology-region-options .graphics-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
