@@ -1,5 +1,6 @@
 use crate::format::{Key, Span, check_name};
 use anyhow::{Context, Result, ensure};
+#[cfg(feature = "cli")]
 use ring::digest;
 use std::{
     collections::BTreeMap,
@@ -14,6 +15,7 @@ pub struct Library {
     keys: BTreeMap<String, (Key, Span)>,
 }
 
+#[cfg(feature = "cli")]
 fn fingerprint(bytes: &[u8]) -> String {
     digest::digest(&digest::SHA256, bytes)
         .as_ref()
@@ -23,11 +25,7 @@ fn fingerprint(bytes: &[u8]) -> String {
 }
 
 impl Library {
-    pub fn open(folder: &Path, keys: &Path, expected: &str) -> Result<Self> {
-        Self::load(folder, keys, Some(expected))
-    }
-
-    fn load(folder: &Path, keys: &Path, expected: Option<&str>) -> Result<Self> {
+    pub fn open(folder: &Path, keys: &Path) -> Result<Self> {
         ensure!(
             folder.symlink_metadata()?.is_dir() && keys.symlink_metadata()?.is_dir(),
             "Invalid pack directory"
@@ -46,9 +44,6 @@ impl Library {
             data.len() as u64 == metadata.len(),
             "Invalid key archive size"
         );
-        if let Some(expected) = expected {
-            ensure!(fingerprint(&data) == expected, "Unrecognized key archive");
-        }
         let mut archive = tar::Archive::new(&data[..]);
         let mut entries = BTreeMap::new();
         for entry in archive.entries()? {
@@ -80,7 +75,7 @@ impl Library {
     #[cfg(feature = "cli")]
     pub(crate) fn for_cli(folder: &Path, keys: &Path) -> Result<Self> {
         if keys.join("soma.key").try_exists()? {
-            return Self::load(folder, keys, None);
+            return Self::open(folder, keys);
         }
         let mut entries = BTreeMap::new();
         for entry in std::fs::read_dir(keys)? {

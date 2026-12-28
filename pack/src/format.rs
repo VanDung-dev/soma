@@ -155,7 +155,7 @@ fn nonce(number: u64) -> aead::Nonce {
 }
 
 fn context(model: &str, size: usize) -> aead::Aad<String> {
-    aead::Aad::from(format!("plastic-pack/v1/{model}/{size}"))
+    aead::Aad::from(format!("pack/v1/{model}/{size}"))
 }
 
 #[cfg(test)]

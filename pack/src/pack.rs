@@ -272,7 +272,7 @@ pub fn build_with_shards(
         fs::rename(output, data.path()).context("Could not roll back the incomplete pack")?;
         return Err(error.into());
     }
-    println!("SOMA_PLASTIC_KEY_SHA256={fingerprint}");
+    println!("SOMA_PACK_KEY_SHA256={fingerprint}");
     println!("models={} block_target_bytes={target}", models.len());
     Ok(())
 }

@@ -1,5 +1,5 @@
 [package]
-name = "plastic-pack"
+name = "pack"
 version = "0.1.0"
 edition = "2024"
 publish = false
@@ -10,7 +10,7 @@ default = ["cli"]
 cli = ["dep:clap", "dep:gltf", "dep:tempfile", "dep:glam", "dep:image", "dep:renderer"]
 
 [[bin]]
-name = "plastic-pack"
+name = "pack"
 required-features = ["cli"]
 
 [dependencies]

@@ -2840,6 +2840,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "pack"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "glam",
+ "gltf",
+ "image",
+ "renderer",
+ "ring",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "zeroize",
+ "zstd",
+]
+
+[[package]]
 name = "pango"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2974,25 +2993,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "plastic-pack"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "glam",
- "gltf",
- "image",
- "renderer",
- "ring",
- "serde",
- "serde_json",
- "tar",
- "tempfile",
- "zeroize",
- "zstd",
-]
 
 [[package]]
 name = "plist"
@@ -3787,8 +3787,8 @@ dependencies = [
  "getrandom 0.4.3",
  "objc2-app-kit",
  "objc2-foundation",
+ "pack",
  "percent-encoding",
- "plastic-pack",
  "regex",
  "reqwest",
  "semver",

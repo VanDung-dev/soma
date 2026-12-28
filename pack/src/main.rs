@@ -1,7 +1,7 @@
-use anyhow::Result;
+use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use plastic_pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, measure, previews, verify};
-use std::path::PathBuf;
+use pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, measure, previews, verify};
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 #[derive(Parser)]
@@ -20,9 +20,10 @@ enum Command {
         candidates: bool,
     },
     Pack {
+        #[arg(default_value = "outputs/plastic-gib")]
         source: PathBuf,
-        output: PathBuf,
-        keys: PathBuf,
+        output: Option<PathBuf>,
+        keys: Option<PathBuf>,
         #[arg(long = "model", value_delimiter = ',')]
         models: Vec<String>,
         #[arg(long, default_value_t = DEFAULT_SHARDS as u32, value_parser = clap::value_parser!(u32).range(1..=MAX_SHARDS as i64))]
@@ -47,7 +48,13 @@ enum Command {
 
 fn main() -> Result<()> {
     let started = Instant::now();
-    match Cli::parse().command {
+    let args = std::env::args_os();
+    let cli = if args.len() == 1 {
+        Cli::parse_from(["pack", "pack"])
+    } else {
+        Cli::parse_from(args)
+    };
+    match cli.command {
         Command::Previews {
             source,
             output,
@@ -63,14 +70,29 @@ fn main() -> Result<()> {
             shards,
             mib,
         } => {
-            build_with_shards(
-                &source,
-                &output,
-                &keys,
-                &models,
-                mib as usize * 1024 * 1024,
-                shards as usize,
-            )?;
+            let build = |output: &Path, keys: &Path| {
+                build_with_shards(
+                    &source,
+                    output,
+                    keys,
+                    &models,
+                    mib as usize * 1024 * 1024,
+                    shards as usize,
+                )
+            };
+            match (output, keys) {
+                (Some(output), Some(keys)) => build(&output, &keys)?,
+                (None, None) => {
+                    std::fs::create_dir_all("outputs")?;
+                    let dir = tempfile::Builder::new()
+                        .prefix("pack-build.")
+                        .rand_bytes(6)
+                        .tempdir_in("outputs")?;
+                    build(&dir.path().join("pack"), &dir.path().join("keys"))?;
+                    println!("pack_build={}", dir.keep().display());
+                }
+                _ => bail!("Provide both output and keys directories or omit both"),
+            }
         }
         Command::Read {
             output,
