@@ -81,7 +81,17 @@
     bottom: calc(anchor(bottom) + var(--panel-inset));
   }
 }
-.plastic-model-picker .guide-heading h2 { font-weight: 700; }
+.plastic-model-picker .guide-heading {
+  padding: 0 5px var(--panel-padding);
+  border-bottom: 1px solid var(--line);
+}
+.plastic-model-picker .guide-heading h2 {
+  padding: 3px 0;
+  font: 20px/1.2 var(--font-ui);
+}
+@media (max-width: 600px) {
+  .plastic-model-picker .guide-heading h2 { font-size: 16px; }
+}
 .plastic-model-picker .popover-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
@@ -95,27 +105,28 @@
 .plastic-model-options {
   display: flex;
   flex-direction: column;
-  gap: var(--panel-gap);
+  gap: var(--panel-padding);
+  padding-inline-end: var(--panel-gap);
+  border-inline-end: 1px solid var(--line);
 }
 .plastic-model-picker :is(.plastic-model-options button, .plastic-model-card) {
   min-width: 0;
   padding: var(--panel-padding);
-  border: 0;
+  border: 1px solid var(--line);
   border-radius: var(--inner-radius);
   background: var(--surface);
   color: var(--text);
   overflow-wrap: anywhere;
 }
 .plastic-model-picker .plastic-model-options button {
-  min-height: calc(var(--menu-height) * 1.5);
-  font: 700 16px/1.3 var(--font-ui);
-  text-transform: uppercase;
+  min-height: var(--menu-height);
+  font: 700 15px/1.3 var(--font-ui);
 }
 .plastic-model-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-content: start;
-  gap: var(--panel-gap);
+  gap: var(--panel-padding);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -123,27 +134,34 @@
 }
 .plastic-model-picker .plastic-model-card {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  aspect-ratio: 1;
-  min-height: 124px;
-  font: 700 clamp(12px, 1.15vw, 17px)/1.25 var(--font-ui);
-  text-align: left;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: clamp(56px, 6vw, 96px) auto;
+  gap: 6px;
+  font: 700 clamp(12px, 1.1vw, 15px)/1.3 var(--font-ui);
+  text-align: center;
 }
-.plastic-model-card img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain; }
-.plastic-model-card span { grid-row: 2; }
-.plastic-model-picker :is(.plastic-model-options button, .plastic-model-card):hover { background: var(--control-hover); }
-.plastic-model-picker button[aria-pressed="true"] { color: var(--accent); background: var(--selected-bg); }
+.plastic-model-card img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.plastic-model-card span {
+  grid-row: 2;
+  min-height: 2.6em;
+  align-content: center;
+  text-wrap: balance;
+}
+.plastic-model-picker :is(.plastic-model-options button, .plastic-model-card):hover {
+  border-color: var(--line-hover);
+  background: var(--control-hover);
+}
+.plastic-model-picker button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--selected-bg);
+}
 @media (max-width: 1000px) {
-  .plastic-model-picker .popover-content, .plastic-model-options, .plastic-model-grid { gap: var(--panel-padding); }
+  .plastic-model-picker .popover-content { gap: var(--panel-padding); }
+  .plastic-model-options { padding-inline-end: var(--panel-padding); }
   .plastic-model-picker :is(.plastic-model-options button, .plastic-model-card) { padding: 6px; }
   .plastic-model-picker .plastic-model-options button { font-size: 14px; }
 }
-.plastic-metadata.app-popover { width: min(840px, calc(100vw - var(--panel-inset) * 2)); height: calc(var(--scaled-viewport-height) - var(--panel-inset) * 2); }
-.plastic-metadata .popover-content { display: flex; flex-direction: column; gap: var(--panel-padding); }
-.plastic-metadata .settings-select { width: 100%; max-width: none; }
-.plastic-metadata pre { flex: 1; min-height: 0; margin: 0; padding: 6px; overflow: auto; overscroll-behavior: contain; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.55 ui-monospace, monospace; user-select: text; }
-.plastic-metadata pre:focus-visible { outline: none; background: var(--control-hover); }
-.settings-select.plastic-system { width: 100%; max-width: none; }
 .plastic-description { display: grid; gap: var(--panel-gap); overflow-wrap: anywhere; }
 .plastic-description h3 { margin: 0 0 4px; font-size: 14px; }
 .plastic-description p { white-space: pre-wrap; }

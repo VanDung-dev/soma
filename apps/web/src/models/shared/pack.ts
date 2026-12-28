@@ -42,9 +42,9 @@ export function usePack() {
 
 export const PackContext = createContext<ReturnType<typeof usePack> | null>(null);
 
-export function usePlasticModel(model: string, system = "") {
+export function usePlasticModel(model: string) {
   const [data, setData] = useState<PlasticModel | null>();
-  const [selection, setSelection] = useState<{ system: string; catalog: Catalog } | null>();
+  const [catalog, setCatalog] = useState<Catalog | null>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
@@ -61,15 +61,14 @@ export function usePlasticModel(model: string, system = "") {
     if (!data) return;
     let owned: Catalog | undefined;
     try {
-      owned = new Catalog(data.catalog(system));
-      setSelection({ system, catalog: owned });
+      owned = new Catalog(data.catalog(""));
+      setCatalog(owned);
     } catch {
-      setSelection(null);
+      setCatalog(null);
     }
     return () => owned?.free();
-  }, [data, system]);
+  }, [data]);
 
-  const catalog = selection?.system === system ? selection.catalog : undefined;
   const start = useCallback((viewer: ViewerRuntime) => {
     if (!catalog) return Promise.resolve();
     return viewer.startPrepared(catalog, async function* (signal) {
@@ -83,8 +82,8 @@ export function usePlasticModel(model: string, system = "") {
 
   function retry() {
     setData(undefined);
-    setSelection(undefined);
+    setCatalog(undefined);
     setAttempt(previous => previous + 1);
   }
-  return { data, catalog, start, failed: data === null || selection === null, retry };
+  return { data, catalog: catalog ?? undefined, start, failed: data === null || catalog === null, retry };
 }

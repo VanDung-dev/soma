@@ -33,7 +33,6 @@ export type ModelViewerProps = {
     loadHidden: () => Promise<string[] | null>;
     saveHidden: (ids: string[]) => Promise<void>;
     menuActions: ReactNode;
-    catalogControls: ReactNode;
     information: (part?: StructureDetail, target?: StudyTarget) => ReactNode;
   };
 };
@@ -187,7 +186,6 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
         cameraAccessPending={cameras.requesting} onBack={session.back} onForward={session.forward} />
       <aside id={catalogId} ref={catalogPanel} className="workspace-side-panel workspace-panel-surface catalog-panel" hidden={!isOpen("catalog")} aria-label={t("catalog.navigation.label")}>
         <div className="catalog-heading"><h2>{t("catalog.heading")}</h2><span>{t("catalog.systemCount", { count: catalog.groupCount })}</span></div>
-        {source?.catalogControls}
         <div className="tree-actions">
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, true)}>{t("catalog.showAll")}</button>
           <button disabled={building || error} onClick={() => session.changeVisibility(structureIds, false)}>{t("catalog.hideAll")}</button>
@@ -241,7 +239,7 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
               {selectedPart ? <>
                 {selectedPart.latin && <p className="latin-name" lang="la">{selectedPart.latin}</p>}
                 <p className="collection-names">{selectedPart.collection_names.map(name => name[language]).join(" · ")}</p>
-              </> : !target && !source && <p className="information-overview">{t("information.overview")}</p>}
+              </> : !target && <p className="information-overview">{t("information.overview")}</p>}
             </div>
             {source ? source.information(selectedPart, target) : <AnatomyReferences catalog={catalog}
               part={selectedPart} target={target} readable={canReadStructure(state, readingId)} expanded={readerExpanded} />}

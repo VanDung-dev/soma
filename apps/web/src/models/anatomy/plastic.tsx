@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { PlasticModel } from "../../content/content";
 import { useLanguage } from "../../shared/i18n";
 import { PopoverPanel } from "../../shared/ui/popover-panel";
 import { usePlasticModel, type usePack } from "../shared/pack";
@@ -42,7 +41,7 @@ function ModelCard({ model, selected, onSelect }: { model: string; selected: boo
   }, [model]);
 
   return <button ref={card} className="plastic-model-card" aria-pressed={selected} onClick={onSelect}>
-    {preview && <img src={preview} alt="" onError={() => setPreview(undefined)} />}
+    {preview && <img src={preview} alt="" draggable={false} onError={() => setPreview(undefined)} />}
     <span lang="en">{modelLabel(model)}</span>
   </button>;
 }
@@ -79,31 +78,14 @@ function ModelPicker({ pack }: { pack: ReturnType<typeof usePack> }) {
   </>;
 }
 
-function PlasticMetadata({ model, data, onClose }: { model: string; data: PlasticModel; onClose: () => void }) {
-  const { t } = useLanguage();
-  const [file, setFile] = useState("layers.json");
-  const text = useMemo(() => data.metadata_text(file), [data, file]);
-  return <PopoverPanel id="plastic-metadata" className="plastic-metadata" title={model}
-    closeLabel={t("study.pack.closeJson")} autoOpen onClose={onClose}>
-    <select className="settings-select" aria-label={t("study.pack.file")} value={file}
-      onChange={event => setFile(event.target.value)}>
-      {data.files().map(name => <option key={name}>{name}</option>)}
-    </select>
-    <pre key={file} tabIndex={0} aria-label={file}>{text}</pre>
-  </PopoverPanel>;
-}
-
 export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePack> }) {
   const { t, language } = useLanguage();
   const model = pack.anatomyModel;
-  const [system, setSystem] = useState("");
-  const [jsonOpen, setJsonOpen] = useState(false);
-  const { data, catalog, start, failed, retry } = usePlasticModel(model, system);
+  const { data, catalog, start, failed, retry } = usePlasticModel(model);
   const flatRoot = data?.flat_root();
-  const systems = useMemo(() => data?.systems() ?? [], [data]);
   const viewerSource = useMemo(() => {
     if (!data) return;
-    const key = `soma-plastic-visibility:${model}:${system}`;
+    const key = `soma-plastic-visibility:${model}:`;
     return {
       title: model === "female" ? t("radiology.plasticFemale")
         : model === "male" ? t("radiology.plasticMale") : modelLabel(model),
@@ -111,7 +93,7 @@ export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePack> }) {
       loadHidden: async () => data.hidden_ids(localStorage.getItem(key) ?? "") ?? null,
       saveHidden: async (ids: string[]) => { localStorage.setItem(key, data.visibility_text(ids)); },
     };
-  }, [data, model, start, system, t]);
+  }, [data, model, start, t]);
 
   const selector = <ModelPicker pack={pack} />;
   if (!data || !catalog || !viewerSource) return <main className="startup">
@@ -120,38 +102,23 @@ export function PlasticAnatomy({ pack }: { pack: ReturnType<typeof usePack> }) {
       <button onClick={retry}>{t("app.reload")}</button></>
       : <p role="status">{t("viewer.status.loading")}</p>}
   </main>;
-  return <>
-    <ModelsWorkspace key={system} catalog={catalog} source={{
-      ...viewerSource,
-      flatRoot: flatRoot ? catalog.target(flatRoot) : undefined,
-      menuActions: <>
-        {selector}
-        <button className="settings-option" aria-haspopup="dialog" aria-expanded={jsonOpen}
-          onClick={() => setJsonOpen(true)}>JSON</button>
-      </>,
-      catalogControls: systems.length > 1 && <select className="settings-select plastic-system"
-        aria-label={t("study.pack.system")} value={system} onChange={event => setSystem(event.target.value)}>
-        <option value="">{t("study.pack.all")}</option>
-        {systems.map(name => <option key={name}>{name}</option>)}
-      </select>,
-      information: (part, target) => {
-        const id = part?.source_id ?? target?.id;
-        const description: Description | undefined = id ? data.description(id) : undefined;
-        if (description) return <article className="plastic-description information-details" lang={description.language} key={id}>
-          {description.sections.map((section, index) => <section key={index}>
-            <h3>{section.name}</h3>
-            <p>{section.text}</p>
-          </section>)}
-        </article>;
-        if (part) return null;
-        if (target) return <div className="information-details">
-          <p>{target.count} {t(language === "en" && target.count === 1 ? "tree.structureCount.one" : "tree.structureCount.other")}</p>
-        </div>;
-        return <div className="information-details">
-          {catalog.roots.map(root => <p key={root.id}>{root.source_name}</p>)}
-        </div>;
-      },
-    }} />
-    {jsonOpen && <PlasticMetadata model={model} data={data} onClose={() => setJsonOpen(false)} />}
-  </>;
+  return <ModelsWorkspace catalog={catalog} source={{
+    ...viewerSource,
+    flatRoot: flatRoot ? catalog.target(flatRoot) : undefined,
+    menuActions: selector,
+    information: (part, target) => {
+      const id = part?.source_id ?? target?.id;
+      const description: Description | undefined = id ? data.description(id) : undefined;
+      if (description) return <article className="plastic-description information-details" lang={description.language} key={id}>
+        {description.sections.map((section, index) => <section key={index}>
+          <h3>{section.name}</h3>
+          <p>{section.text}</p>
+        </section>)}
+      </article>;
+      if (part || !target) return null;
+      return <div className="information-details">
+        <p>{target.count} {t(language === "en" && target.count === 1 ? "tree.structureCount.one" : "tree.structureCount.other")}</p>
+      </div>;
+    },
+  }} />;
 }
