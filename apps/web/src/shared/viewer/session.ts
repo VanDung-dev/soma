@@ -101,6 +101,10 @@ export class StudySession {
     return true;
   };
 
+  browseTreeStructure = (id: string) => {
+    if (this.browseStructure(id)) this.viewer?.face(id);
+  };
+
   browseTarget = (id: string) => {
     if (!this.catalog.target(id) || !this.viewer?.select("")) return false;
     this.update({ readingId: "", readerExpanded: false, targetId: id, focusedIds: [], ...this.record({ kind: "target", id, focused: false }) });

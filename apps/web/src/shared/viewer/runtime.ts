@@ -41,7 +41,7 @@ export class ViewerRuntime implements StudyViewer {
   constructor(private host: HTMLElement, private options: {
     viewport: () => Viewport;
     viewportElement?: HTMLElement;
-    frameOverviewToWindow?: boolean;
+    overviewBounds?: () => [top: number, bottom: number];
     onState: (patch: Partial<ViewerState>, visibleIds?: ReadonlySet<string>) => void;
     onCameraChange?: () => void;
     onPick: (id: string) => void;
@@ -146,19 +146,19 @@ export class ViewerRuntime implements StudyViewer {
         this.scheduleRender();
         return;
       }
-      catalog.clearMetadata();
+      catalog.metadata.clear();
       // Fit every system before the first frame so reconstruction cannot change the scale.
       const started = performance.now();
       const animate = !this.motion.matches && this.options.animateInitialReconstruction !== false;
       if (plan.bundle) {
-        for await (const { geometry, metadata } of this.loadCurrentModels(catalog, plan.bundle, request, 0, this.options.frameOverviewToWindow)) {
+        for await (const { geometry, metadata } of this.loadCurrentModels(catalog, plan.bundle, request, 0, !!this.options.overviewBounds)) {
           if (this.disposed || this.loadAbort !== request) return;
           if (this.viewer) this.viewer.appendPrepared(geometry, this.options.background ? performance.now() : started, animate);
           else {
             this.viewer = wasm.AnatomyViewer.fromPrepared(this.canvas, geometry);
             this.viewer.begin_reconstruction(started, animate);
           }
-          catalog.ingestModelMetadata(metadata);
+          catalog.metadata.ingest(metadata);
         }
       }
       if (this.disposed || this.loadAbort !== request) return;
@@ -176,7 +176,7 @@ export class ViewerRuntime implements StudyViewer {
     this.viewer!.configure_explosion(groups);
     if (this.options.background) this.viewer!.set_visibility([]);
     if (this.failed) throw new Error("Model rendering failed");
-    this.structureIds = catalog.finish();
+    this.structureIds = catalog.metadata.finish();
     this.phase = "ready"; this.animating = animate;
     this.options.onState({ structureIds: this.structureIds, building: animate, status: "finishing" });
     this.scheduleRender();
@@ -214,7 +214,7 @@ export class ViewerRuntime implements StudyViewer {
     try {
       const wasm = await getWasm();
       if (this.disposed || this.loadAbort !== request) return;
-      if (!this.viewer) catalog.clearMetadata();
+      if (!this.viewer) catalog.metadata.clear();
       this.initializeBackground(wasm);
       const viewer = this.viewer;
       if (!viewer) throw new Error("Background viewer is unavailable");
@@ -229,9 +229,9 @@ export class ViewerRuntime implements StudyViewer {
             appending = false;
             throw captureError;
           }
-          catalog.ingestModelMetadata(metadata);
+          catalog.metadata.ingest(metadata);
           for (const id of bundle.rootIds) this.loadedModelIds.add(id);
-          this.structureIds = catalog.finish();
+          this.structureIds = catalog.metadata.finish();
           this.clearSceneInteraction();
         }
       }
@@ -265,7 +265,7 @@ export class ViewerRuntime implements StudyViewer {
 
   private planModels(catalog: Catalog, modelIds?: readonly string[], loaded?: readonly string[]): ModelLoadPlan | undefined {
     try {
-      return catalog.modelLoadPlan(modelIds, loaded);
+      return catalog.metadata.plan(modelIds, loaded);
     } catch (cause) {
       this.loadAbort = undefined;
       this.reportModelLoadError(cause);
@@ -394,9 +394,12 @@ export class ViewerRuntime implements StudyViewer {
       const [renderWidth, renderHeight] = this.renderSize(width, height);
       if (this.canvas.width !== renderWidth || this.canvas.height !== renderHeight) this.viewer!.resize(renderWidth, renderHeight);
       this.viewer!.reframe(...this.options.viewport());
-      if (this.options.frameOverviewToWindow) {
-        this.viewer!.set_overview_window(window.innerHeight / height,
-          (window.innerWidth - 2 * left) / width - 1, 1 - (window.innerHeight - 2 * top) / height);
+      if (this.options.overviewBounds) {
+        const [clearTop, clearBottom] = this.options.overviewBounds();
+        const from = Math.max(window.innerHeight * .125, clearTop);
+        const to = Math.max(from + 1, Math.min(window.innerHeight * .875, clearBottom));
+        this.viewer!.set_overview_window((to - from) / .75 / height,
+          (window.innerWidth - 2 * left) / width - 1, 1 - (from + to - 2 * top) / height);
       }
       if (this.autoFitScene) this.viewer!.fit_scene_frame();
       else if (this.options.viewportElement) this.viewer!.align_viewport();
@@ -456,6 +459,10 @@ export class ViewerRuntime implements StudyViewer {
   select(id: string) { return this.operate(viewer => {
     if (!viewer.selection_ids().includes(id)) viewer.clear_selection();
     viewer.select(id);
+  }); }
+
+  face(id: string) { return this.operate(viewer => {
+    if (viewer.face_structure(id, this.animationTime())) this.cameraChanged();
   }); }
 
   private publishSeparation() {

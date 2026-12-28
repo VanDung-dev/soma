@@ -47,7 +47,7 @@ export async function retryModelArchive<T>(bundle: ModelArchive, signal: AbortSi
 export async function loadModelMetadata(catalog: Catalog, signal: AbortSignal) {
   signal.throwIfAborted();
   const archive = catalog.roots.find(root => root.model?.path.endsWith(".tar.br"))?.model;
-  const load = () => catalog.loadMetadata(async path => {
+  const load = () => catalog.metadata.load(async path => {
     if (archive && path === archive.path.replace(/\.tar\.br$/, ".json")) {
       return (await fetchModelArchiveMember(archive, "z-anatomy.json", signal)).text();
     }

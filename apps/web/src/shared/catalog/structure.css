@@ -16,8 +16,8 @@
 .tree-no-model { flex-shrink: 0; width: 28px; text-align: center; color: var(--muted); }
 .folder-toggle { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 28px; min-height: 28px; height: 28px; margin-left: -6px; padding: 0; border: 0; border-radius: var(--row-radius); background: transparent; }
 .tree-name { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; padding: 4px 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
-.tree-name small { display: block; color: var(--muted); font-size: 11px; line-height: 1.3; margin-top: 3px; }
+.tree-name small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; margin-top: 3px; }
 .part-row { padding-left: 10px; }
 .tree-load-more { height: 1px; }
-.tree-count { flex-shrink: 0; margin-left: auto; text-align: right; white-space: nowrap; color: var(--muted); font-size: 11px; line-height: 1.25; }
+.tree-count { flex-shrink: 0; margin-left: auto; text-align: right; white-space: nowrap; color: var(--muted); font-size: 12px; line-height: 1.25; }
 .tree-count > span { display: block; }

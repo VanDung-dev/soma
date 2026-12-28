@@ -68,7 +68,7 @@ export async function* loadModels(catalog: Catalog, bundle: ModelBundlePlan, sig
         : await fetchModelAsset(bundle.metadataPath, { signal: downloadAbort.signal, cache: "no-cache" });
       const json = await source.text();
       signal.throwIfAborted();
-      return catalog.prepareModelMetadata(bundle.rootIds, json);
+      return catalog.metadata.prepare(bundle.rootIds, json);
     }
 
     function prepare(data: { bytes: Uint8Array; ids: string[]; selected: string[]; cacheDecoded: boolean }
