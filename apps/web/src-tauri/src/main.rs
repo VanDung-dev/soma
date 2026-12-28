@@ -256,6 +256,7 @@ fn main() -> Result<(), tauri::Error> {
             plastic_pack::plastic_pack_models,
             plastic_pack::plastic_pack_systems,
             plastic_pack::read_plastic_model,
+            plastic_pack::read_plastic_preview,
             plastic_pack::read_plastic_system,
             open_attribution,
             listen_for_app_exit,

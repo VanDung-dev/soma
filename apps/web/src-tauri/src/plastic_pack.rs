@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use plastic_pack::{Library, ModelInfo};
+use plastic_pack::Library;
 use tauri::{Manager, WebviewWindow, ipc::Response};
 
 const KEY_FINGERPRINT: &str = env!("SOMA_PLASTIC_KEY_FINGERPRINT");
@@ -52,7 +52,12 @@ async fn with_library<T: Send + 'static>(
 #[tauri::command]
 pub async fn plastic_pack_models(window: WebviewWindow) -> Result<Vec<String>> {
     with_library(window, |library| {
-        Ok(library.models().map(str::to_owned).collect())
+        let models = library.available_models().map_err(|_| INVALID)?;
+        if !models.iter().any(|name| name == "male") || !models.iter().any(|name| name == "female")
+        {
+            return Err(INVALID);
+        }
+        Ok(models)
     })
     .await
 }
@@ -66,9 +71,24 @@ pub async fn plastic_pack_systems(window: WebviewWindow, model: String) -> Resul
 }
 
 #[tauri::command]
-pub async fn read_plastic_model(window: WebviewWindow, model: String) -> Result<ModelInfo> {
+pub async fn read_plastic_model(window: WebviewWindow, model: String) -> Result<Response> {
     with_library(window, move |library| {
-        library.model_info(&model).map_err(|_| INVALID)
+        let info = library.model_info(&model).map_err(|_| INVALID)?;
+        serde_json::to_vec(&info)
+            .map(Response::new)
+            .map_err(|_| INVALID)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn read_plastic_preview(window: WebviewWindow, model: String) -> Result<Response> {
+    with_library(window, move |library| {
+        let bytes = library
+            .preview(&model)
+            .map_err(|_| INVALID)?
+            .ok_or(INVALID)?;
+        Ok(Response::new(bytes))
     })
     .await
 }
