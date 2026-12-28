@@ -15,7 +15,7 @@ mod plastic;
 mod tree_search;
 pub use crate::hierarchy::{LessonModelSelection, LessonSceneSelection, LessonSceneVisibilityEdit};
 pub use model_loading::{ModelBundlePlan, ModelLoadPlan, PreparedModelMetadata};
-pub use plastic::{PlasticLayers, PlasticModel};
+pub use plastic::{PlasticLayers, PlasticModel, PlasticScan};
 pub use tree_search::TreeSearch;
 
 mod search;

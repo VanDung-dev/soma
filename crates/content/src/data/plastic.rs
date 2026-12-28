@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+mod radiology;
+pub use radiology::PlasticScan;
+
 #[derive(Deserialize)]
 struct ModelInfo {
     model: String,

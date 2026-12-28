@@ -740,6 +740,9 @@ fn plastic_metadata_preserves_layer_order_and_resolves_shared_descriptions() {
         assert_eq!(description["sections"][0]["text"], "Shared");
     }
     let catalog = model.catalog("").unwrap();
+    let scan = serde_json::to_value(model.radiology().unwrap()).unwrap();
+    assert_eq!(scan["sourceIds"], json!(["one", "two"]));
+    assert_eq!(scan["tissues"]["vascular"], json!(["two"]));
     assert_eq!(
         catalog.plastic_explosion_groups(),
         [vec!["one"], vec!["two"]]

@@ -43,6 +43,10 @@ impl PlasticModel {
         self.data.flat_root().map(str::to_owned)
     }
 
+    pub fn radiology(&self) -> Result<JsValue, JsValue> {
+        value(&self.data.radiology().map_err(|e| JsValue::from_str(&e))?)
+    }
+
     pub fn catalog(&self, system: &str) -> Result<CatalogData, JsValue> {
         Ok(CatalogData {
             data: self
