@@ -44,13 +44,19 @@ assert.equal(catalog.groups.length, 9);
 assert.equal(catalog.schema_version, 1);
 assert.equal(catalog.targets.filter(t => !t.parent_id).length, 9);
 const availableIds = new Set(manifest.models.flatMap(model => model.source_ids));
+const targets = new Map(catalog.targets.map(target => [target.id, {
+  group: target.group_id,
+  members: new Set(target.structure_ids),
+}]));
+assert.equal(targets.size, catalog.targets.length, 'Duplicate catalog target ID');
 for (const target of catalog.targets) {
   assert(target.structure_ids.every(id => availableIds.has(id)), target.id);
   if (target.parent_id) {
-    const parent = catalog.targets.find(entry => entry.id === target.parent_id);
-    assert(parent && parent.group_id === target.group_id && target.structure_ids.every(id => parent.structure_ids.includes(id)), target.id);
+    const parent = targets.get(target.parent_id);
+    assert(parent && parent.group === target.group_id && target.structure_ids.every(id => parent.members.has(id)), target.id);
   }
 }
+const metadata = {};
 for (const model of manifest.models) {
   assert.match(model.file, /^[a-z-]+\.glb$/);
   assert.equal(model.metadata_file, model.file.replace(/\.glb$/, '.json'));
@@ -58,13 +64,13 @@ for (const model of manifest.models) {
   assert(target, model.file);
   assert.deepEqual(target.model.structure_ids, model.source_ids);
   const bytes = await readFile(join(stage, model.file));
-  const metadata = await readFile(join(stage, model.metadata_file));
+  const metadataBytes = await readFile(join(stage, model.metadata_file));
   const report = await validator.validateBytes(new Uint8Array(bytes), { uri: model.file });
   assert.equal(report.issues.numErrors, 0, JSON.stringify(report.issues.messages));
   assert.equal(report.issues.numWarnings, 0, JSON.stringify(report.issues.messages));
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)));
   assert.deepEqual(gltf.nodes.filter(n => n.extras?.source_id).map(n => n.extras.source_id).sort(), model.source_ids);
-  const pkg = JSON.parse(metadata);
+  const pkg = JSON.parse(metadataBytes);
   assert.deepEqual(pkg.structures.map(s => s.source_id).sort(), model.source_ids);
   assert(!('definitions' in pkg) && !('collection_definitions' in pkg));
   assert(pkg.structures.every(s => !('definition_key' in s) && s.source_name));
@@ -72,15 +78,11 @@ for (const model of manifest.models) {
   model.triangles = gltf.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce((n, p) => n + (gltf.accessors[p.indices ?? p.attributes.POSITION].count / 3), 0), 0);
   model.bytes = bytes.length;
   model.sha256 = createHash('sha256').update(bytes).digest('hex');
-  model.metadata_bytes = metadata.length;
-  model.metadata_sha256 = createHash('sha256').update(metadata).digest('hex');
-  console.log(`${model.file}: ${model.structures} structures; GLB validation passed`);
-}
-const metadata = {};
-for (const model of manifest.models) {
-  const target = modelRoot(model);
+  model.metadata_bytes = metadataBytes.length;
+  model.metadata_sha256 = createHash('sha256').update(metadataBytes).digest('hex');
   model.root_id = target.id;
-  metadata[target.id] = JSON.parse(await readFile(join(stage, model.metadata_file), 'utf8'));
+  metadata[target.id] = pkg;
+  console.log(`${model.file}: ${model.structures} structures; GLB validation passed`);
 }
 const original = await readFile(join(stage, 'z-anatomy.glb'));
 const jsonLength = original.readUInt32LE(12);

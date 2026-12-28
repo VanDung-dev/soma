@@ -121,6 +121,8 @@ brew install librsvg
 
 ## Content tools
 
+Run `npm run pack -- outputs/plastic-gib` from the repository root to package GLB models and their metadata. Replace `outputs/plastic-gib` with your source directory or omit it to use that default. Each successful run prints a new `outputs/pack-build.XXXXXX/` directory containing `pack/` and `keys/soma.key`. To choose both destination directories, run `npm run pack -- <source> <output> <keys>`.
+
 The offline model and Wikipedia tools use Python 3.13. Run their tests from the repository root.
 
 ```sh
