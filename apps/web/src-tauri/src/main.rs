@@ -250,6 +250,7 @@ fn main() -> Result<(), tauri::Error> {
             updater::set_update_preferences,
             updater::check_for_update,
             updater::download_update,
+            updater::cancel_update,
             updater::install_update,
             get_catalog,
             models::expanded_model_member_path,

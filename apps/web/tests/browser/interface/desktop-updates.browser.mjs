@@ -39,8 +39,8 @@ export async function checkDesktopUpdates() {
   const checkDialog = () => find('dialog[open]');
   const dialogShows = message => checkDialog()?.textContent.includes(message);
   const checkSymbol = () => checkDialog()?.querySelector('.hand-camera-error-symbol');
-  async function closeCheckDialog() {
-    button('Đóng').click();
+  async function closeCheckDialog(action = 'Đóng') {
+    button(action).click();
     await until(() => !checkDialog() && document.activeElement === checkButton(), 'Restore focus to the check button without scrolling');
   }
   const updateLink = () => find('.module-header a[href="/settings#updates"]');
@@ -50,6 +50,7 @@ export async function checkDesktopUpdates() {
   const preferences = () => ({ includePrerelease, checkOnStartup });
   const startupChecks = () => calls.filter(([name, args]) => name === 'check_for_update' && args.onStartup);
   const installCalls = () => calls.filter(([name]) => name === 'install_update');
+  const cancelCalls = () => calls.filter(([name]) => name === 'cancel_update');
   async function until(check, message) {
     for (let i = 0; i < 120; i++) {
       if (check()) return;
@@ -107,9 +108,12 @@ export async function checkDesktopUpdates() {
             if (rejectDownload) throw Error('offline during download');
             args.onProgress.onmessage(37);
             return new Promise(resolve => { downloadComplete = resolve; });
+          case 'cancel_update':
+            downloadComplete?.(false);
+            return;
           case 'install_update':
             if (rejectInstall) throw Error('install failed');
-            return;
+            return new Promise(() => {});
           default: throw Error(`Unexpected command ${command}`);
         }
       },
@@ -118,7 +122,8 @@ export async function checkDesktopUpdates() {
     await until(() => updateLink(), 'Show the update notice when a startup check finds a release');
     assert(startupChecks().length === 1, 'Check once when the app opens');
     updateLink().click();
-    await until(() => canCheck() && button('Tải và cài đặt'), 'Open Updates with the startup update ready to install');
+    await until(() => canCheck() && button('Cập nhật ngay'), 'Offer the startup update when opening Updates');
+    await closeCheckDialog('Để sau');
     assert(!find('.module-content > .model-space'), 'Render only Settings in the desktop window');
     assert(startupChecks().length === 1, 'Opening Updates must not start another automatic check');
     const automatic = find('#settings-update-on-startup');
@@ -170,7 +175,7 @@ export async function checkDesktopUpdates() {
     stableResult = { status: 'ahead', version: '0.0.9' };
     checkButton().click();
     await until(() => dialogShows('mới hơn bản 0.0.9'), 'Explain when the installed version is ahead of the selected channel');
-    assert(!checkDialog().textContent.includes('Tải và cài đặt'), 'Never offer a downgrade');
+    assert(!button('Cập nhật ngay'), 'Never offer a downgrade');
     await closeCheckDialog();
     rejectCheck = true;
     checkButton().click();
@@ -184,37 +189,59 @@ export async function checkDesktopUpdates() {
     assert(channelButton('stable').getAttribute('aria-pressed') === 'false', 'Keep the channels mutually exclusive');
     checkButton().click();
     await until(() => dialogShows('0.2.0-dev.1') && dialogShows('Release notes'), 'Show the available preview and release notes in the popup');
-    await closeCheckDialog();
+    await closeCheckDialog('Để sau');
     automatic.click();
     await until(() => !checkOnStartup && !automatic.checked && canCheck(), 'Save the disabled startup preference');
 
-    const install = 'Tải và cài đặt';
+    const install = 'Cập nhật ngay';
+    const restart = 'Cập nhật và khởi động lại';
     const installError = 'Không tải hoặc cài đặt được bản cập nhật';
+    const bar = () => checkDialog()?.querySelector('progress');
+    const finishDownload = () => { downloadComplete(true); downloadComplete = undefined; };
+    async function startDownload(action = install) {
+      button(action).click();
+      await until(() => downloadComplete && bar()?.value === 37 && dialogShows('37%'), 'Show download progress in the dialog');
+      assert(button('Hủy') === document.activeElement && !button(restart), 'Offer only Cancel while downloading');
+    }
+    checkButton().click();
+    await until(() => button(install), 'Offer the available preview');
     rejectDownload = true;
     button(install).click();
-    await until(() => host.textContent.includes(installError) && !button(install).disabled, 'Allow retry after a failed download');
-    assert(installCalls().length === 0, 'Never install after a failed download');
+    await until(() => dialogShows(installError) && button('Thử lại'), 'Allow retry after a failed download');
     rejectDownload = false;
-    button(install).click();
-    await until(() => downloadComplete && host.textContent.includes('37%'), 'Show download progress for the selected update');
+    await startDownload('Thử lại');
+    await closeCheckDialog('Hủy');
+    assert(cancelCalls().length === 1, 'Cancel stops the running download');
+    downloadComplete = undefined;
+    checkButton().click();
+    await until(() => button(install), 'Offer the update again after cancelling');
+    await startDownload();
+    finishDownload();
+    await until(() => button(restart) && bar().value === 100 && checkSymbol().dataset.variant === 'success', 'Wait for confirmation after the download');
+    assert(installCalls().length === 0, 'Never install without confirmation');
+    await closeCheckDialog('Hủy');
+    assert(cancelCalls().length === 2 && installCalls().length === 0, 'Cancel discards a finished download');
+    checkButton().click();
+    await until(() => button(install), 'Offer the update after discarding it');
+    await startDownload();
     find('.module-settings').click();
-    await until(() => updateLink(), 'Leave Updates before the download finishes');
-    downloadComplete();
+    await until(() => updateLink() && cancelCalls().length === 3, 'Leaving Updates cancels the download');
     downloadComplete = undefined;
     updateLink().click();
-    await until(() => button(install) && !button(install).disabled, 'Return to the selected update');
-    assert(installCalls().length === 0, 'Leaving Updates during a download must not install');
+    await until(() => button(install), 'Return to the selected update');
+    await startDownload();
+    finishDownload();
+    await until(() => button(restart), 'Finish the download');
     rejectInstall = true;
-    button(install).click();
-    await until(() => downloadComplete, 'Download before installing');
-    downloadComplete();
-    downloadComplete = undefined;
-    await until(() => host.textContent.includes(installError) && !button(install).disabled, 'Allow retry after a failed installation');
+    button(restart).click();
+    await until(() => dialogShows(installError) && button('Thử lại'), 'Allow retry after a failed installation');
     rejectInstall = false;
-    button(install).click();
-    await until(() => downloadComplete && !host.textContent.includes(installError), 'Clear the error on a new attempt');
-    downloadComplete();
-    await until(() => installCalls().length === 2 && !button(install).disabled, 'Install the selected update after retry');
+    await startDownload('Thử lại');
+    finishDownload();
+    await until(() => button(restart), 'Finish the download after retry');
+    button(restart).click();
+    await until(() => installCalls().length === 2 && dialogShows('Đang cài đặt'), 'Install after confirmation');
+    assert(!button('Hủy') && !button(restart), 'Installation cannot be cancelled');
     assert(installCalls().every(([, args]) => args.version === '0.2.0-dev.1'), 'Install only the selected version');
 
     supported = false;
@@ -225,7 +252,7 @@ export async function checkDesktopUpdates() {
     checkButton().click();
     await until(() => dialogShows('0.2.0-dev.1'), 'Allow manual version checks in development');
     assert(!button(install), 'Hide installation on an unsigned build');
-    await closeCheckDialog();
+    await closeCheckDialog('Để sau');
     find('#settings-update-on-startup').click();
     await until(() => checkOnStartup && canCheck(), 'Re-enable startup checks');
     assert(startupChecks().length === 1, 'Enabling the preference takes effect on the next launch');
