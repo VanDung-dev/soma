@@ -33,11 +33,11 @@ export async function checkLessonResponsiveLayout(page) {
   const observeCamera = () => page.evaluate(async () => {
     const { getWasm } = await import('/src/shared/core.ts');
     const { AnatomyViewer } = await getWasm();
-    const reframe = AnatomyViewer.prototype.reframe;
-    AnatomyViewer.prototype.reframe = function (...frame) {
+    const setViewport = AnatomyViewer.prototype.set_viewport;
+    AnatomyViewer.prototype.set_viewport = function (...args) {
       window.responsiveLessonViewer = this;
-      window.responsiveLessonFrame = frame;
-      return reframe.apply(this, frame);
+      window.responsiveLessonFrame = args[2];
+      return setViewport.apply(this, args);
     };
   });
   await page.goto(`${viewPath}/edit`);

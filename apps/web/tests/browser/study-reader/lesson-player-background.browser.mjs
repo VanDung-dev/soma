@@ -48,10 +48,10 @@ export async function checkLessonPlayerBackground(page) {
     assert(await canvasHost.evaluate(node => node.inert && node.getBoundingClientRect().width === node.parentElement.getBoundingClientRect().width));
     await page.evaluate(async () => {
       const { AnatomyViewer } = await (await import('/src/shared/core.ts')).getWasm();
-      const proto = AnatomyViewer.prototype, apply = proto.apply_study_scene, reframe = proto.reframe;
+      const proto = AnatomyViewer.prototype, apply = proto.apply_study_scene, viewport = proto.set_viewport;
       proto.apply_study_scene = function(...args) { window.playerViewer = this; if (args[2]) window.playerFrame = args[2]; return apply.apply(this, args); };
-      proto.reframe = function(...args) { window.playerFrame = args; return reframe.apply(this, args); };
-      window.restorePlayer = () => { proto.apply_study_scene = apply; proto.reframe = reframe; };
+      proto.set_viewport = function(...args) { window.playerFrame = args[2]; return viewport.apply(this, args); };
+      window.restorePlayer = () => { proto.apply_study_scene = apply; proto.set_viewport = viewport; };
     });
     try {
       await next.click();

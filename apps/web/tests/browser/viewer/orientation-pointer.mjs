@@ -5,11 +5,11 @@ export async function checkAnatomyOverviewResize(page) {
   const canvas = page.locator('.model-canvas canvas');
   await page.evaluate(async () => {
     const { AnatomyViewer } = await import('/src/shared/core.ts').then(module => module.getWasm());
-    const resize = AnatomyViewer.prototype.resize;
-    const probe = window.anatomyOverviewProbe = { restore: () => { AnatomyViewer.prototype.resize = resize; } };
-    AnatomyViewer.prototype.resize = function (...args) {
+    const setViewport = AnatomyViewer.prototype.set_viewport;
+    const probe = window.anatomyOverviewProbe = { restore: () => { AnatomyViewer.prototype.set_viewport = setViewport; } };
+    AnatomyViewer.prototype.set_viewport = function (...args) {
       probe.viewer = this;
-      return resize.apply(this, args);
+      return setViewport.apply(this, args);
     };
   });
   const measure = () => canvas.evaluate(async canvas => {

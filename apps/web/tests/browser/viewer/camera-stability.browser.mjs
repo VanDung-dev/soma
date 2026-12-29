@@ -7,10 +7,10 @@ export async function checkViewerResize() {
   const host = document.querySelector('.model-canvas'), canvas = host.querySelector('canvas');
   assert(host.getAttribute('aria-busy') === 'false', 'Wait for model loading to finish');
   const gl = canvas.getContext('webgl2');
-  const original = { resize: proto.resize, matrix: gl.uniformMatrix4fv, style: host.style.cssText,
+  const original = { setViewport: proto.set_viewport, matrix: gl.uniformMatrix4fv, style: host.style.cssText,
     fromPrepared: AnatomyViewer.fromPrepared, append: proto.appendPrepared, start: proto.start_reconstruction };
   let viewer, matrix, loads = 0, resizes = 0;
-  proto.resize = function(...args) { resizes++; viewer = this; return original.resize.apply(this, args); };
+  proto.set_viewport = function(...args) { resizes++; viewer = this; return original.setViewport.apply(this, args); };
   gl.uniformMatrix4fv = function(...args) {
     const result = original.matrix.apply(this, args), program = this.getParameter(this.CURRENT_PROGRAM);
     const location = program && this.getUniformLocation(program, 'view_projection');
@@ -46,7 +46,7 @@ export async function checkViewerResize() {
   } finally {
     host.style.cssText = original.style;
     await frames();
-    proto.resize = original.resize; gl.uniformMatrix4fv = original.matrix;
+    proto.set_viewport = original.setViewport; gl.uniformMatrix4fv = original.matrix;
     AnatomyViewer.fromPrepared = original.fromPrepared; proto.appendPrepared = original.append; proto.start_reconstruction = original.start;
   }
 }
@@ -57,11 +57,12 @@ export async function checkCameraStability() {
   const { AnatomyViewer } = await getWasm(), proto = AnatomyViewer.prototype;
   const canvas = document.querySelector('.model-canvas canvas'), gl = canvas.getContext('webgl2');
   const slider = document.querySelector('.explode-control input');
-  const original = { zoom: proto.zoom_at, reframe: proto.reframe, matrix: gl.uniformMatrix4fv,
+  const original = { zoom: proto.zoom_at, reframe: proto.reframe, setViewport: proto.set_viewport, matrix: gl.uniformMatrix4fv,
     capture: canvas.setPointerCapture };
   let viewer, matrix, reframes = 0;
   proto.zoom_at = function(...args) { viewer = this; return original.zoom.apply(this, args); };
   proto.reframe = function(...args) { reframes++; return original.reframe.apply(this, args); };
+  proto.set_viewport = function(...args) { reframes++; return original.setViewport.apply(this, args); };
   gl.uniformMatrix4fv = function(...args) {
     const result = original.matrix.apply(this, args), program = this.getParameter(this.CURRENT_PROGRAM);
     const location = program && this.getUniformLocation(program, 'view_projection');
@@ -195,7 +196,7 @@ export async function checkCameraStability() {
     await overview();
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(slider, '0');
     slider.dispatchEvent(new Event('input', { bubbles: true })); await wait();
-    proto.zoom_at = original.zoom; proto.reframe = original.reframe;
+    proto.zoom_at = original.zoom; proto.reframe = original.reframe; proto.set_viewport = original.setViewport;
     gl.uniformMatrix4fv = original.matrix; canvas.setPointerCapture = original.capture;
   }
 }

@@ -66,11 +66,11 @@ export async function checkLessonCanvas(page) {
     await page.evaluate(async () => {
       const { AnatomyViewer } = await (await import('/src/shared/core.ts')).getWasm();
       const proto = AnatomyViewer.prototype;
-      const apply = proto.apply_study_scene, reframe = proto.reframe;
+      const apply = proto.apply_study_scene, viewport = proto.set_viewport;
       window.lessonCanvasFrames = [];
       proto.apply_study_scene = function(...args) { window.lessonCanvasViewer = this; if (args[2]) window.lessonCanvasFrames.push(args[2]); return apply.apply(this, args); };
-      proto.reframe = function(...args) { window.lessonCanvasFrames.push(args); return reframe.apply(this, args); };
-      window.restoreLessonCanvas = () => { proto.apply_study_scene = apply; proto.reframe = reframe; };
+      proto.set_viewport = function(...args) { window.lessonCanvasFrames.push(args[2]); return viewport.apply(this, args); };
+      window.restoreLessonCanvas = () => { proto.apply_study_scene = apply; proto.set_viewport = viewport; };
     });
     await choose('Quan sát');
     await page.locator('.lesson-editor > .model-canvas[aria-busy="true"]').waitFor();

@@ -128,12 +128,16 @@ test('viewer coalesces redraws, reacts to display scaling, and stops when idle o
     runtime.setGraphics({ ...runtime.graphics, showFps: false });
     assert.equal(timers.size, 0, 'Disabling the meter must stop its timer');
     tick(now + 100);
-    let resized = 0, reframed = 0;
+    let resized = 0, viewports = 0;
     canvas.width = 800; canvas.height = 600;
     host.getBoundingClientRect = () => ({ width: 900, height: 650 });
     runtime.options.viewport = () => [0, 0, 1, 1];
-    runtime.viewer.resize = (width, height) => { canvas.width = width; canvas.height = height; resized++; };
-    runtime.viewer.reframe = () => { reframed++; };
+    runtime.viewer.set_viewport = (width, height, frame) => {
+      viewports++;
+      assert.deepEqual(frame, [0, 0, 1, 1]);
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width; canvas.height = height; resized++;
+    };
     runtime.lastRenderTime = now;
     runtime.resize(); runtime.resize();
     assert.equal(resized, 0, 'ResizeObserver must preserve the current canvas until a draw is due');
@@ -143,11 +147,11 @@ test('viewer coalesces redraws, reacts to display scaling, and stops when idle o
     assert.equal(resized, 0, 'A throttled frame must not clear the canvas');
     tick(now + 40);
     assert.equal(resized, 1);
-    assert.equal(reframed, 1);
+    assert.equal(viewports, 1, 'Send the size and frame in one command');
     assert.equal(draws, drawsBeforeResize + 1, 'Resize and redraw must finish in the same frame');
     assert.deepEqual([canvas.width, canvas.height], [900, 650]);
     runtime.resize(); tick(now + 40);
-    assert.equal(resized, 1, 'Unchanged pixel dimensions must not reallocate the canvas');
+    assert.deepEqual([canvas.width, canvas.height, viewports], [900, 650, 2], 'Send the frame again when the pixel size is unchanged');
     let resolution = mediaQueries.get('(resolution: 1dppx)');
     for (const [dpr, expected] of [[1.25, [1125, 813]], [1.5, [1350, 975]], [2, [1800, 1300]]]) {
       window.devicePixelRatio = dpr;

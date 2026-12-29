@@ -15,7 +15,7 @@ export async function monitorViewerResize() {
       return result;
     };
   };
-  wrap(proto, 'resize', () => { unpainted = true; resizes++; });
+  wrap(proto, 'set_viewport', () => { unpainted = true; resizes++; });
   for (const method of ['render', 'render_reconstruction', 'render_explosion']) wrap(proto, method, () => { unpainted = false; });
   for (const method of ['appendPrepared', 'start_reconstruction']) wrap(proto, method, () => { loads++; });
   wrap(AnatomyViewer, 'fromPrepared', () => { loads++; });
