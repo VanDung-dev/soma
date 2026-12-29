@@ -75,8 +75,16 @@ test('camera mode reclaims hidden panels without collapsing the viewport', async
       assert(camera[2] > normal[2]);
       assert(camera.every(value => value > 0 && value <= 1));
     }
+    desktop = false;
+    elements.catalog.hidden = false;
+    measureViewport(elements);
+    assert.equal(elements.frame.style.left, '224px');
+    elements.catalog.getBoundingClientRect = box(112, 122, 700, 712).getBoundingClientRect;
+    measureViewport(elements);
+    assert.equal(elements.frame.style.left, '12px');
+    elements.catalog.getBoundingClientRect = box(112, 122, 200, 712).getBoundingClientRect;
     desktop = true;
-    elements.catalog.hidden = elements.information.hidden = false;
+    elements.information.hidden = false;
     assert.deepEqual(measureViewport(elements), normal);
     const catalogBounds = elements.catalog.getBoundingClientRect, informationBounds = elements.information.getBoundingClientRect;
     elements.catalog.getBoundingClientRect = box(-112, 122, 200, 712).getBoundingClientRect;

@@ -1,3 +1,5 @@
+import { waitFor } from '../browser/wait.mjs';
+
 export async function openSettings(section = "interface") {
   if (!document.querySelector('.settings-page')) document.querySelector('.module-settings').click();
   const settings = await waitForSettings(true);
@@ -10,6 +12,11 @@ export async function openSettings(section = "interface") {
 export async function closeSettings() {
   document.querySelector('.module-settings[aria-current="page"]')?.click();
   await waitForSettings(false);
+}
+
+export async function returnToViewer() {
+  await closeSettings();
+  await waitFor(() => document.querySelector('.model-canvas')?.getAttribute('aria-busy') === 'false', 'The viewer did not return after Settings');
 }
 
 export async function waitForSettings(open, section) {

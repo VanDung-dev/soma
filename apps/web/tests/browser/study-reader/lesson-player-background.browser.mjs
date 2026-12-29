@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lessonOutlineToggle, openLessonOutline, openStudyReader } from '../study-author/lesson-editor-tools.mjs';
+import { lessonOutlineToggle, openStudyReader } from '../study-author/lesson-editor-tools.mjs';
 import { checkLessonResetFocus } from './lesson-background-stability.browser.mjs';
 
 export async function checkLessonPlayerBackground(page) {
@@ -10,9 +10,6 @@ export async function checkLessonPlayerBackground(page) {
       { id: 'intro', kind: 'text', showModel: false, title: text('Giới thiệu'), instruction: text('Đọc phần giới thiệu.') },
       { id: 'model', kind: 'observe', modelIds: [root], targetId: root, title: text('Quan sát'), instruction: text('Quan sát hệ xương.') },
       { id: 'reading', kind: 'text', showModel: false, title: text('Đọc thêm'), instruction: text('Nội dung đọc thêm.') },
-      { id: 'quiz', kind: 'text', showModel: false, mode: 'questions', title: text('Câu hỏi'), instruction: text(''), questions: [
-        { id: 'q', prompt: text('Chọn đáp án đúng'), choices: [{ id: 'a', text: text('Đúng') }, { id: 'b', text: text('Sai') }], answerId: 'a', explanation: text('Giải thích.') },
-      ] },
       { id: 'last', kind: 'observe', modelIds: [root], targetId: root, title: text('Quan sát tiếp'), instruction: text('Quan sát lại hệ xương.') },
     ] };
   for (const startInEdit of [true, false]) {
@@ -32,7 +29,6 @@ export async function checkLessonPlayerBackground(page) {
     const canvas = canvasHost.locator('canvas');
     const model = player.locator('.lesson-model');
     const next = player.locator('.lesson-editor-stepbar-actions > button');
-    const outline = player.locator('.lesson-reader-outline');
     const settle = async () => {
       await page.evaluate(async () => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -92,9 +88,6 @@ export async function checkLessonPlayerBackground(page) {
       await model.waitFor({ state: 'hidden' });
       await page.waitForFunction(() => window.playerViewer.visible_count() === 0);
       assert(await original.evaluate(canvas => canvas === document.querySelector('.lesson-player > .model-canvas canvas')));
-      await openLessonOutline(page);
-      assert.equal(await outline.getByRole('button', { name: 'Câu hỏi', exact: true }).count(), 0);
-      await lessonOutlineToggle(page).click();
       await next.click();
       await player.getByRole('heading', { name: 'Quan sát tiếp', exact: true }).waitFor();
       await settle();

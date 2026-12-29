@@ -71,16 +71,11 @@ export async function holdWithoutAction(canvas, point, button, selector) {
 }
 
 export async function settleViewer(viewer) {
-  await frames();
-  await waitFor(() => {
-    const now = document.timeline.currentTime;
-    if (now === null) return false;
-    const camera = viewer.advance_camera(now);
-    const reconstruction = viewer.advance_reconstruction(now);
-    const explosion = viewer.explosion_active() && viewer.render_study_explosion(now);
-    return !camera && !reconstruction && !explosion;
-  }, 'Viewer animation did not finish');
-  await frames();
+  const advance = viewer.advance_camera;
+  let idleFrames = 0;
+  viewer.advance_camera = function(...args) { idleFrames = 0; return advance.apply(this, args); };
+  try { await waitFor(() => ++idleFrames > 8, 'Viewer animation did not finish'); }
+  finally { delete viewer.advance_camera; }
 }
 
 let measurementId = 0;

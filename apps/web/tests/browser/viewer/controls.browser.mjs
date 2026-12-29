@@ -1,13 +1,30 @@
 import { runTimers, waitFor } from '../wait.mjs';
 import { getWasm } from '../../../src/shared/core.ts';
 import { appShortcuts } from '../../../src/shared/keyboard/shortcuts.ts';
-import { closeSettings, openSettings } from '../../fixtures/settings.fixture.mjs';
+import { openSettings, returnToViewer } from '../../fixtures/settings.fixture.mjs';
 
 // Run in Vite: (await import('/tests/browser/viewer/controls.browser.mjs')).checkControls()
 export async function checkControls() {
   const { AnatomyViewer } = await getWasm(), proto = AnatomyViewer.prototype;
-  const canvas = document.querySelector('.model-canvas canvas');
   const assert = (ok, message) => { if (!ok) throw Error(message); };
+  const expected = [
+    ['w', 'pan', [0, 0.06]], ['a', 'pan', [-0.06, 0]],
+    ['s', 'pan', [0, -0.06]], ['d', 'pan', [0.06, 0]],
+    ['ArrowUp', 'rotate', [0, Math.PI / 8]], ['ArrowLeft', 'rotate', [Math.PI / 8, 0]],
+    ['ArrowDown', 'rotate', [0, -Math.PI / 8]], ['ArrowRight', 'rotate', [-Math.PI / 8, 0]],
+    ['e', 'zoom', [1 / 1.2]], ['q', 'zoom', [1.2]], ['r', 'inspect', ['reset']],
+  ];
+  assert(!document.querySelector('.controls-guide'), 'Guide must start outside the workspace');
+  assert(!document.querySelector('[data-control]'), 'Remove the full control buttons');
+  const guide = (await openSettings('guide')).querySelector('.controls-guide');
+  const mouse = guide.querySelector('[aria-label="Chuột"]').getBoundingClientRect();
+  const hand = guide.querySelector('.guide-hand-camera').getBoundingClientRect();
+  assert(mouse.bottom <= hand.top && !guide.querySelector('kbd'), 'Stack mouse and hand instructions and keep shortcuts separate');
+  assert(guide.innerText.includes('Shift + kéo') && guide.innerText.includes('Cuộn chuột'), 'Document mouse gestures');
+  const shortcuts = await openSettings('shortcuts');
+  assert(shortcuts.querySelectorAll('[data-shortcut]').length === expected.length + Object.keys(appShortcuts).length, 'Expose camera and app shortcuts');
+  await returnToViewer();
+  const canvas = document.querySelector('.model-canvas canvas');
   assert(canvas && document.querySelector('.model-canvas').getAttribute('aria-busy') === 'false' && !document.querySelector('.model-error'), 'Wait for model loading to finish');
   const frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); };
   const send = (type, key, target = canvas, extra = {}) => {
@@ -35,23 +52,6 @@ export async function checkControls() {
   const input = document.createElement('input');
   document.body.append(input);
   try {
-    const expected = [
-      ['w', 'pan', [0, 0.06]], ['a', 'pan', [-0.06, 0]],
-      ['s', 'pan', [0, -0.06]], ['d', 'pan', [0.06, 0]],
-      ['ArrowUp', 'rotate', [0, Math.PI / 8]], ['ArrowLeft', 'rotate', [Math.PI / 8, 0]],
-      ['ArrowDown', 'rotate', [0, -Math.PI / 8]], ['ArrowRight', 'rotate', [-Math.PI / 8, 0]],
-      ['e', 'zoom', [1 / 1.2]], ['q', 'zoom', [1.2]], ['r', 'inspect', ['reset']],
-    ];
-    assert(!document.querySelector('.controls-guide'), 'Guide must start outside the workspace');
-    assert(!document.querySelector('[data-control]'), 'Remove the full control buttons');
-    const guide = (await openSettings('guide')).querySelector('.controls-guide');
-    const mouse = guide.querySelector('[aria-label="Chuột"]').getBoundingClientRect();
-    const hand = guide.querySelector('.guide-hand-camera').getBoundingClientRect();
-    assert(mouse.bottom <= hand.top && !guide.querySelector('kbd'), 'Stack mouse and hand instructions and keep shortcuts separate');
-    assert(guide.innerText.includes('Shift + kéo') && guide.innerText.includes('Cuộn chuột'), 'Document mouse gestures');
-    const shortcuts = await openSettings('shortcuts');
-    assert(shortcuts.querySelectorAll('[data-shortcut]').length === expected.length + Object.keys(appShortcuts).length, 'Expose camera and app shortcuts');
-    await closeSettings();
     const shell = document.querySelector('.module-page');
     for (const control of [document.querySelector('.explode-control input'), document.querySelector('.folder-toggle'),
       document.querySelector('.catalog-panel .visibility-checkbox input')]) {

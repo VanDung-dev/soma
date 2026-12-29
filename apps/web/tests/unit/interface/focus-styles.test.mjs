@@ -8,7 +8,7 @@ test('focus states retain intended indicators without decorative browser rings',
   const root = new URL('../../../', import.meta.url);
   const indicators = new Map([
     ['.settings-switch:focus-visible + .camera-mode-switch', { background: 'var(--focus-bg)' }],
-    ['.study-library-search:has(input:focus-visible)', { 'background-color': 'var(--selected-bg)' }],
+    ['.study-library-search:has(input:focus-visible)', { 'background-color': 'var(--control-hover)' }],
   ]);
   const seen = new Set();
   for await (const file of glob('src/**/*.css', { cwd: fileURLToPath(root) })) {

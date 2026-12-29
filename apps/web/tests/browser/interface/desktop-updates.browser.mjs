@@ -92,6 +92,7 @@ export async function checkDesktopUpdates() {
         calls.push([command, args]);
         switch (command) {
           case 'listen_for_app_exit':
+          case 'listen_for_study_files':
           case 'plugin:webview|set_webview_zoom': return;
           case 'get_update_settings': return { currentVersion: '0.1.0', supported, ...preferences() };
           case 'set_update_preferences':

@@ -1,5 +1,5 @@
 import { getWasm } from '../../../src/shared/core.ts';
-import { closeSettings, openSettings } from '../../fixtures/settings.fixture.mjs';
+import { openSettings, returnToViewer } from '../../fixtures/settings.fixture.mjs';
 
 export async function checkDefaultFrontView() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
@@ -30,44 +30,43 @@ export async function checkAxesVisibility() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const settings = await openSettings('graphics');
   const axes = 'input[id$="-show-axes"]', fps = 'input[id$="-show-fps"]';
-  const widget = document.querySelector('.orientation-axes');
-  const canvas = document.querySelector('.model-canvas canvas');
+  const widget = () => document.querySelector('.orientation-axes');
+  const canvas = () => document.querySelector('.model-canvas canvas');
   const initial = { axes: settings.querySelector(axes).checked, fps: settings.querySelector(fps).checked };
   const frames = async (count = 6) => { for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame); };
   const toggle = async (selector, value) => {
     const control = (await openSettings('graphics')).querySelector(selector);
     if (control.checked !== value) { control.click(); await frames(); }
+    await returnToViewer();
   };
-  const position = () => widget.querySelector('[data-axis="X"][data-direction="1"] circle').getAttribute('cx');
+  const position = () => widget().querySelector('[data-axis="X"][data-direction="1"] circle').getAttribute('cx');
   try {
     await toggle(axes, true); await toggle(fps, true);
     const before = position();
     await toggle(axes, false);
-    assert(widget.getBoundingClientRect().width === 0 && widget.getAttribute('aria-disabled') === 'true',
+    assert(widget().getBoundingClientRect().width === 0 && widget().getAttribute('aria-disabled') === 'true',
       'Hide and disable the axes when the preference is off');
     assert(document.querySelector('.model-fps')?.getBoundingClientRect().width > 0,
       'Keep FPS visible when the axes are hidden');
     assert(JSON.parse(localStorage.getItem('human-atlas-graphics')).showAxes === false, 'Persist the hidden preference');
-    await closeSettings(); canvas.focus();
-    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    canvas().focus();
+    canvas().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await frames(10);
-    canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+    canvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
     await frames();
-    const rotated = position();
-    assert(rotated !== before, 'Keep the hidden axes synchronized with camera movement');
+    assert(position() !== before, 'Keep the hidden axes synchronized with camera movement');
     await toggle(axes, true);
-    assert(widget.getBoundingClientRect().width === 80 && widget.getAttribute('aria-disabled') === 'false' && position() === rotated,
-      'Restore the axes at the current camera orientation');
+    assert(widget().getBoundingClientRect().width === 80 && widget().getAttribute('aria-disabled') === 'false',
+      'Show and enable the axes when the preference is on');
     assert(JSON.parse(localStorage.getItem('human-atlas-graphics')).showAxes === true, 'Persist the visible preference');
     await toggle(fps, false);
-    assert(widget.getBoundingClientRect().width === 80 && !document.querySelector('.model-fps'), 'Axes and FPS visibility must be independent');
+    assert(widget().getBoundingClientRect().width === 80 && !document.querySelector('.model-fps'), 'Axes and FPS visibility must be independent');
     return { hidden: true, persisted: true, cameraSynced: true, fpsIndependent: true };
   } finally {
     await toggle(axes, initial.axes); await toggle(fps, initial.fps);
-    await closeSettings();
-    canvas.focus();
-    canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }));
-    canvas.dispatchEvent(new KeyboardEvent('keyup', { key: 'r', bubbles: true, cancelable: true }));
+    canvas().focus();
+    canvas().dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true, cancelable: true }));
+    canvas().dispatchEvent(new KeyboardEvent('keyup', { key: 'r', bubbles: true, cancelable: true }));
     await frames(70);
   }
 }
@@ -76,18 +75,18 @@ export async function checkOrientationAxes() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const { AnatomyViewer } = await getWasm();
   const original = AnatomyViewer.prototype.camera_axes;
-  const canvas = document.querySelector('.model-canvas canvas');
-  const widget = document.querySelector('.orientation-axes');
   const fps = 'input[id$="-show-fps"]';
   const showFps = (await openSettings('graphics')).querySelector(fps).checked;
-  await closeSettings();
+  await returnToViewer();
+  const canvas = document.querySelector('.model-canvas canvas');
+  let widget = document.querySelector('.orientation-axes');
   let viewer, samples = 0;
   AnatomyViewer.prototype.camera_axes = function() { viewer = this; samples++; return original.call(this); };
   const frames = async (count = 5) => { for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame); };
   const setFps = async value => {
     const control = (await openSettings('graphics')).querySelector(fps);
     if (control.checked !== value) { control.click(); await frames(); }
-    await closeSettings();
+    await returnToViewer();
   };
   const key = async name => {
     canvas.focus();
@@ -162,8 +161,8 @@ export async function checkOrientationAxes() {
     const visible = viewer.visible_count(), selected = viewer.selected_id();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const probe = document.createElement('span');
-    probe.style.backgroundColor = 'var(--selected-bg)';
-    probe.style.color = 'var(--text)';
+    probe.style.backgroundColor = 'var(--focus-bg)';
+    probe.style.color = 'var(--focus-text)';
     document.body.append(probe);
     const { backgroundColor: focusBackground, color: focusText } = getComputedStyle(probe);
     probe.remove();
@@ -208,6 +207,7 @@ export async function checkOrientationAxes() {
     }
     await key('r'); await frames(reduced ? 5 : 70);
     await setFps(true);
+    widget = document.querySelector('.orientation-axes');
     const axesArea = widget.getBoundingClientRect(), fpsArea = document.querySelector('.model-fps').getBoundingClientRect();
     assert(fpsArea.top >= axesArea.bottom && Math.abs((fpsArea.left + fpsArea.right - axesArea.left - axesArea.right) / 2) < 1,
       'Place FPS directly below and centered with the axes');

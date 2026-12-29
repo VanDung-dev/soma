@@ -12,7 +12,7 @@ export async function checkSelectionOutline() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
   const bounds = (left, right) => ({ min: [left, -0.5, 0], max: [right, 0.5, 0] });
   const part = (id, left, right) => ({ source_id: id, bounds: bounds(left, right),
-    color: [0.4, 0.2, 0.1, 1], roughness: 0.6, metallic: 0, specular: 0.04,
+    color: [0.4, 0.2, 0.1, 1], cut_color: [0.4, 0.2, 0.1], roughness: 0.6, metallic: 0, specular: 0.04,
     subsurface: 0, double_sided: true, blend: false, alpha_cutoff: 0, active: true, visible: true });
   const vertices = new Float32Array([-0.9, -0.5, 0, 0, 0, 1, -0.2, -0.5, 0, 0, 0, 1,
     -0.2, 0.5, 0, 0, 0, 1, -0.9, 0.5, 0, 0, 0, 1,
@@ -213,7 +213,7 @@ export async function checkOutlineOcclusion() {
     for (const [x, y] of [[left, bottom], [right, bottom], [right, top], [left, top]]) vertices.push(x, y, z, 0, 0, 1);
     indices.push(...[0, 1, 2, 0, 2, 3].map(index => index + i * 4));
     return { source_id: id, bounds: { min: [left, bottom, z], max: [right, top, z] },
-      color: [0.4, 0.2, 0.1, 1], roughness: 0.6, metallic: 0, specular: 0.04, subsurface: 0,
+      color: [0.4, 0.2, 0.1, 1], cut_color: [0.4, 0.2, 0.1], roughness: 0.6, metallic: 0, specular: 0.04, subsurface: 0,
       double_sided: true, blend: false, alpha_cutoff: 0, active: true, visible: true };
   });
   const packed = { scene: { bounds: { min: [-0.9, -0.9, 0], max: [0.9, 0.9, 0.3] }, selected: '', parts },

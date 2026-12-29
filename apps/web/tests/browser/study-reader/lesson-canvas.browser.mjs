@@ -36,7 +36,10 @@ export async function checkLessonCanvas(page) {
   const openModelSettings = page.locator('#lesson-author-writing').getByRole('button', { name: 'Thiết lập 3D', exact: true });
   const slider = modelSettings.getByRole('slider', { name: 'Mức độ tách', exact: true });
   const choose = title => selectLessonOutlineSection(page, title);
-  const settled = () => page.waitForFunction(() => window.lessonCanvasViewer && !window.lessonCanvasViewer.advance_camera(document.timeline.currentTime));
+  const settled = async () => {
+    await page.waitForFunction(() => window.lessonCanvasViewer);
+    await page.evaluate(async () => (await import('/tests/browser/wait.mjs')).settleViewer(window.lessonCanvasViewer));
+  };
   const pose = () => page.evaluate(() => window.lessonCanvasViewer.camera_pose());
   const saved = () => savedLesson(page, 'canvas-consistency');
   const geometry = async () => {

@@ -1,5 +1,6 @@
 import { getCatalog } from '../../../src/shared/catalog/load.ts';
 import { getContent } from '../../../src/shared/core.ts';
+import { loadModelMetadata } from '../../../src/shared/viewer/models/model-assets.ts';
 
 export async function checkStructureTree() {
   const assert = (ok, message) => { if (!ok) throw Error(message); };
@@ -65,11 +66,9 @@ export async function checkStructureTree() {
     const beforeScroll = rows().length;
     scroll.scrollTop = scroll.scrollHeight;
     await waitFor(() => rows().length > beforeScroll, 'Scrolling must load more structures');
-    const bundle = await (await fetch('/' + target.model.path.replace(/\.glb(?:\.br)?$/, '.json'))).json();
     const store = await getCatalog();
     try {
-      store.metadata.ingest(store.metadata.prepare([target.id], JSON.stringify(bundle)));
-      store.metadata.finish();
+      await loadModelMetadata(store, new AbortController().signal);
       const lastId = ids.at(-1);
       const last = store.detail(lastId);
       const beforeSearch = selected();

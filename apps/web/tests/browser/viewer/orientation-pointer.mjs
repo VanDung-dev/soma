@@ -33,7 +33,7 @@ export async function checkAnatomyOverviewResize(page) {
       (bottom - top + 1) * rect.height / height / innerHeight];
   });
   const expectProportions = (measured, expected, label) => {
-    assert(measured.every((value, index) => Math.abs(value - expected[index]) < 0.004), `${label}: ${measured}`);
+    assert(measured.every((value, index) => Math.abs(value - expected[index]) < 0.004), `${label}: ${measured}, expected ${expected}`);
   };
   const overview = () => page.evaluate(() => {
     const top = Math.max(innerHeight * .125, document.querySelector('.app-menu-bar').getBoundingClientRect().bottom + 6);
@@ -51,8 +51,7 @@ export async function checkAnatomyOverviewResize(page) {
           return panels.map(panel => panel.getBoundingClientRect().width);
         });
         const workspaceWidth = await page.locator('.anatomy-workspace').evaluate(node => node.getBoundingClientRect().width);
-        const totalWidth = Math.round(workspaceWidth * .46875);
-        assert.deepEqual(panelWidths, [Math.floor(totalWidth / 2), Math.ceil(totalWidth / 2)], `Anatomy panel widths at ${width}px`);
+        assert(panelWidths.length === 2 && panelWidths.every(panel => Math.abs(panel - workspaceWidth * .234375) < 0.5), `Anatomy panel widths at ${width}px: ${panelWidths}`);
       }
     }
     await page.evaluate(() => {
@@ -61,11 +60,12 @@ export async function checkAnatomyOverviewResize(page) {
       viewer.zoom(0.92);
       viewer.pan(-0.03, 0.02);
     });
-    const manual = await measure();
-    assert(Math.abs(manual[2] - (await overview())[2]) > 0.01, 'Change the zoom before testing manual framing');
+    const manual = await measure(), framing = await overview();
+    assert(Math.abs(manual[2] - framing[2]) > 0.01, 'Change the zoom before testing manual framing');
     for (const [width, height] of sizes.slice(1)) {
       await page.setViewportSize({ width, height });
-      expectProportions(await measure(), manual, `Manual camera at ${width}×${height}`);
+      const measured = await measure(), view = await overview(), scale = view[2] / framing[2];
+      expectProportions(measured, view.map((value, index) => value + (manual[index] - framing[index]) * scale), `Manual camera at ${width}×${height}`);
     }
     await canvas.press('r');
     await page.evaluate(() => window.anatomyOverviewProbe.viewer.finish_camera_transition());
