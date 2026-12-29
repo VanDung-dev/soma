@@ -30,7 +30,7 @@ export function ShortcutControls() {
     return <div key={action} className="settings-row shortcut-row">
     <span>{label}</span>
     <button type="button" className="settings-option shortcut-edit" data-shortcut={action} aria-pressed={recording === action}
-      aria-label={t("shortcuts.edit", { name: label, key: key ?? t("shortcuts.unassigned") })}
+      aria-label={recording === action ? t("shortcuts.recording") : t("shortcuts.edit", { name: label, key: key ?? t("shortcuts.unassigned") })}
       onClick={() => { setRecording(recording === action ? undefined : action); setStatus(undefined); }}
       onBlur={() => setRecording(current => current === action ? undefined : current)}
       onKeyDown={event => capture(event, action)}>
@@ -46,12 +46,11 @@ export function ShortcutControls() {
 
   return <>
     <div className="shortcut-toolbar">
-      <p>{t("shortcuts.instructions")}</p>
+      <p role="status">{t(`shortcuts.${status ?? "instructions"}`)}</p>
       <button type="button" className="settings-option" onClick={() => { editShortcut({ kind: "reset" }); setRecording(undefined); setStatus("reset"); }}>
         {t("shortcuts.resetAll")}
       </button>
     </div>
-    <p className="shortcut-status" role="status">{status ? t(`shortcuts.${status}`) : recording ? t("shortcuts.recording") : ""}</p>
     <div className="shortcut-list">
       <div className="settings-content shortcut-group">
         <h3>{t("shortcuts.app")}</h3>

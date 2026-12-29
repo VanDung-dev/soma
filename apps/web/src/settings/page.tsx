@@ -42,29 +42,10 @@ function LicenseRow({ label, path }: { label: string; path: string }) {
   </SettingsRow>;
 }
 
-function SettingsNumber({ id, value, min, max, unit, integer, description, onChange }: {
-  id: string; value: string; min: number; max: number; unit: string; integer?: boolean; description?: string;
-  onChange: (value: string) => void;
-}) {
+function FontSizeInput({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
-  const update = (input: string) => {
-    setDraft(input);
-    const normalized = input.replace(",", ".");
-    const number = Number(normalized);
-    if (normalized && Number.isFinite(number) && number >= min && number <= max && (!integer || Number.isInteger(number))) {
-      onChange(normalized);
-    }
-  };
-  const resetInvalid = () => {
-    const number = Number(draft.replace(",", "."));
-    if (!Number.isFinite(number) || number < min || number > max || (integer && !Number.isInteger(number))) setDraft(value);
-  };
-  return <div className="settings-number-control">
-    <input id={id} className="settings-number" type="text" inputMode={integer ? "numeric" : "decimal"} value={draft} aria-describedby={description}
-      onChange={event => update(event.currentTarget.value)} onBlur={resetInvalid} />
-    <span aria-hidden="true">{unit}</span>
-  </div>;
+  return <input id="settings-font-size" className="settings-number" type="text" inputMode="numeric" value={draft} aria-describedby="settings-font-size-range"
+    onChange={event => { setDraft(event.currentTarget.value); onChange(event.currentTarget.value); }} onBlur={() => setDraft(value)} />;
 }
 
 export function SettingsPage({ section = "interface", fontSize, updates }: {
@@ -102,15 +83,17 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
               options={[["vi", languageNames.vi, "vi"], ["en", languageNames.en, "en"]]} onChange={setLanguage} />
             <SettingsOptions id="settings-theme" labelId="settings-theme" label={t("settings.theme")} value={theme} buttons buttonClassName="theme-toggle"
               options={(["auto", "light", "dark"] as const).map(option => [option, t(`appearance.mode.${option}`)])} onChange={setTheme} />
-            <SettingsRow label={t("settings.fontSize")} htmlFor="settings-font-size" className="graphics-options-row settings-font-size-row">
-              <span className="settings-number-range" id="settings-font-size-range">{t("settings.fontSize.range")}</span>
-              <SettingsNumber id="settings-font-size" value={fontSize.fontSize} min={6} max={18} unit="pt" integer description="settings-font-size-range"
-                onChange={fontSize.setFontSize} />
+            <SettingsRow label={t("settings.fontSize")} htmlFor="settings-font-size" className="graphics-options-row">
+              <div className="settings-number-control">
+                <span id="settings-font-size-range">{t("settings.fontSize.range")}</span>
+                <FontSizeInput value={fontSize.fontSize} onChange={fontSize.setFontSize} />
+              </div>
             </SettingsRow>
             {fontSize.failed && <p className="shortcut-status" role="status">{t("settings.fontSize.error")}</p>}
           </>}
-          {section === "graphics" && <GraphicsControls id="settings-graphics" graphics={graphics} onChange={setGraphics} buttons />}
-          {section === "camera" && cameras && <SettingsRow label={t("handCamera.device.label")} htmlFor="settings-camera-device">
+          {section === "graphics" && <GraphicsControls id="settings-graphics" graphics={graphics} onChange={setGraphics} />}
+          {section === "camera" && cameras && <>
+            <SettingsRow label={t("handCamera.device.label")} htmlFor="settings-camera-device">
               <select id="settings-camera-device" className="settings-select" value={cameras.deviceId}
                   hidden={!hasCameraAccess} disabled={!hasCameraAccess}
                   onChange={event => cameras.setDeviceId(event.currentTarget.value)}>
@@ -122,14 +105,14 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
               {!hasCameraAccess && <button type="button" className="settings-option" data-camera-access disabled={cameras.requesting} onClick={cameras.requestAccess}>
                   {t(cameras.requesting ? "handCamera.device.requesting" : cameras.error ? "handCamera.device.retry" : "handCamera.device.allow")}
               </button>}
-          </SettingsRow>}
+            </SettingsRow>
+            {cameras.error && !cameras.requesting && <p className="shortcut-status" role="status">{t("handCamera.error.camera")}</p>}
+          </>}
           {section === "guide" && <div className="settings-guide-content">
-            <h3>{t("controls.guide.title")}</h3>
             <ControlsGuide />
           </div>}
           {section === "updates" && <UpdateControls updates={updates} />}
           {section === "licenses" && <div className="settings-guide-content">
-            <p>{t("settings.licenses.description")}</p>
             <h3>{t("settings.licenses.group.soma")}</h3>
             <LicenseRow label={t("settings.licenses.doc.license")} path="/licenses/LICENSE.txt" />
             <LicenseRow label={t("settings.licenses.doc.notice")} path="/licenses/NOTICE.txt" />

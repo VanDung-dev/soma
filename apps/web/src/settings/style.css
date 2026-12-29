@@ -12,22 +12,18 @@
 .settings-section.settings-content, .settings-section .settings-content { gap: var(--settings-row-gap); }
 .settings-section h2 { flex-shrink: 0; margin: 0; padding: 4px var(--panel-padding); color: var(--text); font: 600 18px/1.4 var(--font-ui); }
 .settings-scroll, .shortcut-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--settings-row-gap); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
-.settings-scroll { container: settings-content / inline-size; }
 .settings-section .settings-row { padding: 4px var(--panel-padding); flex-wrap: wrap; border-radius: var(--inner-radius); background: var(--settings-row-bg); }
 .settings-section :is(.settings-row > label, .graphics-options-label) { padding: 0; font-size: var(--settings-label-size); }
 .settings-section :is(.settings-option, .settings-select, .settings-number-control) { font-size: var(--settings-label-size); }
 .settings-section .graphics-options { margin-inline-start: auto; }
 .settings-section .settings-select { max-width: 100%; }
-.settings-font-size-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-.settings-font-size-row .settings-number-control { justify-self: end; }
-.settings-number-range { color: var(--muted); font-size: var(--settings-label-size); text-align: center; white-space: nowrap; }
-.settings-number-control { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.settings-number-control { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
 .settings-number { width: 48px; height: var(--settings-control-size); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--text); font: inherit; text-align: end; }
-.settings-guide-content { padding: 0 var(--panel-padding); font-size: 13px; line-height: 1.5; }
+.settings-guide-content { font-size: 13px; line-height: 1.5; }
+.settings-guide-content :is(h3, p) { padding-inline: var(--panel-padding); }
 .settings-guide-content > h3 { margin: 14px 0 10px; font-size: 15px; }
 .settings-guide-content > h3:first-child { margin-top: 0; }
 .settings-guide-content > p { margin: 0 0 8px; }
-.settings-section .guide-sections dl > div { background: var(--settings-row-bg); }
 .settings-guide-content > .settings-row + .settings-row { margin-top: var(--settings-row-gap); }
 .settings-document-link { display: inline-flex; align-items: center; text-decoration: none; }
 
@@ -41,23 +37,14 @@
   .settings-navigation { grid-template-columns: minmax(0, 1fr); }
 }
 
-@container settings-content (max-width: 300px) {
-  .settings-font-size-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
-  .settings-font-size-row > label { grid-column: 1 / -1; }
-  .settings-number-range { justify-self: start; }
-}
-
 .guide-sections { display: grid; gap: 12px; }
 .guide-sections h3 { margin: 0 0 8px; font-size: 14px; }
 .guide-sections dl { display: grid; gap: var(--settings-row-gap); margin: 0; }
-.guide-sections dl > div { padding: 6px 10px; border-radius: var(--inner-radius); background: var(--surface); }
-.guide-sections dt { font-weight: 650; }
-.guide-sections dd { margin: 0; color: var(--muted); }
+.guide-sections dd { margin: 0 0 0 auto; color: var(--muted); text-align: end; }
 .guide-hand-camera { border-top: 1px solid var(--line); padding-top: 12px; }
 .shortcut-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 0 var(--panel-padding); }
 .shortcut-toolbar p, .shortcut-status { margin: 0; color: var(--muted); font-size: 13px; }
 .shortcut-status { padding-inline: var(--panel-padding); }
-.shortcut-status:empty { display: none; }
 .shortcut-group { flex-shrink: 0; }
 .shortcut-group h3 { margin: 6px var(--panel-padding) 0; font-size: 14px; }
 .settings-section .shortcut-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }

@@ -229,7 +229,7 @@ export function UpdateControls({ updates }: {
         </div>
       </>}
       actions={[
-        { label: t("settings.updates.later"), onClick: closeCheckDialog },
+        { label: t(available ? "settings.updates.later" : "lessons.closeFileAlert"), onClick: closeCheckDialog },
         ...(!checking && settings?.supported && available ? [{
           label: t("settings.updates.install"), primary: true, onClick: () => {
             setShowCheckDialog(false);

@@ -28,7 +28,7 @@ export function useCameraDevices(active = true) {
       if (!mounted.current || version !== request.current) return;
       setDevices(previous => previous.length === next.length
         && previous.every((device, index) => device.deviceId === next[index]!.deviceId && device.label === next[index]!.label) ? previous : next);
-      setError(false);
+      if (next.some(device => device.label)) setError(false);
     } catch {
       if (mounted.current && version === request.current) setError(true);
     }
