@@ -56,4 +56,4 @@
   border: 1px solid var(--line); border-radius: var(--detail-radius);
   background: var(--surface); color: var(--text); font: inherit;
 }
-.model-tag-editor textarea:focus-visible { background: var(--selected-bg); }
+.model-tag-editor textarea:focus-visible { background: var(--control-hover); }

@@ -5,22 +5,28 @@
   --text: #292d2c;
   --page-bg: #f5f2ec;
   --surface: #fffdf8;
-  --panel-bg: #fbf9f2;
-  --panel-rgb: 251,249,242;
-  --line: #dfdcd4;
-  --line-strong: #d7d5cc;
-  --line-hover: #b9afa2;
+  --panel-bg: #f2ece1;
+  --panel-rgb: 242,236,225;
+  --line: #cec6b7;
+  --line-strong: #beb4a3;
+  --line-hover: #a2968a;
+  --workspace-line: #87947f;
   --accent: #9e4b48;
-  --accent-hover: #e7ddd2;
-  --control-hover: #eee8df;
-  --row-hover: #e7e2d8;
-  --selected-bg: #ece4da;
-  --focus-bg: #c4ab93;
-  --muted: #62675f;
+  --accent-hover: #f1e0d7;
+  --control-hover: #ebe3d4;
+  --row-hover: #e9e0d0;
+  --selected-bg: #f6dcd4;
+  --focus-bg: #7a5a45;
+  --focus-text: #fffdf8;
+  --muted: #5b6059;
   --muted-dark: #4b504b;
-  --muted-light: #656963;
-  --tree-line: #ccc6ba;
-  --status: #526259;
+  --muted-light: #5e6259;
+  --tree-line: #beb4a3;
+  --status: #3f5247;
+  --success: #22603a;
+  --success-bg: #cbe5d1;
+  --success-line: #6fa67f;
+  --danger-bg: #f3c6bd;
   --gradient-center: #d8ddd5;
   --gradient-middle: #cbd3c7;
   --gradient-edge: #bcc6b8;
@@ -30,7 +36,7 @@
   --scrollbar-thumb: color-mix(in srgb, var(--muted) 70%, transparent);
   --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 90%, transparent);
 }
-:root[data-theme="dark"] { color-scheme: dark; --text: #e6e8e5; --page-bg: #292b2a; --surface: #333634; --panel-bg: #2e312f; --panel-rgb: 46,49,47; --line: #4a504c; --line-strong: #5a625c; --line-hover: #807d75; --accent: #e5a195; --accent-hover: #4e3e39; --control-hover: #3e4440; --row-hover: #3a403c; --selected-bg: #4e3e39; --focus-bg: #74574d; --muted: #b5bab7; --muted-dark: #c8ccca; --muted-light: #a6ada9; --tree-line: #525b54; --status: #a8c0ae; --gradient-center: #202621; --gradient-middle: #1b211c; --gradient-edge: #161c18; --shadow-rgb: 16,22,18; --highlight: #4a524c; --highlight-rgb: 74,82,76; }
+:root[data-theme="dark"] { color-scheme: dark; --text: #e6e8e5; --page-bg: #292b2a; --surface: #3a3e3b; --panel-bg: #2e312f; --panel-rgb: 46,49,47; --line: #505651; --line-strong: #626a64; --line-hover: #807d75; --workspace-line: #505651; --accent: #eba89b; --accent-hover: #4e3e39; --control-hover: #454b46; --row-hover: #454b46; --selected-bg: #5c3b35; --focus-bg: #d9b8a0; --focus-text: #1f2321; --muted: #bbc0bd; --muted-dark: #c8ccca; --muted-light: #a9b0ac; --tree-line: #525b54; --status: #a8c0ae; --success: #9ad3aa; --success-bg: #244a33; --success-line: #5b9b71; --danger-bg: #6b3a35; --gradient-center: #202621; --gradient-middle: #1b211c; --gradient-edge: #161c18; --shadow-rgb: 16,22,18; --highlight: #4a524c; --highlight-rgb: 74,82,76; }
 * { box-sizing: border-box; }
 * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 @supports selector(::-webkit-scrollbar) {
@@ -56,8 +62,12 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 button:disabled { opacity: .45; cursor: default; }
 :focus { outline: none; }
-:root :is(input, textarea):focus-visible { background-color: var(--selected-bg); }
-:root :is(button, a, select, summary, input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible { background-color: var(--focus-bg); color: var(--text); }
+:root :is(input, textarea):focus-visible { background-color: var(--control-hover); }
+:root :is(button, a, select, summary, input:is([type="checkbox"], [type="radio"], [type="range"])):focus-visible {
+  --text: var(--focus-text); --muted: var(--focus-text); --muted-dark: var(--focus-text); --muted-light: var(--focus-text); --accent: var(--focus-text);
+  --surface: var(--focus-bg); --panel-bg: var(--focus-bg); --selected-bg: var(--focus-bg); --accent-hover: var(--focus-bg); --control-hover: var(--focus-bg); --row-hover: var(--focus-bg);
+  background-color: var(--focus-bg); color: var(--focus-text);
+}
 button { color: inherit; }
 .skip-link { position: fixed; top: -60px; left: 20px; padding: 12px; background: var(--surface); z-index: 10; }
 .skip-link:focus { top: 12px; }
@@ -72,6 +82,7 @@ button { color: inherit; }
 :root[data-theme="dark"] :is(.checkbox-icon, .radio-icon) { --selection-stroke: #fff; --selection-fill: color-mix(in srgb, var(--accent) 80%, black); }
 .checkbox-icon path:first-child, .radio-icon circle { stroke: var(--selection-stroke); stroke-width: 1.36; }
 .checkbox-icon path:nth-child(2) { stroke: var(--selection-stroke); }
+:is(.visibility-checkbox, .quiz-answer-control):has(input:focus-visible) :is(.checkbox-icon, .radio-icon) { --selection-stroke: var(--focus-text); }
 input:checked + :is(.checkbox-icon, .radio-icon) { color: var(--selection-fill); }
 input:checked + .checkbox-icon path:first-child { fill: currentColor; fill-opacity: 1 !important; }
 input:checked + .radio-icon circle { fill: currentColor; }

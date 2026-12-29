@@ -135,6 +135,7 @@ export function StudyLibrary({ documents, loading, saving, importing, error, tit
       {importing ? <><progress aria-label={t("study.importing")} />{t("study.importing")}</> : notice}
     </div>
     {loading ? <p role="status">{t("study.loading")}</p> : !matching.length ? <div className="study-library-empty" role="status">
+      {!documents.length && <span className="study-import-symbol" aria-hidden="true"><StudyImportIcon /></span>}
       <h3>{t(documents.length ? "study.noMatches" : "study.empty")}</h3>
       <p>{t(documents.length ? "study.searchHint" : "study.emptyHint")}</p>
       {terms.length > 0 && <button type="button" className="lesson-button" onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}

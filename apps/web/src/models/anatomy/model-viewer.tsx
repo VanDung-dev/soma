@@ -19,7 +19,7 @@ import { useViewerSession } from "../../shared/viewer/use-viewer-session";
 import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../../shared/viewer/viewer-status";
 import type { ViewerHold } from "../../shared/viewer/contracts";
 import { measureViewport } from "./layout";
-import { useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { desktopPanelQuery, useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
 import { cssZoom } from "../../shared/ui/css-zoom";
 import { SidebarToggle } from "../../shared/ui/workspace-layout";
 import { shortcutAction } from "../../shared/keyboard/shortcuts";
@@ -147,7 +147,9 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
         panel.ariaHidden = String(panel.inert);
       }
       const viewport = focusViewport();
-      if (!building && !error) runtime.current?.centerReader(readerExpanded && !informationPanel.current!.inert && !!informationPanel.current?.getClientRects().length, viewport);
+      const expanded = readerExpanded && !informationPanel.current!.inert && !!informationPanel.current?.getClientRects().length;
+      const besideCompactPanel = !window.matchMedia(desktopPanelQuery).matches && Math.abs(viewport[0] + viewport[2] / 2 - 0.5) > 0.01;
+      if (!building && !error) runtime.current?.centerReader(expanded || besideCompactPanel, viewport);
     };
     let frame = 0;
     const animateControls = () => {

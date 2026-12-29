@@ -139,7 +139,7 @@
 }
 .radiology-scan-tools .settings-switch-control:has(input:disabled) { opacity: .55; }
 .radiology-scan-tools .settings-row:has(input:disabled) > label { color: var(--muted); cursor: default; }
-.radiology-scan-tools .settings-row:has(input:focus-visible) { background-color: var(--focus-bg); }
+.radiology-scan-tools .settings-row:has(input:focus-visible) { background-color: var(--focus-bg); color: var(--focus-text); }
 
 @container radiology-scan-panel (max-width: 480px) {
   .radiology-technique-options .graphics-options-row { grid-template-columns: minmax(0, 1fr); }
@@ -150,7 +150,7 @@
   .radiology-technique-options .graphics-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 760px) and (orientation: portrait) {
   .radiology-workspace {
     --scan-panel-width: calc(100% - 2 * var(--panel-inset));
     --drawer-height-limit: max(0px, calc(100% - var(--panel-top) - var(--panel-inset) - var(--panel-gap) - min(40%, 310px)));

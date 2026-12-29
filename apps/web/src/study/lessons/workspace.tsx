@@ -56,9 +56,9 @@ export function StudyProjectWorkspace({
   }
 
   return <LessonScreen mode={mode}>
-    <LessonImageProvider key={mode} lesson={lesson} fileImages={fileImages}>
-      <LessonWorkspaceCatalog>{render}</LessonWorkspaceCatalog>
-    </LessonImageProvider>
+    <LessonWorkspaceCatalog>{catalog =>
+      <LessonImageProvider key={mode} lesson={lesson} fileImages={fileImages}>{render(catalog)}</LessonImageProvider>
+    }</LessonWorkspaceCatalog>
   </LessonScreen>;
 }
 

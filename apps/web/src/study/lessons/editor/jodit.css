@@ -1,4 +1,4 @@
-.lesson-rich-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 120px; }
+.lesson-rich-editor { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 :is(.jodit_theme_soma, .jodit-dialog_theme_soma) {
   --jd-color-background-default: var(--surface);
   --jd-color-background-light-gray: var(--panel-bg);
@@ -30,7 +30,7 @@
   --lesson-editor-border-width: 1px;
   --lesson-editor-inner-radius: max(0px, calc(var(--inner-radius) - var(--lesson-editor-border-width)));
   display: flex;
-  flex: 1;
+  flex: 1 0 200px;
   flex-direction: column;
   min-width: 0;
   border: var(--lesson-editor-border-width) solid var(--line-strong);
@@ -199,7 +199,7 @@
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
-.lesson-color-picker .jodit-color-picker__hex input:focus-visible { background-color: var(--selected-bg); }
+.lesson-color-picker .jodit-color-picker__hex input:focus-visible { background-color: var(--control-hover); }
 .lesson-color-picker .jodit-color-picker__native { display: flex; align-items: center; gap: 4px; }
 .lesson-color-picker .jodit-color-picker__native input { width: 24px; height: 24px; cursor: pointer; }
 body:has(.lesson-rich-editor) :is(.jodit, .jodit-dialog, .jodit-popup) :focus-visible { outline: none; box-shadow: none; }

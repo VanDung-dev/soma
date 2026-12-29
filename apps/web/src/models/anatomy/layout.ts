@@ -3,6 +3,8 @@ import { normalizeViewport } from "../../shared/viewer/layout";
 import { cssZoom } from "../../shared/ui/css-zoom";
 import { desktopPanelQuery } from "../../shared/ui/use-workspace-panels";
 
+const minimumModelWidth = 340;
+
 export function measureViewport(elements: {
   host: HTMLElement; frame: HTMLElement; menu: HTMLElement; catalog: HTMLElement; information: HTMLElement; hud: HTMLElement;
 }): Viewport {
@@ -10,9 +12,10 @@ export function measureViewport(elements: {
   const area = host.getBoundingClientRect();
   if (area.width <= 1 || area.height <= 1) return [0, 0, 1, 1];
   const zoom = cssZoom(), gap = 12 * zoom;
-  const desktop = window.matchMedia(desktopPanelQuery).matches;
-  const catalogArea = desktop ? catalog.getBoundingClientRect() : undefined;
-  const informationArea = desktop ? information.getBoundingClientRect() : undefined;
+  const panels = [catalog.getBoundingClientRect(), information.getBoundingClientRect()] as const;
+  const besidePanels = window.matchMedia(desktopPanelQuery).matches
+    || area.width - panels[0].width - panels[1].width >= minimumModelWidth * zoom;
+  const [catalogArea, informationArea] = besidePanels ? panels : [];
   const left = Math.min(area.width - 1, Math.max(gap, catalogArea?.width ? catalogArea.right - area.left + gap : gap));
   const rightEdge = informationArea?.width ? informationArea.left - area.left - gap : area.width - gap;
   const right = Math.max(left + 1, Math.min(area.width - gap, rightEdge));
