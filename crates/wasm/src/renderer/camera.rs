@@ -96,25 +96,6 @@ impl AnatomyViewer {
         Ok(())
     }
 
-    pub fn set_overview_window(&mut self, height: f32, x: f32, y: f32) -> Result<(), JsValue> {
-        let window = [height, x, y];
-        if height <= 0.0 || window.iter().any(|value| !value.is_finite()) {
-            return Err(js_error("Invalid overview window"));
-        }
-        self.overview_window = Some(window);
-        self.camera.update_overview_window(window);
-        for camera in [&mut self.explosion_camera, &mut self.uncentered_camera]
-            .into_iter()
-            .flatten()
-        {
-            camera.match_viewport(&self.camera);
-            camera.update_overview_window(window);
-        }
-        self.center_camera()?;
-        self.shadow_cached.set(false);
-        Ok(())
-    }
-
     pub fn rotate(&mut self, yaw: f32, pitch: f32) -> Result<(), JsValue> {
         self.cancel_camera_transition();
         self.stop_explosion_follow();
