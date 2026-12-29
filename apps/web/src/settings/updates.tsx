@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../shared/i18n";
 import { AlertCard } from "../shared/ui/alert-card";
 import { SettingsOptions, SettingsRow, SettingsSwitch } from "../shared/ui/controls";
@@ -8,7 +8,7 @@ type UpdatePreferences = { includePrerelease: boolean; checkOnStartup: boolean }
 type UpdateSettings = UpdatePreferences & { currentVersion: string; supported: boolean };
 type CheckResult = { status: "noRelease" | "current" } | { status: "ahead"; version: string }
   | { status: "available"; version: string; notes: string | null };
-type InstallActivity = "downloading" | "installing";
+type InstallStage = "downloading" | "ready" | "installing" | "failed";
 type UpdateError = "loadError" | "saveError" | "checkError";
 
 type ReleaseBlock = { type: "heading" | "paragraph"; text: string } | { type: "list"; items: string[] };
@@ -134,43 +134,53 @@ export function UpdateControls({ updates }: {
 }) {
   const { t } = useLanguage();
   const { settings, result, saving, error, load, check, setPreferences } = updates;
-  const [installActivity, setInstallActivity] = useState<InstallActivity>();
-  const [installFailed, setInstallFailed] = useState(false);
+  const [install, setInstall] = useState<InstallStage>();
   const [progress, setProgress] = useState<number>();
-  const [showCheckDialog, setShowCheckDialog] = useState(false);
+  const [showDialog, setShowDialog] = useState(false);
   const checkButton = useRef<HTMLButtonElement>(null);
-  const active = useRef(false);
-  const activity = installActivity ?? updates.activity ?? (saving ? "saving" : undefined);
+  const downloading = useRef(false);
+  const activity = updates.activity ?? (saving ? "saving" : undefined);
 
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => { active.current = false; };
+  useEffect(() => () => {
+    if (downloading.current) void invoke("cancel_update").catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (result?.status === "available" && updates.activity !== "checking") setShowCheckDialog(true);
+    if (result?.status === "available" && updates.activity !== "checking") setShowDialog(true);
   }, [result, updates.activity]);
 
-  async function install(version: string) {
-    setInstallFailed(false);
+  async function downloadUpdate(version: string) {
     setProgress(undefined);
-    setInstallActivity("downloading");
+    setInstall("downloading");
+    downloading.current = true;
     try {
-      const onProgress = new Channel<number>(setProgress);
-      await invoke("download_update", { version, onProgress });
-      if (!active.current) return;
-      setInstallActivity("installing");
-      await invoke("install_update", { version });
+      const ready = await invoke<boolean>("download_update", { version, onProgress: new Channel<number>(setProgress) });
+      if (ready) setInstall(stage => stage === "downloading" ? "ready" : stage);
     } catch {
-      setInstallFailed(true);
+      setInstall("failed");
     } finally {
-      setInstallActivity(undefined);
+      downloading.current = false;
     }
   }
 
-  function closeCheckDialog() {
-    setShowCheckDialog(false);
+  async function installUpdate(version: string) {
+    setInstall("installing");
+    try {
+      await invoke("install_update", { version });
+    } catch {
+      setInstall("failed");
+    }
+  }
+
+  function closeDialog() {
+    setInstall(undefined);
+    setShowDialog(false);
     requestAnimationFrame(() => checkButton.current?.focus({ preventScroll: true }));
+  }
+
+  async function cancelUpdate() {
+    await invoke("cancel_update").catch(() => {});
+    closeDialog();
   }
 
   const checking = updates.activity === "checking";
@@ -178,13 +188,12 @@ export function UpdateControls({ updates }: {
   const upToDate = !checking && error !== "checkError" && (result?.status === "current" || result?.status === "noRelease");
   const checkMessage = checking ? t("settings.updates.checking")
     : error === "checkError" ? t("settings.updates.checkError")
+    : install === "failed" ? t("settings.updates.installError")
     : result && "version" in result ? t(`settings.updates.${result.status}`, { version: result.version })
     : t("settings.updates.current");
+  const percent = install === "downloading" ? progress : 100;
   const releaseNotes = available?.notes?.trim();
-  const message = activity === "downloading" && progress !== undefined
-    ? t("settings.updates.progress", { progress })
-    : activity && !checking ? t(`settings.updates.${activity}`)
-    : installFailed ? t("settings.updates.installError")
+  const message = activity && !checking ? t(`settings.updates.${activity}`)
     : error && error !== "checkError" ? t(`settings.updates.${error}`) : "";
 
   return <>
@@ -195,19 +204,15 @@ export function UpdateControls({ updates }: {
       <SettingsOptions id="settings-update-channel" label={t("settings.updates.channel")} buttons
         value={settings.includePrerelease ? "preview" : "stable"} disabled={!!activity}
         options={[["stable", t("settings.updates.release")], ["preview", t("settings.updates.prerelease")]]}
-        onChange={channel => {
-          setInstallFailed(false);
-          void setPreferences({ includePrerelease: channel === "preview" });
-        }} />
+        onChange={channel => { void setPreferences({ includePrerelease: channel === "preview" }); }} />
       <SettingsSwitch id="settings-update-on-startup" label={t("settings.updates.onStartup")} checked={settings.checkOnStartup}
-        disabled={saving || !!installActivity} onChange={checkOnStartup => { void setPreferences({ checkOnStartup }); }} />
+        disabled={saving} onChange={checkOnStartup => { void setPreferences({ checkOnStartup }); }} />
       <SettingsRow label={t("settings.updates.check")} labelId="settings-update-check-label" className="graphics-options-row">
         <div className="graphics-options" role="group" aria-labelledby="settings-update-check-label">
           <button ref={checkButton} className="settings-option" type="button" aria-label={t("settings.updates.check")}
             aria-haspopup="dialog" aria-disabled={!!activity} onClick={() => {
               if (activity) return;
-              setInstallFailed(false);
-              setShowCheckDialog(true);
+              setShowDialog(true);
               void check();
             }}>
             {t("settings.updates.checkButton")}
@@ -219,23 +224,32 @@ export function UpdateControls({ updates }: {
       <button className="settings-option" type="button" onClick={() => { void load(); }}>{t("settings.updates.retry")}</button>
     </div>}
     {message && <div className="settings-guide-content"><p role="status">{message}</p></div>}
-    {showCheckDialog && <AlertCard title={t("settings.updates.check")} message={checkMessage} onCancel={closeCheckDialog}
-      variant={checking ? "pending" : upToDate ? "success" : "alert"}
-      details={!checking && available && <>
-        <div className="update-release-content">
+    {showDialog && (available && install && install !== "failed"
+      ? <AlertCard key="install" title={t("settings.updates.installTitle", { version: available.version })} message={t(`settings.updates.${install}`)}
+        variant={install === "ready" ? "success" : "pending"} onCancel={() => { if (install !== "installing") void cancelUpdate(); }}
+        details={<div className="update-progress">
+          <progress aria-label={t("settings.updates.downloading")} max={100} value={percent} />
+          <span aria-hidden="true">{percent !== undefined && `${percent}%`}</span>
+        </div>}
+        actions={install === "installing" ? [] : [
+          { label: t("lessons.cancel"), onClick: () => { void cancelUpdate(); } },
+          ...(install === "ready" ? [{
+            label: t("settings.updates.restart"), primary: true, onClick: () => { void installUpdate(available.version); },
+          }] : []),
+        ]} />
+      : <AlertCard key="check" title={t("settings.updates.check")} message={checkMessage} onCancel={closeDialog}
+        variant={checking ? "pending" : upToDate ? "success" : "alert"}
+        details={!checking && available && install !== "failed" && <div className="update-release-content">
           {releaseNotes
             ? <ReleaseNotes notes={releaseNotes} />
             : <p>{t("settings.updates.noReleaseNotes")}</p>}
-        </div>
-      </>}
-      actions={[
-        { label: t("settings.updates.later"), onClick: closeCheckDialog },
-        ...(!checking && settings?.supported && available ? [{
-          label: t("settings.updates.install"), primary: true, onClick: () => {
-            setShowCheckDialog(false);
-            void install(available.version);
-          },
-        }] : []),
-      ]} />}
+        </div>}
+        actions={[
+          { label: t(available ? "settings.updates.later" : "lessons.closeFileAlert"), onClick: closeDialog },
+          ...(!checking && settings?.supported && available ? [{
+            label: t(install === "failed" ? "settings.updates.retry" : "settings.updates.install"), primary: true,
+            onClick: () => { void downloadUpdate(available.version); },
+          }] : []),
+        ]} />)}
   </>;
 }

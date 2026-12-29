@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { readSetting, writeSetting } from "./storage";
@@ -12,15 +12,17 @@ export function useFontSize() {
   const pendingZoom = useRef(Promise.resolve());
   const zoom = Number(fontSize) / 10;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let stale = false;
     pendingZoom.current = pendingZoom.current.then(async () => {
       if (stale) return;
       if (isTauri()) await getCurrentWebview().setZoom(zoom);
       else {
         document.documentElement.style.zoom = String(zoom);
+        document.documentElement.style.setProperty("--css-zoom", String(zoom));
         document.documentElement.style.width = "";
         document.documentElement.style.setProperty("--scaled-viewport-height", `${100 / zoom}dvh`);
+        document.documentElement.style.setProperty("--scaled-viewport-width", `${100 / zoom}vw`);
       }
       document.documentElement.style.setProperty("--fixed-ui-zoom", String(1 / zoom));
       if (!stale) setFailed(false);

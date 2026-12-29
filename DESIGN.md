@@ -8,44 +8,56 @@ colors:
     text: "#292d2c"
     page-bg: "#f5f2ec"
     surface: "#fffdf8"
-    panel-bg: "#fbf9f2"
-    line: "#dfdcd4"
-    line-strong: "#d7d5cc"
-    line-hover: "#b9afa2"
-    accent-hover: "#e7ddd2"
-    control-hover: "#eee8df"
-    row-hover: "#e7e2d8"
-    selected-bg: "#ece4da"
-    focus-bg: "#c4ab93"
-    muted: "#62675f"
+    panel-bg: "#f2ece1"
+    line: "#cec6b7"
+    line-strong: "#beb4a3"
+    line-hover: "#a2968a"
+    workspace-line: "#87947f"
+    accent-hover: "#f1e0d7"
+    control-hover: "#ebe3d4"
+    row-hover: "#e9e0d0"
+    selected-bg: "#f6dcd4"
+    focus-bg: "#7a5a45"
+    focus-text: "#fffdf8"
+    muted: "#5b6059"
     muted-dark: "#4b504b"
-    muted-light: "#656963"
-    tree-line: "#ccc6ba"
-    status: "#526259"
+    muted-light: "#5e6259"
+    tree-line: "#beb4a3"
+    status: "#3f5247"
+    success: "#22603a"
+    success-bg: "#cbe5d1"
+    success-line: "#6fa67f"
+    danger-bg: "#f3c6bd"
     gradient-center: "#d8ddd5"
     gradient-middle: "#cbd3c7"
     gradient-edge: "#bcc6b8"
     shadow: "rgb(39, 52, 45)"
     highlight: "#fff"
   dark:
-    primary: "#e5a195"
+    primary: "#eba89b"
     text: "#e6e8e5"
     page-bg: "#292b2a"
-    surface: "#333634"
+    surface: "#3a3e3b"
     panel-bg: "#2e312f"
-    line: "#4a504c"
-    line-strong: "#5a625c"
+    line: "#505651"
+    line-strong: "#626a64"
     line-hover: "#807d75"
+    workspace-line: "#505651"
     accent-hover: "#4e3e39"
-    control-hover: "#3e4440"
-    row-hover: "#3a403c"
-    selected-bg: "#4e3e39"
-    focus-bg: "#74574d"
-    muted: "#b5bab7"
+    control-hover: "#454b46"
+    row-hover: "#454b46"
+    selected-bg: "#5c3b35"
+    focus-bg: "#d9b8a0"
+    focus-text: "#1f2321"
+    muted: "#bbc0bd"
     muted-dark: "#c8ccca"
-    muted-light: "#a6ada9"
+    muted-light: "#a9b0ac"
     tree-line: "#525b54"
     status: "#a8c0ae"
+    success: "#9ad3aa"
+    success-bg: "#244a33"
+    success-line: "#5b9b71"
+    danger-bg: "#6b3a35"
     gradient-center: "#202621"
     gradient-middle: "#1b211c"
     gradient-edge: "#161c18"
@@ -173,17 +185,17 @@ This document describes the current shared web and Tauri UI at its default scale
 
 ## Colors
 
-`page-bg` is the app shell, `panel-bg` frames a panel or card, and `surface` is used for inset reading surfaces and many controls. `primary` maps to CSS `--accent`. The red accent marks selected items, links, and important controls. `selected-bg`, `control-hover`, and `row-hover` provide separate background roles. `focus-bg` marks keyboard focus on buttons, links, and selection controls; text fields use `selected-bg`. The `line` tokens distinguish resting, stronger, and hover borders. `status` is used for quiet status text. Camera readiness, errors, and destructive actions have local semantic colors.
+`page-bg` is the app shell, `panel-bg` frames a panel or card, and `surface` is used for inset reading surfaces and many controls. `primary` maps to CSS `--accent`. The red accent marks selected items, links, and important controls. `selected-bg` is a rose tint, while `control-hover` and `row-hover` are neutral, so selection and hover differ by hue as well as by the accent text and border. `focus-bg` with `focus-text` marks keyboard focus on buttons, links, and selection controls, and the focused control remaps its nested text and surface tokens to that pair; text fields use `control-hover`, which keeps a focused field from reading as an error. The `line` tokens distinguish resting, stronger, and hover borders on panels and surfaces. Dividers drawn directly on the workspace gradient use `workspace-line`, because the panel line tokens match the light gradient too closely to be seen. `status` is used for quiet status text. `success`, `success-bg`, and `success-line` mark correct answers, saved and read states, and camera readiness. `danger-bg` marks incorrect answers.
 
 System theme is the default. Settings can select light or dark explicitly, and the effective mode sets `data-theme` on the document root. Within the shared module frame, Anatomy, the lesson workspace, and Settings use `--workspace-bg`, an ellipse centered at `48% 35%`, with the center, middle, and edge tokens at `0%`, `60%`, and `100%`. [Shared colors and background](apps/web/src/style.css) · [Module frame](apps/web/src/pages/module-layout.tsx) · [Settings background](apps/web/src/settings/style.css) · [Theme selection](apps/web/src/shared/preferences/theme.tsx)
 
-The current navigation selection uses `primary` text on `selected-bg`. The token pair measures `4.69:1` in light mode and `4.76:1` in dark mode, above `4.5:1` for normal text. Keyboard focus uses `text` on `focus-bg`, which measures `2.08:1` in light mode and `2.01:1` in dark mode against `panel-bg`. [Module navigation](apps/web/src/pages.css) · [Settings navigation](apps/web/src/settings/style.css)
+The current navigation selection uses `primary` text on `selected-bg`. The token pair measures `4.53:1` in light mode and `4.97:1` in dark mode, above `4.5:1` for normal text. Keyboard focus uses `focus-text` on `focus-bg`, which measures `6.12:1` in light mode and `8.57:1` in dark mode. `focus-bg` measures `5.29:1` in light mode and `7.09:1` in dark mode against `panel-bg`. [Module navigation](apps/web/src/pages.css) · [Settings navigation](apps/web/src/settings/style.css)
 
 ## Typography
 
 The interface uses `Lato, sans-serif`. The bundled Lato faces are 400 and 700. Selectors also request intermediate weights such as 600 and 650, which resolve against the available faces.
 
-Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px` tracking, then `26px` in the compact layout. The lesson library and Settings titles use `600 clamp(28px, 3vw, 40px)/1.15`. The anatomy description uses `14px/1.8`. The FPS readout and catalog count use tabular numerals. Settings applies the font size preference as UI zoom, with `10` as the default setting and compensation for the fixed shell chrome. [Font declarations](apps/web/src/fonts.css) · [UI zoom](apps/web/src/shared/preferences/font-size.ts)
+Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px` tracking, then `26px` in the compact layout. The lesson library and Settings titles use `600 clamp(28px, 3vw, 40px)/1.15`. The anatomy description uses `14px/1.8`. The FPS readout and catalog count use tabular numerals. Settings applies the font size preference as UI zoom, with `10` as the default setting and compensation for the fixed shell chrome. Text and controls keep that size at every window size. Pixel sizes in this document are at the default setting. [Font declarations](apps/web/src/fonts.css) · [UI zoom](apps/web/src/shared/preferences/font-size.ts)
 
 ## Layout
 
@@ -191,7 +203,7 @@ Home's heading uses `clamp(28px, 3.5vw, 42px)` with `1.2` line height and `-.8px
 | --- | --- |
 | App shell | The navigation header is at least `40px` tall. The content fills the remaining viewport. The shell uses `6px` side and bottom insets at default zoom, with platform-specific space for native window controls. |
 | Home | A centered area up to `1200px` holds three module cards with `16px` gaps. At viewport widths up to `700px` or heights up to `620px`, the cards become a single column of compact rows with `8px` gaps. |
-| Anatomy | The canvas fills the workspace. The catalog opens from the left, and structure information opens from the right. At `1141px` and up, each panel uses about `23.44%` of the workspace width. Below that threshold, panel widths are capped to fit and closed panels are hidden. |
+| Anatomy | The canvas fills the workspace. The catalog opens from the left, and structure information opens from the right. At `1141px` and up, each panel uses about `23.44%` of the workspace width. Below that threshold, panel widths are capped to fit and closed panels are hidden. The model and its controls move beside an open panel while at least `340px` remains, and stay centered behind it otherwise. |
 | Shared workspace menu | Anatomy uses an overlay menu. An inline variant is available for Lessons. At `600px` and below the title shrinks and inline actions can wrap to a second row. The model space sets its own `10px` inset. |
 | Study library | The content is capped at `1200px`. The header pairs lesson and quiz creation actions with one import zone. Shared search combines with All, Lessons and Quiz filters. The card grid uses a `320px` minimum track when space allows and cards cap at `390px`. The header stacks and search fills its row at a container width of `700px` and below. |
 | Settings | The section list and content use a one to three column ratio. At a container width of `610px` and below, navigation moves above the content and uses two columns. At `172px` and below, navigation uses one column. |
@@ -220,7 +232,7 @@ The switch thumb moves in `150ms`. Anatomy side panels use `240ms` slide and opa
 
 ## Voice & Content Strategy
 
-Vietnamese is the default language. English is selectable in Settings. Shared interface text comes from message keys, and the document language follows the preference. Use the existing module names and action vocabulary, such as Anatomy and Lessons or Giải phẫu and Bài học. Home describes the concrete tasks of exploring a 3D model and creating lessons. The lesson library has localized search, creation, import, and empty states. Treat anatomy descriptions as educational reference content. [UI messages](content/ui-translations.json) · [Language provider](apps/web/src/shared/i18n.tsx)
+Vietnamese is the default language. English is selectable in Settings. Shared interface text comes from message keys, and the document language follows the preference. Use the existing module names and action vocabulary, such as Anatomy and Lessons or Giải phẫu and Bài học. Home describes the concrete tasks of exploring a 3D model and creating lessons. The lesson library has localized search, creation, import, and empty states. Its create button is filled with the accent, and the empty state sits in a centered panel. Treat anatomy descriptions as educational reference content. [UI messages](content/ui-translations.json) · [Language provider](apps/web/src/shared/i18n.tsx)
 
 ## Components
 

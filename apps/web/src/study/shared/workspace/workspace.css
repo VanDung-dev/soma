@@ -163,8 +163,7 @@
 @starting-style { .lesson-scene-region { opacity: 0; } }
 .lesson-writing-language { flex-shrink: 0; margin: 0; text-align: center; color: var(--muted); font-size: 12px; }
 .lesson-writing-language strong { color: var(--accent); }
-.lesson-button[data-saved="true"] { color: #1b5e20 !important; background: #a5d6a7 !important; border-color: #66bb6a !important; cursor: default; }
-:root[data-theme="dark"] .lesson-button[data-saved="true"] { color: #e8f5e9 !important; background: #1b5e20 !important; border-color: #4caf50 !important; }
+.lesson-button[data-saved="true"] { color: var(--success) !important; background: var(--success-bg) !important; border-color: var(--success-line) !important; cursor: default; }
 .lesson-outline-item > .lesson-outline-row { flex: 1; min-width: 0; }
 .lesson-model[hidden] { display: none; }
 .lesson-languages { display: flex; align-items: center; gap: 4px; }
@@ -182,8 +181,7 @@
 .lesson-reader-outline .lesson-outline-label { grid-column: 2; }
 .lesson-reader-outline .lesson-outline-details { display: flex; }
 .lesson-outline-status { grid-column: 1; justify-self: center; width: 10px; height: 10px; border: 1px solid var(--muted); border-radius: 50%; }
-.lesson-outline-status[data-read] { color: #2e7d32; border-color: currentColor; background: currentColor; }
-:root[data-theme="dark"] .lesson-outline-status[data-read] { color: #81c784; }
+.lesson-outline-status[data-read] { color: var(--success); border-color: currentColor; background: currentColor; }
 :is(.lesson-outline-panel)[data-expanded="false"] {
   & .catalog-tree { padding-inline: 3px; scrollbar-width: thin; }
   & :is(.lesson-outline-row) {
@@ -194,13 +192,13 @@
   & .study-outline-details-icon { display: grid; }
 }
 :is(.lesson-author-outline)[data-expanded="false"] {
-  & .catalog-tree { display: flex; flex-direction: column; overflow: hidden; }
+  & .catalog-tree { display: flex; flex-direction: column; }
   & :is(.lesson-outline-details) { flex-shrink: 0; }
   & :is(.lesson-outline-section-heading) {
     flex-shrink: 0; justify-content: center; padding-inline: 0;
   }
   & :is(.lesson-outline-list) {
-    min-height: 0; align-content: start; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    min-height: 48px; align-content: start; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   }
 }
 .study-outline-details-icon { display: none; place-items: center; width: 16px; height: 16px; border: 1px solid currentColor; border-radius: 50%; font: 700 12px/1 var(--font-ui); }

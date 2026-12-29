@@ -44,6 +44,7 @@ export async function checkLessonScenes(page) {
   await openSettings();
   await settings.getByRole('button', { name: 'Sao chép cảnh mục trước', exact: true }).click();
   await slider.and(settings.locator('input:enabled')).waitFor();
+  await settings.locator('.explode-control output').filter({ hasText: '30%' }).waitFor();
   assert.equal(await slider.inputValue(), '30', 'Copying the previous scene keeps its authored explosion');
   await applySettings();
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();
@@ -70,7 +71,7 @@ export async function checkLessonScenes(page) {
   assert.equal(await slider.inputValue(), '30');
   await settings.getByRole('button', { name: 'Về cảnh của mục', exact: true }).click();
   await applySettings();
-  await saveLessonDraft(page);
+  await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
   const restored = (await saved()).steps[0].view;
   for (const key of ['yaw', 'pitch', 'distance']) assert(Math.abs(restored.camera[key] - first.view.camera[key]) < 1e-4);
 

@@ -8,13 +8,21 @@ use reqwest::{Client, Url};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
+    future::{Future, poll_fn},
+    pin::pin,
     sync::{
-        Arc,
+        Arc, Mutex as StdMutex,
         atomic::{AtomicBool, Ordering},
     },
+    task::Poll,
     time::Duration,
 };
-use tauri::{AppHandle, State, async_runtime::Mutex, ipc::Channel, utils::config::Config};
+use tauri::{
+    AppHandle, State,
+    async_runtime::{Mutex, Receiver, Sender, channel},
+    ipc::Channel,
+    utils::config::Config,
+};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const REPOSITORY: &str = "VanDung-dev/soma";
@@ -28,6 +36,7 @@ struct PendingUpdate {
 #[derive(Default)]
 pub struct UpdateState {
     pending: Mutex<Option<PendingUpdate>>,
+    download: StdMutex<Option<Sender<()>>>,
     startup_checked: AtomicBool,
 }
 
@@ -35,6 +44,21 @@ impl UpdateState {
     fn should_check_on_startup(&self, enabled: bool) -> bool {
         !self.startup_checked.swap(true, Ordering::Relaxed) && enabled
     }
+}
+
+async fn unless_cancelled<T>(
+    work: impl Future<Output = T>,
+    mut cancelled: Receiver<()>,
+) -> Option<T> {
+    let mut work = pin!(work);
+    poll_fn(|context| {
+        if cancelled.poll_recv(context).is_ready() {
+            Poll::Ready(None)
+        } else {
+            work.as_mut().poll(context).map(Some)
+        }
+    })
+    .await
 }
 
 #[derive(Serialize)]
@@ -212,7 +236,7 @@ pub async fn download_update(
     state: State<'_, UpdateState>,
     version: String,
     on_progress: Channel<u8>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     let mut pending = state
         .pending
         .try_lock()
@@ -222,28 +246,44 @@ pub async fn download_update(
         .filter(|pending| pending.update.version == version)
         .ok_or("Check for updates again")?;
     if pending.bytes.is_some() {
-        return Ok(());
+        return Ok(true);
     }
+    let (cancel, cancelled) = channel(1);
+    *state.download.lock().map_err(|error| error.to_string())? = Some(cancel);
     let mut received = 0;
     let mut last_percent = 0;
-    let bytes = pending
-        .update
-        .download(
-            |chunk_size, total| {
-                received += chunk_size as u64;
-                if let Some(total) = total.filter(|total| *total > 0) {
-                    let percent = (received.saturating_mul(100) / total).min(100) as u8;
-                    if percent != last_percent {
-                        last_percent = percent;
-                        let _ = on_progress.send(percent);
-                    }
+    let download = pending.update.download(
+        |chunk_size, total| {
+            received += chunk_size as u64;
+            if let Some(total) = total.filter(|total| *total > 0) {
+                let percent = (received.saturating_mul(100) / total).min(100) as u8;
+                if percent != last_percent {
+                    last_percent = percent;
+                    let _ = on_progress.send(percent);
                 }
-            },
-            || {},
-        )
-        .await
-        .map_err(|error| error.to_string())?;
-    pending.bytes = Some(Arc::new(bytes));
+            }
+        },
+        || {},
+    );
+    let Some(bytes) = unless_cancelled(download, cancelled).await else {
+        return Ok(false);
+    };
+    pending.bytes = Some(Arc::new(bytes.map_err(|error| error.to_string())?));
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn cancel_update(state: State<'_, UpdateState>) -> Result<(), String> {
+    drop(
+        state
+            .download
+            .lock()
+            .map_err(|error| error.to_string())?
+            .take(),
+    );
+    if let Some(pending) = state.pending.lock().await.as_mut() {
+        pending.bytes = None;
+    }
     Ok(())
 }
 
@@ -272,9 +312,26 @@ pub async fn install_update(
 
 #[cfg(test)]
 mod tests {
-    use super::{UpdateState, supported};
+    use super::{UpdateState, supported, unless_cancelled};
     use serde_json::json;
-    use tauri::utils::config::Config;
+    use std::future::{pending, ready};
+    use tauri::{
+        async_runtime::{block_on, channel},
+        utils::config::Config,
+    };
+
+    #[test]
+    fn dropping_the_cancel_handle_stops_a_download() {
+        block_on(async {
+            let (cancel, cancelled) = channel(1);
+            assert_eq!(unless_cancelled(ready(7), cancelled).await, Some(7));
+            drop(cancel);
+
+            let (cancel, cancelled) = channel(1);
+            drop(cancel);
+            assert_eq!(unless_cancelled(pending::<u8>(), cancelled).await, None);
+        });
+    }
 
     #[test]
     fn startup_check_runs_at_most_once_per_launch_if_enabled() {

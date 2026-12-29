@@ -35,7 +35,7 @@ try {
     ['browser/catalog/sidebar.browser.mjs', 'checkSidebar'],
     ['browser/catalog/sidebar.browser.mjs', 'checkSidebarMotion'],
     ['browser/catalog/structure-tree.browser.mjs', 'checkStructureTree'], ['browser/catalog/search.browser.mjs', 'checkStructureSearch'],
-    ['browser/viewer/viewer-runtime.browser.mjs', 'checkViewerRuntime'], ['browser/viewer/assembly.browser.mjs', 'checkRestoration'], ['browser/viewer/controls.browser.mjs', 'checkControls'],
+    ['browser/viewer/viewport.browser.mjs', 'checkViewportRoundTrip'], ['browser/viewer/viewer-runtime.browser.mjs', 'checkViewerRuntime'], ['browser/viewer/assembly.browser.mjs', 'checkRestoration'], ['browser/viewer/controls.browser.mjs', 'checkControls'],
     ['browser/camera/camera-devices.browser.mjs', 'checkCameraDevices'], ['browser/camera/hand-input.browser.mjs', 'checkHandInput']]) {
     const result = await page.evaluate(async ({ file, name }) => {
       let timeout;
@@ -69,7 +69,7 @@ try {
   }
   assert.deepEqual(errors, [], 'Blocked storage must not break startup or preference controls');
   await blocked.close();
-  console.log('Browser checks passed: 25');
+  console.log('Browser checks passed: 26');
 } finally {
   await browser?.close();
   await server.close();

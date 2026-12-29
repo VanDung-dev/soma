@@ -37,7 +37,7 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
   const cameraChanged = useEffectEvent(() => authoring?.onCameraChange?.());
   const sessionKey = editing ? "" : modelKey;
   const { graphics, fps, orientation, runtime, session, state, connect, disconnect } = useViewerSession(catalog, sessionKey);
-  const sceneScope = useMemo(() => ({ sectionId, scene, session }), [sectionId, scene, session]);
+  const sceneScope = useMemo(() => ({ sectionId, ids, view, session }), [sectionId, ids, view, session]);
   const [failedScene, setFailedScene] = useState<typeof sceneScope>();
   const sceneFailed = failedScene === sceneScope;
   const canApplyScene = !state.building && !state.error;
@@ -85,7 +85,6 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
       },
       canSeparate: () => false,
       canSelect,
-      preserveCameraOnResize: true,
       animateInitialReconstruction: false,
       background: true,
     });

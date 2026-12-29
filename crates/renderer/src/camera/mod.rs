@@ -35,11 +35,43 @@ impl Camera {
     }
 
     pub fn resize_preserving_pose(&mut self, width: u32, height: u32) {
-        self.aspect = width.max(1) as f32 / height.max(1) as f32;
+        self.set_aspect(width.max(1) as f32 / height.max(1) as f32);
+    }
+
+    pub fn set_viewport(&mut self, width: u32, height: u32, frame: [f32; 4]) -> Result<(), String> {
+        let pose = self.pose();
+        self.reframe(frame)?;
+        self.resize_preserving_pose(width, height);
+        self.align_viewport();
+        self.apply_pose(&pose)
+    }
+
+    pub fn set_viewport_following_model(
+        &mut self,
+        width: u32,
+        height: u32,
+        frame: [f32; 4],
+    ) -> Result<(), String> {
+        let pan =
+            Vec3::new(self.pan_offset.x * self.aspect, self.pan_offset.y, 0.0) / self.frame_scale();
+        self.set_viewport(width, height, frame)?;
+        self.pan_offset = pan * self.frame_scale() / Vec3::new(self.aspect, 1.0, 1.0);
+        Ok(())
     }
 
     pub fn match_viewport(&mut self, other: &Self) {
-        self.aspect = other.aspect;
+        self.set_aspect(other.aspect);
+    }
+
+    fn set_aspect(&mut self, aspect: f32) {
+        // Model scale follows the viewport height, so the horizontal pan must too.
+        self.pan_offset.x *= self.aspect / aspect;
+        self.aspect = aspect;
+    }
+
+    fn frame_scale(&self) -> f32 {
+        let [_, _, width, height] = self.frame.unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        height.min(width * self.aspect)
     }
 
     pub fn match_orientation(&mut self, other: &Self) {
@@ -57,7 +89,7 @@ impl Camera {
             target: self.target,
             yaw: self.yaw.rem_euclid(std::f32::consts::TAU),
             pitch: self.pitch,
-            distance: self.distance * height.min(width * self.aspect),
+            distance: self.distance * self.frame_scale(),
             pan: [self.pan_offset.x / width, self.pan_offset.y / height],
         }
     }
@@ -68,7 +100,7 @@ impl Camera {
         self.target = pose.target;
         self.yaw = pose.yaw;
         self.pitch = pose.pitch;
-        self.distance = pose.distance / height.min(width * self.aspect);
+        self.distance = pose.distance / self.frame_scale();
         self.pan_offset = Vec3::new(pose.pan[0] * width, pose.pan[1] * height, 0.0);
         self.radius = self.radius.max(self.distance / 4.0);
         Ok(())

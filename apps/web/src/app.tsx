@@ -201,9 +201,10 @@ function AppRoute() {
     event.preventDefault();
     if (settings && link.classList.contains("module-settings")) { closeSettings(); return; }
     const navLink = event.currentTarget.querySelector<HTMLAnchorElement>(`.module-nav a[href="/${nextPage}"]`);
+    const focusVisible = event.currentTarget.dataset.focusSource === "keyboard";
     afterLessonExit(guard, () => {
       goTo(url.pathname, settingsSectionAt(url.hash));
-      navLink?.focus({ preventScroll: true });
+      navLink?.focus({ preventScroll: true, focusVisible });
     });
   };
   return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PackContext value={pack}>

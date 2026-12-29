@@ -21,8 +21,72 @@ impl AnatomyViewer {
         self.resize_render_targets(width, height, self.shadow_quality)?;
         self.cancel_camera_transition();
         self.camera.resize_preserving_pose(width, height);
-        self.relayout_explosion()?;
         self.center_camera()?;
+        Ok(())
+    }
+
+    pub fn set_viewport(
+        &mut self,
+        width: u32,
+        height: u32,
+        frame: JsValue,
+        overview_window: Option<JsValue>,
+        fit: bool,
+    ) -> Result<(), JsValue> {
+        let frame: [f32; 4] = read(frame)?;
+        let overview_window: Option<[f32; 3]> = overview_window.map(read).transpose()?;
+        if let Some([scale, x, y]) = overview_window
+            && !(scale > 0.0 && scale.is_finite() && x.is_finite() && y.is_finite())
+        {
+            return Err(js_error("Invalid overview window"));
+        }
+        if (self.canvas.width(), self.canvas.height()) != (width, height) {
+            self.resize_render_targets(width, height, self.shadow_quality)?;
+        }
+        self.layout_frame = frame;
+        self.overview_window = overview_window.or(self.overview_window);
+        // A running transition continues towards its goal in the new viewport.
+        let mut displayed = self
+            .camera_transition
+            .take()
+            .map(|(goal, now)| (std::mem::replace(&mut self.camera, goal), now));
+        for camera in [
+            Some(&mut self.camera),
+            displayed.as_mut().map(|(camera, _)| camera),
+            self.explosion_camera.as_mut(),
+            self.uncentered_camera.as_mut(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if self.axial.is_some() {
+                camera.set_viewport_following_model(width, height, frame)
+            } else if self.background_camera.is_some() {
+                camera.set_viewport(width, height, frame)
+            } else {
+                camera.resize_preserving_pose(width, height);
+                camera.reframe(frame)
+            }
+            .map_err(js_error)?;
+            if let Some(window) = overview_window {
+                camera.update_overview_window(window);
+            }
+        }
+        if self.exploding {
+            self.camera.align_viewport();
+            if let Some((camera, _)) = &mut displayed {
+                camera.align_viewport();
+            }
+        }
+        self.center_camera()?;
+        if let Some((displayed, now)) = displayed {
+            let goal = std::mem::replace(&mut self.camera, displayed);
+            self.camera_transition = Some((goal, now));
+        }
+        self.shadow_cached.set(false);
+        if fit {
+            self.fit_scene_frame()?;
+        }
         Ok(())
     }
 
@@ -220,9 +284,7 @@ impl AnatomyViewer {
             if let Some(camera) = self.axial_cut_camera()? {
                 self.camera = camera;
             } else if self.exploding && self.explosion.amount() > 0.0 {
-                let aspect = self.camera.aspect() * self.layout_frame[2] / self.layout_frame[3];
-                self.explosion
-                    .layout_revealed(&self.scene, aspect, &self.reconstruction);
+                self.relayout_explosion()?;
                 self.explosion.finish();
                 self.camera = self
                     .explosion

@@ -3,6 +3,7 @@ import { getWasm } from "../core";
 import type { AnatomyViewer } from "../../wasm/wasm";
 import type { AxialCommand, AxialSettings, AxialSnapshot, CameraCommand, PreparedGeometry, SceneView, StudyViewer, ViewerHold, ViewerState, ViewerStatus, Viewport, VisibilityUpdate } from "./contracts";
 import { bindViewerInput, type DragEnd } from "./input";
+import { cssZoom } from "../ui/css-zoom";
 import { loadModels } from "./models/loader";
 import { defaultGraphics, qualityLevels, renderScales } from "./graphics";
 import type { GraphicsSettings } from "./graphics";
@@ -50,7 +51,6 @@ export class ViewerRuntime implements StudyViewer {
     allowSeparation?: boolean;
     canSeparate?: () => boolean;
     canSelect?: () => boolean;
-    preserveCameraOnResize?: boolean;
     animateInitialReconstruction?: boolean;
     background?: boolean;
     axial?: { canvas: HTMLCanvasElement; sourceIds: string[]; settings: AxialSettings };
@@ -82,8 +82,9 @@ export class ViewerRuntime implements StudyViewer {
       hide: options.onHide,
       onBox: rect => {
         this.selectionBox.hidden = !rect;
+        const zoom = cssZoom();
         if (rect) Object.assign(this.selectionBox.style, {
-          left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`,
+          left: `${rect.x / zoom}px`, top: `${rect.y / zoom}px`, width: `${rect.width / zoom}px`, height: `${rect.height / zoom}px`,
         });
       },
       onSnap: id => this.updateSnapTarget(id),
@@ -389,21 +390,15 @@ export class ViewerRuntime implements StudyViewer {
     this.resizePending = false;
     const { left, top, width, height } = this.host.getBoundingClientRect();
     if (width > 0 && height > 0) {
-      const pose = this.options.preserveCameraOnResize && !this.loading && !this.autoFitScene
-        ? this.viewer!.camera_pose() : undefined;
-      const [renderWidth, renderHeight] = this.renderSize(width, height);
-      if (this.canvas.width !== renderWidth || this.canvas.height !== renderHeight) this.viewer!.resize(renderWidth, renderHeight);
-      this.viewer!.reframe(...this.options.viewport());
+      let overviewWindow: [height: number, x: number, y: number] | undefined;
       if (this.options.overviewBounds) {
         const [clearTop, clearBottom] = this.options.overviewBounds();
         const from = Math.max(window.innerHeight * .125, clearTop);
         const to = Math.max(from + 1, Math.min(window.innerHeight * .875, clearBottom));
-        this.viewer!.set_overview_window((to - from) / .75 / height,
-          (window.innerWidth - 2 * left) / width - 1, 1 - (from + to - 2 * top) / height);
+        overviewWindow = [(to - from) / .75 / height,
+          (window.innerWidth - 2 * left) / width - 1, 1 - (from + to - 2 * top) / height];
       }
-      if (this.autoFitScene) this.viewer!.fit_scene_frame();
-      else if (this.options.viewportElement) this.viewer!.align_viewport();
-      if (pose) this.viewer!.set_camera_pose(pose);
+      this.viewer!.set_viewport(...this.renderSize(width, height), this.options.viewport(), overviewWindow, this.autoFitScene);
     }
   }
 

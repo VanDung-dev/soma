@@ -272,6 +272,39 @@ fn thirty_percent_separates_all_nine_layers_and_fits_the_panel_space() {
 }
 
 #[test]
+fn wider_windows_keep_the_separated_overview_size() {
+    let scene = scene();
+    let mut explosion = Explosion::new(&scene, groups()).unwrap();
+    explosion.set(1.0, 0.0).unwrap();
+    explosion.layout_revealed(&scene, 1.29, &Reconstruction::default());
+    explosion.finish();
+    let position = |aspect: f32, frame: [f32; 4]| {
+        let camera = explosion
+            .overview_camera_revealed(&scene, aspect, frame, &Reconstruction::default())
+            .unwrap();
+        let project = camera.screen_projection();
+        [0, 2, 3].map(|part| {
+            let [x, y] =
+                project(scene.parts[part].bounds.center() + explosion.offset(part)).unwrap();
+            Vec3::new(
+                (x - frame[0] - frame[2] * 0.5) * aspect / frame[3],
+                (y - frame[1] - frame[3] * 0.5) / frame[3],
+                0.0,
+            )
+        })
+    };
+    let small = position(1.6, [0.25, 0.15, 0.53, 0.7]);
+    for (aspect, frame) in [
+        (1919.0 / 1049.0, [0.25, 0.15, 0.55, 0.7]),
+        (2.4, [0.1, 0.15, 0.8, 0.7]),
+    ] {
+        for (now, before) in position(aspect, frame).into_iter().zip(small) {
+            assert!(now.abs_diff_eq(before, 1e-4), "{now:?} {before:?}");
+        }
+    }
+}
+
+#[test]
 fn stages_preserve_systems_then_expand_before_arranging() {
     let scene = scene();
     let mut explosion = Explosion::new(&scene, groups()).unwrap();

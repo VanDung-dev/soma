@@ -69,6 +69,7 @@ export async function checkLessonPlayerExit(page) {
     assert.deepEqual(errors, []);
     assert.equal(dialogs.length, 0);
 
+    await page.goto('/study');
     const id = await createLesson(page);
     const editPath = new URL(page.url()).pathname;
     const titleField = page.getByRole('textbox', { name: 'Tên bài học', exact: true });

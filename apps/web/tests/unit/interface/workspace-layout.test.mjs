@@ -47,14 +47,14 @@ test('settings render as a page and guides respect manipulation and camera capab
       assert(graphicsPage.includes(`for="settings-graphics-${field}"`));
       assert(graphicsPage.includes(`id="settings-graphics-${field}"`));
     }
-    const anatomy = renderToStaticMarkup(h(GraphicsControls, { id: 'anatomy-settings', graphics: defaultGraphics, onChange() {}, buttons: true }));
+    const anatomy = renderToStaticMarkup(h(GraphicsControls, { id: 'anatomy-settings', graphics: defaultGraphics, onChange() {} }));
     for (const field of ['shadow', 'lighting', 'model', 'fps']) {
       assert(anatomy.includes(`aria-labelledby="anatomy-settings-${field}-label"`));
       assert(!anatomy.includes(`<select id="anatomy-settings-${field}"`));
     }
     assert.equal((anatomy.match(/aria-pressed="true"/g) ?? []).length, 4);
     assert.equal((anatomy.match(/class="settings-switch"/g) ?? []).length, 3);
-    const legacy = renderToStaticMarkup(h(GraphicsControls, { id: 'legacy', graphics: { ...defaultGraphics, frameRate: 'display' }, onChange() {}, buttons: true }));
+    const legacy = renderToStaticMarkup(h(GraphicsControls, { id: 'legacy', graphics: { ...defaultGraphics, frameRate: 'display' }, onChange() {} }));
     assert(legacy.includes('data-value="display" aria-pressed="true"'));
     const guidePage = renderToStaticMarkup(h(SettingsPage, { section: 'guide', fontSize }));
     assert(guidePage.includes('controls-guide') && !guidePage.includes('popover=') && !guidePage.includes('<kbd>'));

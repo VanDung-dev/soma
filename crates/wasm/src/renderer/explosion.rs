@@ -3,6 +3,9 @@ use wasm_bindgen::prelude::*;
 
 use super::{AnatomyViewer, util::js_error};
 
+// Aspect of the lesson frame in the default 1280x800 window. Keeping it fixed stops pieces from rearranging on resize.
+const LAYOUT_ASPECT: f32 = 1.29;
+
 #[wasm_bindgen]
 impl AnatomyViewer {
     pub fn configure_explosion(&mut self, groups_json: JsValue) -> Result<(), JsValue> {
@@ -193,9 +196,8 @@ impl AnatomyViewer {
         if !self.exploding {
             return Ok(());
         }
-        let aspect = self.camera.aspect() * self.layout_frame[2] / self.layout_frame[3];
         self.explosion
-            .layout_revealed(&self.scene, aspect, &self.reconstruction);
+            .layout_revealed(&self.scene, LAYOUT_ASPECT, &self.reconstruction);
         self.shadow_cached.set(false);
         Ok(())
     }

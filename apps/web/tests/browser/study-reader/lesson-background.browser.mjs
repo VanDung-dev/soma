@@ -38,10 +38,10 @@ export async function checkLessonBackground(page) {
   const original = await canvas.elementHandle();
   await page.evaluate(async () => {
     const { AnatomyViewer } = await (await import('/src/shared/core.ts')).getWasm();
-    const proto = AnatomyViewer.prototype, original = proto.apply_study_scene, reframe = proto.reframe;
+    const proto = AnatomyViewer.prototype, original = proto.apply_study_scene, viewport = proto.set_viewport;
     const finish = proto.finish_reconstruction, render = proto.render;
     proto.apply_study_scene = function(...args) { window.backgroundViewer = this; if (args[2]) window.backgroundFrame = args[2]; return original.apply(this, args); };
-    proto.reframe = function(...args) { window.backgroundFrame = args; return reframe.apply(this, args); };
+    proto.set_viewport = function(...args) { window.backgroundFrame = args[2]; return viewport.apply(this, args); };
     proto.finish_reconstruction = function() {
       const result = finish.call(this);
       if (this === window.backgroundViewer && this.visible_count() === 0) window.backgroundFadeFinished = true;
@@ -53,7 +53,7 @@ export async function checkLessonBackground(page) {
       }
       return render.call(this);
     };
-    window.restoreBackgroundViewer = () => { proto.apply_study_scene = original; proto.reframe = reframe; proto.finish_reconstruction = finish; proto.render = render; };
+    window.restoreBackgroundViewer = () => { proto.apply_study_scene = original; proto.set_viewport = viewport; proto.finish_reconstruction = finish; proto.render = render; };
   });
   const details = () => selectLessonOutlineSection(page, 'Thông tin bài học');
   const step = () => selectLessonOutlineSection(page, 'Bước đầu tiên');

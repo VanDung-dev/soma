@@ -1,5 +1,6 @@
 import { useLanguage } from "../i18n";
 import type { MessageKey } from "../i18n";
+import { cssZoom } from "../ui/css-zoom";
 import type { StudyState } from "./session";
 import type { ViewerHold, ViewerStatus } from "./contracts";
 
@@ -25,7 +26,7 @@ export function ViewerLoadingProgress({ loadedSystems, totalSystems }: { loadedS
 }
 
 export function ViewerHoldProgress({ hold }: { hold: ViewerHold }) {
-  return <svg className="model-hold-progress" data-action={hold.action} style={{ left: hold.x, top: hold.y }} viewBox="0 0 40 40" aria-hidden="true">
+  return <svg className="model-hold-progress" data-action={hold.action} style={{ left: hold.x / cssZoom(), top: hold.y / cssZoom() }} viewBox="0 0 40 40" aria-hidden="true">
     <circle cx="20" cy="20" r="16" />
     <circle className="model-hold-fill" cx="20" cy="20" r="16" pathLength="100" />
   </svg>;

@@ -512,6 +512,82 @@ fn reframing_preserves_manual_camera_pose() {
 }
 
 #[test]
+fn enlarging_and_shrinking_the_viewport_keeps_the_view_inside_its_frame() {
+    let bounds = Bounds {
+        min: Vec3::splat(-1.0),
+        max: Vec3::splat(1.0),
+    };
+    let small = (1280, 800, [0.2, 0.1, 0.5, 0.62]);
+    let large = (1920, 1200, [0.3, 0.2, 0.4, 0.496]);
+    let mut camera = Camera::new(bounds);
+    camera.set_viewport(small.0, small.1, small.2).unwrap();
+    camera.rotate(0.4, -0.2).unwrap();
+    camera.zoom(0.7).unwrap();
+    camera.pan(0.08, -0.04).unwrap();
+    let position = |camera: &Camera, [left, top, width, height]: [f32; 4]| {
+        let [x, y] = camera.screen_projection()(camera.target()).unwrap();
+        Vec3::new((x - left) / width, (y - top) / height, 0.0)
+    };
+    let before = position(&camera, small.2);
+    let matrix = camera.matrix();
+    for (width, height, frame) in [large, small, large, small] {
+        camera.set_viewport(width, height, frame).unwrap();
+        assert!(position(&camera, frame).abs_diff_eq(before, 1e-5));
+    }
+    assert!(camera.matrix().abs_diff_eq(matrix, 1e-5));
+    let matrix = camera.matrix();
+    assert!(camera.set_viewport(1920, 1200, [0.0; 4]).is_err());
+    assert_eq!(camera.matrix(), matrix);
+}
+
+#[test]
+fn a_panned_model_keeps_its_offset_when_the_window_changes_shape() {
+    let bounds = Bounds {
+        min: Vec3::splat(-1.0),
+        max: Vec3::splat(1.0),
+    };
+    let offset = |camera: &Camera, width: u32, height: u32, center: [f32; 2]| {
+        let project = camera.screen_projection();
+        let [x, y] = project(camera.target()).unwrap();
+        let [edge, _] = project(camera.target() + camera.light_basis().x_axis * 0.5).unwrap();
+        let model = (edge - x) * width as f32;
+        Vec3::new(
+            (x - center[0]) * width as f32 / model,
+            (y - center[1]) * height as f32 / model,
+            0.0,
+        )
+    };
+    let mut anatomy = Camera::new(bounds);
+    anatomy.resize_preserving_pose(1280, 800);
+    anatomy.pan(0.12, -0.1).unwrap();
+    let before = offset(&anatomy, 1280, 800, [0.5; 2]);
+    for (width, height) in [(1919, 1049), (900, 1200), (1280, 800)] {
+        anatomy.resize_preserving_pose(width, height);
+        assert!(offset(&anatomy, width, height, [0.5; 2]).abs_diff_eq(before, 1e-4));
+    }
+
+    let small = (1280, 800, [0.24, 0.1, 0.3, 0.68]);
+    let mut radiology = Camera::new(bounds);
+    let follow = |camera: &mut Camera, (width, height, frame): (u32, u32, [f32; 4])| {
+        camera
+            .set_viewport_following_model(width, height, frame)
+            .unwrap();
+        let center = [frame[0] + frame[2] * 0.5, frame[1] + frame[3] * 0.5];
+        offset(camera, width, height, center)
+    };
+    follow(&mut radiology, small);
+    radiology.pan(0.06, -0.08).unwrap();
+    let before = follow(&mut radiology, small);
+    for viewport in [
+        (1919, 1049, [0.24, 0.1, 0.31, 0.68]),
+        (1280, 600, [0.1, 0.1, 0.8, 0.5]),
+        small,
+    ] {
+        assert!(follow(&mut radiology, viewport).abs_diff_eq(before, 1e-4));
+    }
+}
+
+#[test]
 fn full_viewport_focus_restores_startup_position_and_scale() {
     let body = Bounds {
         min: Vec3::new(-0.4, 0.0, -0.3),

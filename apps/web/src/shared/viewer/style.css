@@ -18,7 +18,7 @@
 .orientation-axes g[aria-pressed="true"] text { opacity: 1; }
 .orientation-axes g:hover text { fill: #fff; opacity: 1; }
 .orientation-axes g:focus-visible circle:not(.orientation-hit-target) { fill: var(--focus-bg); stroke: var(--focus-bg); }
-.orientation-axes g:focus-visible text { fill: var(--text); opacity: 1; }
+.orientation-axes g:focus-visible text { fill: var(--focus-text); opacity: 1; }
 
 .model-canvas { position: absolute; inset: 0; isolation: isolate; touch-action: none; overflow: hidden; }
 .model-canvas canvas { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }

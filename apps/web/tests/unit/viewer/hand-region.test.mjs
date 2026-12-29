@@ -75,8 +75,16 @@ test('camera mode reclaims hidden panels without collapsing the viewport', async
       assert(camera[2] > normal[2]);
       assert(camera.every(value => value > 0 && value <= 1));
     }
+    desktop = false;
+    elements.catalog.hidden = false;
+    measureViewport(elements);
+    assert.equal(elements.frame.style.left, '224px');
+    elements.catalog.getBoundingClientRect = box(112, 122, 700, 712).getBoundingClientRect;
+    measureViewport(elements);
+    assert.equal(elements.frame.style.left, '12px');
+    elements.catalog.getBoundingClientRect = box(112, 122, 200, 712).getBoundingClientRect;
     desktop = true;
-    elements.catalog.hidden = elements.information.hidden = false;
+    elements.information.hidden = false;
     assert.deepEqual(measureViewport(elements), normal);
     const catalogBounds = elements.catalog.getBoundingClientRect, informationBounds = elements.information.getBoundingClientRect;
     elements.catalog.getBoundingClientRect = box(-112, 122, 200, 712).getBoundingClientRect;
@@ -86,7 +94,17 @@ test('camera mode reclaims hidden panels without collapsing the viewport', async
     assert.equal(elements.frame.style.width, '976px');
     elements.catalog.getBoundingClientRect = catalogBounds;
     elements.information.getBoundingClientRect = informationBounds;
+    measureViewport(elements);
+    const unscaled = { ...elements.frame.style };
+    for (const element of [elements.host, elements.menu, elements.catalog, elements.information, elements.hud]) {
+      const bounds = element.getBoundingClientRect.bind(element);
+      element.getBoundingClientRect = () => Object.fromEntries(Object.entries(bounds()).map(([side, value]) => [side, value * 1.5]));
+    }
+    globalThis.document = { documentElement: { currentCSSZoom: 1.5 } };
+    measureViewport(elements).forEach((value, index) => assert(Math.abs(value - normal[index]) < 1e-9));
+    assert.deepEqual(elements.frame.style, unscaled);
   } finally {
+    delete globalThis.document;
     if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
     await server.close();
   }

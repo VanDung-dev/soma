@@ -163,10 +163,9 @@ export async function checkLessonEditorExperience(page) {
   assert.equal(await part.locator('.lesson-part-actions .lesson-button').count(), 1);
   const bounds = await part.boundingBox();
   const canvas = await frame.boundingBox();
-  const outline = await page.locator('.study-outline-toggle').boundingBox();
-  assert(Math.abs(bounds.x - canvas.x - 10) <= 1);
+  const outline = await page.locator('.lesson-outline-panel').boundingBox();
   assert(Math.abs(bounds.width - Math.min(canvas.width - 20, 280)) <= 1, 'Part details fit in the model interaction region');
-  assert(bounds.y >= outline.y + outline.height, 'Part details sit below the collapsed outline');
+  assert(bounds.x >= outline.x + outline.width && bounds.y < outline.y + outline.height, 'Part details sit beside the collapsed outline');
   await search.fill('');
   await settings.locator('.structure-tree > li > .tree-row .tree-name').first().click();
   await part.waitFor({ state: 'hidden' });
@@ -237,6 +236,7 @@ export async function checkLessonEditorExperience(page) {
   await settingsButton.click();
   await settings.getByRole('button', { name: 'Sao chép cảnh mục trước', exact: true }).click();
   await slider.and(settings.locator('input:enabled')).waitFor();
+  await settings.locator('.explode-control output').filter({ hasText: '100%' }).waitFor();
   assert.equal(await slider.inputValue(), '100');
   await settings.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor();

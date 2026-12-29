@@ -27,7 +27,7 @@
 .window-control-icon.close::after { transform: rotate(-45deg); }
 .module-content { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 
-.model-space { --muted: var(--muted-dark); --panel-inset: 10px; --workspace-panel-growth: clamp(0px, calc(15.625vw - 200px), 100px); position: absolute; inset: 0; min-width: 0; min-height: 0; overflow: hidden; border-radius: inherit; background: var(--workspace-bg); }
+.model-space { --muted: var(--muted-dark); --panel-inset: 10px; --workspace-panel-growth: clamp(0px, calc(var(--scaled-viewport-width) * .15625 - 200px), 100px); position: absolute; inset: 0; min-width: 0; min-height: 0; overflow: hidden; border-radius: inherit; background: var(--workspace-bg); }
 .page-message { display: grid; align-content: center; justify-items: start; gap: 12px; min-height: 100%; max-width: 640px; margin-inline: auto; padding: 24px; }
 .page-message h1 { margin: 0; font: 600 clamp(24px, 4vw, 36px)/1.2 var(--font-ui); }
 .page-message p { margin: 0; color: var(--muted); line-height: 1.5; }
@@ -37,8 +37,7 @@
 
 .hand-camera-error-symbol { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--inner-radius); background: var(--accent-hover); color: var(--accent); }
 .hand-camera-error-symbol[data-variant="pending"] { background: var(--control-hover); color: var(--muted-dark); }
-.hand-camera-error-symbol[data-variant="success"] { background: #daf5e3; color: #116b35; }
-:root[data-theme="dark"] .hand-camera-error-symbol[data-variant="success"] { background: #19472d; color: #78ee9d; }
+.hand-camera-error-symbol[data-variant="success"] { background: var(--success-bg); color: var(--success); }
 .alert-card-spinner { width: 20px; height: 20px; border: 2px solid var(--line-strong); border-block-start-color: currentColor; border-radius: 50%; }
 @media (prefers-reduced-motion: no-preference) {
   .alert-card-spinner { animation: alert-card-spin .85s linear infinite; }
@@ -56,6 +55,10 @@ dialog.alert-card-dialog::backdrop { background: rgba(0, 0, 0, .55); }
 .alert-card-button:not(:disabled):hover { background: var(--control-hover); }
 .alert-card-primary { border-color: var(--accent); background: var(--accent); color: var(--panel-bg); }
 .alert-card-primary:not(:disabled):hover { background: var(--accent); filter: brightness(1.1); }
+.hand-camera-error-message:has(.update-progress) { width: 100%; }
+.update-progress { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.update-progress progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--accent); }
+.update-progress span { min-width: 4ch; text-align: end; }
 .update-release-content { width: 100%; margin-top: 12px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); text-align: start; }
 .hand-camera-error-message:has(.update-release-content) { width: 100%; max-width: none; }
 .update-release-content > p { margin-block: 0 8px; }

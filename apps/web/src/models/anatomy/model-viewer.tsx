@@ -19,7 +19,8 @@ import { useViewerSession } from "../../shared/viewer/use-viewer-session";
 import { ViewerHoldProgress, ViewerLoadingProgress, ViewerStatusNotice } from "../../shared/viewer/viewer-status";
 import type { ViewerHold } from "../../shared/viewer/contracts";
 import { measureViewport } from "./layout";
-import { useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { desktopPanelQuery, useWorkspacePanels } from "../../shared/ui/use-workspace-panels";
+import { cssZoom } from "../../shared/ui/css-zoom";
 import { SidebarToggle } from "../../shared/ui/workspace-layout";
 import { shortcutAction } from "../../shared/keyboard/shortcuts";
 import { loadAnatomyHiddenIds, saveAnatomyHiddenIds } from "./storage";
@@ -73,8 +74,8 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
   const target = useMemo(() => targetId ? catalog.target(targetId) : undefined, [catalog, targetId]);
   const focusViewport = () => measureViewport({ host: host.current!, frame: focusFrame.current!,
     menu: menuBar.current!, catalog: catalogPanel.current!, information: informationPanel.current!, hud: hud.current! });
-  const overviewBounds = (): [number, number] => [menuBar.current!.getBoundingClientRect().bottom + 6,
-    hud.current!.lastElementChild!.getBoundingClientRect().top - statusLineSpace];
+  const overviewBounds = (): [number, number] => [menuBar.current!.getBoundingClientRect().bottom + 6 * cssZoom(),
+    hud.current!.lastElementChild!.getBoundingClientRect().top - statusLineSpace * cssZoom()];
 
   useEffect(() => {
     let active = true;
@@ -146,7 +147,9 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
         panel.ariaHidden = String(panel.inert);
       }
       const viewport = focusViewport();
-      if (!building && !error) runtime.current?.centerReader(readerExpanded && !informationPanel.current!.inert && !!informationPanel.current?.getClientRects().length, viewport);
+      const expanded = readerExpanded && !informationPanel.current!.inert && !!informationPanel.current?.getClientRects().length;
+      const besideCompactPanel = !window.matchMedia(desktopPanelQuery).matches && Math.abs(viewport[0] + viewport[2] / 2 - 0.5) > 0.01;
+      if (!building && !error) runtime.current?.centerReader(expanded || besideCompactPanel, viewport);
     };
     let frame = 0;
     const animateControls = () => {

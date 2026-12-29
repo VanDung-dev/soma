@@ -2,6 +2,9 @@ use crate::{Bounds, Camera, Reconstruction, Scene};
 use glam::Vec3;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+// Aspect of the anatomy frame in the default 1280x800 window. Wider frames keep the same size relative to their height.
+const OVERVIEW_ASPECT: f32 = 1.21;
+
 #[derive(Default)]
 pub struct Explosion {
     groups: HashMap<String, usize>,
@@ -181,7 +184,11 @@ impl Explosion {
             .copied()
             .reduce(Bounds::union)
             .unwrap_or(scene.bounds);
-        let mut camera = Camera::layout(bounds, aspect, frame)?;
+        let [left, top, width, height] = frame;
+        let fit_width = width.min(OVERVIEW_ASPECT * height / aspect);
+        let fit_left = left + (width - fit_width) * 0.5;
+        let mut camera = Camera::layout(bounds, aspect, [fit_left, top, fit_width, height])?;
+        camera.reframe(frame)?;
         let matrix = camera.matrix();
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);

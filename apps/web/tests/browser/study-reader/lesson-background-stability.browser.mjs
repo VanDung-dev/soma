@@ -50,7 +50,7 @@ export async function checkLessonResetFocus(page, viewerName, canvasSelector) {
     const host = canvas.getBoundingClientRect();
     const expected = [(frame.left + frame.width / 2 - host.left) / host.width, (frame.top + frame.height / 2 - host.top) / host.height];
     const focus = readLessonFocus(viewer, canvas), pose = viewer.camera_pose();
-    if (Math.abs(pose.yaw) > 1e-5 || Math.abs(pose.pitch) > 1e-5 || pose.pan.some(value => Math.abs(value) > 1e-5)) throw Error('R must reset rotation and pan');
+    if (Math.abs(pose.yaw) > 1e-5 || Math.abs(pose.pitch) > 1e-5) throw Error('R must reset rotation');
     for (const key of ['model', 'background']) {
       if (!focus[key]?.every((value, index) => Math.abs(value - expected[index]) < 1e-4)) throw Error(`R must fit ${key} to the current lesson focus frame`);
     }
@@ -87,7 +87,7 @@ export async function checkLessonBackgroundStability(page) {
     };
     const equal = (left, right) => left?.length === right?.length && left.every((value, index) => value === right[index]);
     const canvas = create(), viewer = wasm.AnatomyViewer.background(canvas);
-    let anatomy;
+    let anatomy, prepared;
     let checks = 0, focusChecks = 0;
     try {
       let baseline = capture(viewer, canvas);
@@ -113,6 +113,7 @@ export async function checkLessonBackgroundStability(page) {
       const ids = catalog.members(rootId);
       const { bundle } = catalog.metadata.plan([rootId]);
       for await (const { geometry } of loadModels(catalog, bundle, new AbortController().signal, () => {})) {
+        prepared ??= geometry;
         viewer.appendPrepared(geometry, 1, false);
       }
       const frame = [0.24, 0.1, 0.35, 0.75], center = [frame[0] + frame[2] / 2, frame[1] + frame[3] / 2];

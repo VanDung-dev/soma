@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "rea
 import { createPortal } from "react-dom";
 import { useLanguage } from "../../shared/i18n";
 import { AlertCard } from "../../shared/ui/alert-card";
+import { cssZoom } from "../../shared/ui/css-zoom";
 import { HandInteractionOverlay } from "./hand-interaction-overlay";
 import { measureHandImage, measureHandRegion, type HandImageBounds } from "./hand-camera/layout";
 import { startHandCamera, type HandCameraError, type HandFeedback } from "./hand-camera/camera";
@@ -70,8 +71,9 @@ export function HandCameraControls({ enabled, disabled, cameraDisabled = false, 
     });
   }, [enabled, deviceId]);
 
+  const zoom = cssZoom();
   const overlay = enabled && feedback && bounds && <div className="hand-camera-scene-overlay"
-    style={{ left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height, right: "auto", bottom: "auto" }}>
+    style={{ left: bounds.left / zoom, top: bounds.top / zoom, width: bounds.width / zoom, height: bounds.height / zoom, right: "auto", bottom: "auto" }}>
     <div className="hand-camera-image-area" style={{ width: "100%", height: "100%" }}>
       <HandInteractionOverlay feedback={feedback} aspect={aspect} interactive={!disabled && !cameraDisabled} />
     </div>
