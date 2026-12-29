@@ -1,5 +1,6 @@
 import type { Viewport } from "../../shared/viewer/contracts";
 import { normalizeViewport } from "../../shared/viewer/layout";
+import { cssZoom } from "../../shared/ui/css-zoom";
 import { desktopPanelQuery } from "../../shared/ui/use-workspace-panels";
 
 export function measureViewport(elements: {
@@ -8,19 +9,20 @@ export function measureViewport(elements: {
   const { host, frame, menu, catalog, information, hud } = elements;
   const area = host.getBoundingClientRect();
   if (area.width <= 1 || area.height <= 1) return [0, 0, 1, 1];
+  const zoom = cssZoom(), gap = 12 * zoom;
   const desktop = window.matchMedia(desktopPanelQuery).matches;
   const catalogArea = desktop ? catalog.getBoundingClientRect() : undefined;
   const informationArea = desktop ? information.getBoundingClientRect() : undefined;
-  const left = Math.min(area.width - 1, Math.max(12, catalogArea?.width ? catalogArea.right - area.left + 12 : 12));
-  const rightEdge = informationArea?.width ? informationArea.left - area.left - 12 : area.width - 12;
-  const right = Math.max(left + 1, Math.min(area.width - 12, rightEdge));
+  const left = Math.min(area.width - 1, Math.max(gap, catalogArea?.width ? catalogArea.right - area.left + gap : gap));
+  const rightEdge = informationArea?.width ? informationArea.left - area.left - gap : area.width - gap;
+  const right = Math.max(left + 1, Math.min(area.width - gap, rightEdge));
   const menuArea = menu.getBoundingClientRect();
   const panelArea = catalogArea?.width ? catalogArea : informationArea?.width ? informationArea : undefined;
-  const frameTop = Math.min(area.height - 1, Math.max(0, (panelArea?.top ?? menuArea.bottom + 12) - area.top));
+  const frameTop = Math.min(area.height - 1, Math.max(0, (panelArea?.top ?? menuArea.bottom + gap) - area.top));
   const frameBottom = Math.max(frameTop + 1, area.height - (menuArea.top - area.top));
-  Object.assign(frame.style, { left: `${left}px`, top: `${frameTop}px`, width: `${Math.max(1, right - left)}px`, height: `${Math.max(1, frameBottom - frameTop)}px` });
+  Object.assign(frame.style, { left: `${left / zoom}px`, top: `${frameTop / zoom}px`, width: `${(right - left) / zoom}px`, height: `${(frameBottom - frameTop) / zoom}px` });
   // Reserve the controls inside the frame when fitting anatomy to the camera.
-  const top = Math.min(area.height - 1, Math.max(110, frameTop));
-  const bottom = Math.min(area.height, Math.max(top + 1, hud.getBoundingClientRect().top - area.top - 12));
+  const top = Math.min(area.height - 1, Math.max(110 * zoom, frameTop));
+  const bottom = Math.min(area.height, Math.max(top + 1, hud.getBoundingClientRect().top - area.top - gap));
   return normalizeViewport(area, { left, top, right, bottom });
 }

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { lessonSectionTitle } from "../sections";
 import { LessonSectionList } from "./workspace";
 import { useLanguage } from "../../../shared/i18n";
+import { cssZoom } from "../../../shared/ui/css-zoom";
 
 type Drag = { id: string; from: number; to: number; slot: number; pointer?: number; x: number; y: number;
   preview?: { width: number; height: number; offsetX: number; offsetY: number } };
@@ -73,6 +74,7 @@ export function LessonOutline({ compact, steps, selected, locale, onSelect, onMo
     if (amount) { container.scrollTop += amount; point(current.y, current.x); }
     frame.current = requestAnimationFrame(scroll);
   }
+  const zoom = cssZoom();
   return <>
     {!compact && <p id="lesson-drag-instructions" className="sr-only">{t("lessons.dragInstructions")}</p>}
     <LessonSectionList steps={steps} selected={selected} locale={locale} onSelect={onSelect} ref={list} onKeyDown={event => {
@@ -130,7 +132,7 @@ export function LessonOutline({ compact, steps, selected, locale, onSelect, onMo
     })} />
     {drag?.preview && draggedStep && createPortal(<div className={`${cardClassName} lesson-outline-drag-preview`}
       aria-hidden="true" data-selected={draggedStep.id === selected}
-      style={{ left: drag.x - drag.preview.offsetX, top: drag.y - drag.preview.offsetY, width: drag.preview.width, height: drag.preview.height }}>
+      style={{ left: (drag.x - drag.preview.offsetX) / zoom, top: (drag.y - drag.preview.offsetY) / zoom, width: drag.preview.width / zoom, height: drag.preview.height / zoom }}>
       <span className="lesson-drag-handle"><span>⠿</span></span>
       <div className="lesson-outline-row">
         <strong className="lesson-outline-label">{lessonSectionTitle(draggedStep, locale, t("lessons.untitledSection"))}</strong>

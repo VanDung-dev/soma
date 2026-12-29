@@ -155,11 +155,12 @@ export function bindViewerInput(canvas: HTMLCanvasElement, options: {
       if (dragged || event.buttons !== hold.button || event.shiftKey || !options.enabled() || (hold.action === "move" && !options.detachable?.())) cancelHold();
       else { options.onHold?.({ ...point, action: hold.action }); pointers.set(event.pointerId, point); return; }
     }
+    const { width, height } = canvas.getBoundingClientRect();
     if (drag?.pointerId === event.pointerId) {
       if (options.enabled()) options.operate(viewer => {
         const id = drag!.id;
         const selected = viewer.selected_id();
-        const target = viewer.move_study_drag(id, dx / canvas.clientWidth, dy / canvas.clientHeight);
+        const target = viewer.move_study_drag(id, dx / width, dy / height);
         if (target === undefined) return;
         if (selected !== id) options.pick(id);
         options.onSnap?.(target);
@@ -173,10 +174,10 @@ export function bindViewerInput(canvas: HTMLCanvasElement, options: {
         const before = Math.hypot(previous.x - other.x, previous.y - other.y);
         const after = Math.hypot(point.x - other.x, point.y - other.y);
         if (before > 1 && after > 1) options.operate(renderer => renderer.zoom(before / after));
-        options.operate(renderer => renderer.pan(-dx / canvas.clientHeight / 2, dy / canvas.clientHeight / 2));
+        options.operate(renderer => renderer.pan(-dx / height / 2, dy / height / 2));
       } else if (event.button === 2 || (event.buttons & 2)) {
-        options.operate(renderer => renderer.pan(-dx / canvas.clientHeight, dy / canvas.clientHeight));
-      } else options.operate(renderer => renderer.rotate(-dx / canvas.clientHeight * Math.PI * 2, dy / canvas.clientHeight * Math.PI * 2));
+        options.operate(renderer => renderer.pan(-dx / height, dy / height));
+      } else options.operate(renderer => renderer.rotate(-dx / height * Math.PI * 2, dy / height * Math.PI * 2));
     }
     pointers.set(event.pointerId, point);
   };

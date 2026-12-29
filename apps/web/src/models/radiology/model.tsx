@@ -86,7 +86,6 @@ export function RadiologyModel({ catalog, capture, ref, onSnapshot, hudControls,
       onPick: id => { send({ kind: "select", id }); },
       allowBoxSelection: false,
       allowSeparation: false,
-      preserveCameraOnResize: true,
       animateInitialReconstruction: false,
       background: true,
       axial: {

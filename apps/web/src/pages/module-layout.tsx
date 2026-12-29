@@ -1,7 +1,7 @@
 import type { MouseEventHandler, ReactNode } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
-import { LogicalPosition } from "@tauri-apps/api/dpi";
+import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { Menu } from "@tauri-apps/api/menu";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useLanguage } from "../shared/i18n";
@@ -33,7 +33,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   useEffect(() => {
     if (previousPage.current === "settings" && page !== "settings"
       && (document.activeElement === document.body || document.activeElement === null)) {
-      settingsLink.current?.focus({ preventScroll: true });
+      const link = settingsLink.current;
+      link?.focus({ preventScroll: true, focusVisible: link.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard" });
     }
     previousPage.current = page;
   }, [page]);
@@ -50,7 +51,7 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         return created;
       });
       const contextMenu = await menuPromise;
-      if (!disposed) await contextMenu.popup(new LogicalPosition(x, y));
+      if (!disposed) await contextMenu.popup(new PhysicalPosition(x * window.devicePixelRatio, y * window.devicePixelRatio));
     };
     const contextMenu = (event: MouseEvent) => {
       if (event.target instanceof Element && event.target.closest(".model-canvas")) return;
@@ -76,6 +77,9 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   }, [suppressContextMenu]);
 
   return <div className={`module-page${macOS ? " macos-window" : ""}${windows ? " windows-window" : ""}`} onClick={onClick}
+    onDragStart={event => {
+      if (event.target instanceof HTMLElement && !event.target.isContentEditable && event.target.closest("a, img")) event.preventDefault();
+    }}
     onPointerDownCapture={event => { event.currentTarget.dataset.focusSource = "pointer"; }}
     onKeyDownCapture={event => {
       if (["Tab", "Enter", " ", "Home", "End", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {

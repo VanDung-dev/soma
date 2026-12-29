@@ -85,7 +85,6 @@ export function useLessonViewer({ catalog, modelIds, scene, visible, sceneUsable
       },
       canSeparate: () => false,
       canSelect,
-      preserveCameraOnResize: true,
       animateInitialReconstruction: false,
       background: true,
     });
