@@ -1,4 +1,5 @@
 use crate::{
+    cancellation::unless_cancelled,
     settings,
     update_releases::{
         Availability, Candidate, MANIFEST, availability, latest_release, localized_notes,
@@ -8,18 +9,15 @@ use reqwest::{Client, Url};
 use serde::Serialize;
 use serde_json::Value;
 use std::{
-    future::{Future, poll_fn},
-    pin::pin,
     sync::{
         Arc, Mutex as StdMutex,
         atomic::{AtomicBool, Ordering},
     },
-    task::Poll,
     time::Duration,
 };
 use tauri::{
     AppHandle, State,
-    async_runtime::{Mutex, Receiver, Sender, channel},
+    async_runtime::{Mutex, Sender, channel},
     ipc::Channel,
     utils::config::Config,
 };
@@ -44,21 +42,6 @@ impl UpdateState {
     fn should_check_on_startup(&self, enabled: bool) -> bool {
         !self.startup_checked.swap(true, Ordering::Relaxed) && enabled
     }
-}
-
-async fn unless_cancelled<T>(
-    work: impl Future<Output = T>,
-    mut cancelled: Receiver<()>,
-) -> Option<T> {
-    let mut work = pin!(work);
-    poll_fn(|context| {
-        if cancelled.poll_recv(context).is_ready() {
-            Poll::Ready(None)
-        } else {
-            work.as_mut().poll(context).map(Some)
-        }
-    })
-    .await
 }
 
 #[derive(Serialize)]
@@ -312,26 +295,9 @@ pub async fn install_update(
 
 #[cfg(test)]
 mod tests {
-    use super::{UpdateState, supported, unless_cancelled};
+    use super::{UpdateState, supported};
     use serde_json::json;
-    use std::future::{pending, ready};
-    use tauri::{
-        async_runtime::{block_on, channel},
-        utils::config::Config,
-    };
-
-    #[test]
-    fn dropping_the_cancel_handle_stops_a_download() {
-        block_on(async {
-            let (cancel, cancelled) = channel(1);
-            assert_eq!(unless_cancelled(ready(7), cancelled).await, Some(7));
-            drop(cancel);
-
-            let (cancel, cancelled) = channel(1);
-            drop(cancel);
-            assert_eq!(unless_cancelled(pending::<u8>(), cancelled).await, None);
-        });
-    }
+    use tauri::utils::config::Config;
 
     #[test]
     fn startup_check_runs_at_most_once_per_launch_if_enabled() {

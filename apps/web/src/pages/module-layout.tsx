@@ -26,6 +26,8 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   const [packErrorOpen, setPackErrorOpen] = useState(false);
   useShortcutBindings();
   const settingsShortcut = shortcutLabels("settings");
+  const downloading = pack?.download && "percent" in pack.download ? pack.download.percent : undefined;
+  const packOffered = pack?.offer?.available && pack.offer.available.id !== pack.offer.installed?.id;
   const settingsLink = useRef<HTMLAnchorElement>(null);
   const previousPage = useRef(page);
   const title = t(page === "settings" ? "app.settings" : page ? `module.${page}` : "app.notFound");
@@ -97,6 +99,9 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
       <div className="module-preferences">
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>
           {t("settings.updates.notice")}
+        </a>}
+        {(downloading !== undefined || packOffered) && page !== "settings" && <a className="module-update-link" href="/settings#account" draggable={false}>
+          {downloading === undefined ? t("module.packDownload") : t("module.packDownloading", { percent: String(downloading) })}
         </a>}
         {pack && pack.models.length > 0 && <SettingsSwitch id="pack-mode" className="pack-mode"
           role="switch" label={t("module.pack")} checked={pack.enabled} onChange={enabled => pack.change({ enabled })} />}

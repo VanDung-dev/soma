@@ -103,7 +103,7 @@ export default defineConfig(({ mode }) => {
       include: ["jodit", "jodit/esm/modules/widget/index.js", "jodit/esm/plugins/all.js"],
       rolldownOptions: { plugins: [joditFreePlugins] },
     },
-    server: { port: 5173, strictPort: true, watch: { ignored: ["**/src-tauri/**"] } },
+    server: { port: 5173, strictPort: true, proxy: { "^/v1/": "http://127.0.0.1:8080" }, watch: { ignored: ["**/src-tauri/**"] } },
     build: {
       target: "es2020",
       outDir: desktop ? "dist-desktop" : "dist",

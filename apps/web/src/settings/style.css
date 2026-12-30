@@ -17,6 +17,7 @@
 .settings-section :is(.settings-option, .settings-select, .settings-number-control) { font-size: var(--settings-label-size); }
 .settings-section .graphics-options { margin-inline-start: auto; }
 .settings-section .settings-select { max-width: 100%; }
+.settings-value { margin-inline-start: auto; color: var(--muted); font-size: var(--settings-label-size); overflow-wrap: anywhere; }
 .settings-number-control { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
 .settings-number { width: 48px; height: var(--settings-control-size); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--text); font: inherit; text-align: end; }
 .settings-guide-content { font-size: 13px; line-height: 1.5; }

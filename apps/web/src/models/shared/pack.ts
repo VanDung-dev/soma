@@ -1,5 +1,5 @@
-import { createContext, useCallback, useEffect, useState } from "react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type { PlasticModel } from "../../content/content";
 import { Catalog } from "../../shared/catalog";
 import { getContent } from "../../shared/core";
@@ -9,6 +9,17 @@ import { preparePlasticSystem } from "../../shared/viewer/models/loader";
 import type { ViewerRuntime } from "../../shared/viewer/runtime";
 
 type PackSettings = { anatomyModel: string; enabled: boolean; radiologyModel: string };
+
+type PackOffer = {
+  available: { id: string; bytes: number } | null;
+  installed: { id: string; expiresAt: number | null } | null;
+};
+type PackDownload = { percent: number } | { error: string };
+
+const packErrors: Partial<Record<string, MessageKey>> = {
+  "Pack is locked": "module.packLocked",
+  "Pack access is required": "module.packAccess",
+};
 
 function savedPack(): PackSettings {
   const saved = (isTauri() ? readSetting("pack") : undefined) as Partial<Record<keyof PackSettings, unknown>> | null | undefined;
@@ -25,34 +36,71 @@ export function usePack() {
   const [settings, setSettings] = useState(savedPack);
   const change = useCallback((patch: Partial<PackSettings>) => setSettings(previous => ({ ...previous, ...patch })), []);
 
+  const [offer, setOffer] = useState<PackOffer | null>();
+  const [download, setDownload] = useState<PackDownload>();
+  const reading = useRef(0);
+  const checking = useRef(0);
+
+  const read = useCallback(async () => {
+    const current = ++reading.current;
+    try {
+      const names = await invoke<string[]>("pack_models");
+      if (current !== reading.current) return;
+      setModels(names);
+      setError(undefined);
+      if (names.length) setSettings(previous => names.includes(previous.anatomyModel) ? previous : { ...previous, anatomyModel: "male" });
+    } catch (reason) {
+      if (current !== reading.current) return;
+      console.error("Could not read the model pack", reason);
+      setModels([]);
+      setError(packErrors[String(reason)] ?? "module.packInvalid");
+    }
+  }, []);
+
+  const check = useCallback(async () => {
+    if (!import.meta.env.DEV) return;
+    const current = ++checking.current;
+    const next = await invoke<PackOffer | null>("check_pack").catch(reason => {
+      console.error("Could not check for a model pack", reason);
+      return undefined;
+    });
+    if (current !== checking.current) return;
+    if (next !== undefined) setOffer(next);
+    await read();
+  }, [read]);
+
   useEffect(() => {
     if (!isTauri()) return;
-    let request = 0;
     const refresh = () => {
-      const current = ++request;
-      void invoke<string[]>("pack_models").then(names => {
-        if (current !== request) return;
-        setModels(names);
-        setError(undefined);
-        if (names.length) setSettings(previous => names.includes(previous.anatomyModel) ? previous : { ...previous, anatomyModel: "male" });
-      }, reason => {
-        if (current !== request) return;
-        console.error("Could not read the model pack", reason);
-        setModels([]);
-        setError(reason === "Pack is locked" ? "module.packLocked" : "module.packInvalid");
-      });
+      void read();
+      void check();
     };
     refresh();
     window.addEventListener("focus", refresh);
     return () => {
-      request++;
+      reading.current++;
+      checking.current++;
       window.removeEventListener("focus", refresh);
     };
-  }, []);
+  }, [read, check]);
+
+  const startDownload = useCallback(async (release: string) => {
+    setDownload({ percent: 0 });
+    const onProgress = new Channel<number>(percent => setDownload(previous => previous && "percent" in previous ? { percent } : previous));
+    try {
+      const finished = await invoke<boolean>("download_pack", { release, onProgress });
+      setDownload(undefined);
+      if (finished) change({ enabled: true });
+    } catch (reason) {
+      console.error("Could not download the model pack", reason);
+      setDownload({ error: String(reason) });
+    }
+    await check();
+  }, [change, check]);
 
   useEffect(() => { if (isTauri()) writeSetting("pack", settings); }, [settings]);
 
-  return { ...settings, models: models ?? [], error, change, enabled: settings.enabled && models?.length !== 0 };
+  return { ...settings, models: models ?? [], error, change, offer, download, check, startDownload, enabled: settings.enabled && models?.length !== 0 };
 }
 
 export const PackContext = createContext<ReturnType<typeof usePack> | null>(null);

@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod anatomy;
+mod cancellation;
+mod center;
 mod lessons;
 mod models;
 mod pack;
@@ -229,6 +231,8 @@ fn main() -> Result<(), tauri::Error> {
 
     builder
         .manage(ExitRequests::default())
+        .manage(center::account::SignIn::default())
+        .manage(center::packs::PackDownload::default())
         .manage(study_files::StudyFiles::default())
         .manage(updater::UpdateState::default())
         .on_window_event(|window, event| {
@@ -242,6 +246,10 @@ fn main() -> Result<(), tauri::Error> {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            center::account::load_account,
+            center::account::sign_in,
+            center::account::cancel_sign_in,
+            center::account::sign_out,
             anatomy::load_anatomy_hidden_ids,
             anatomy::save_anatomy_hidden_ids,
             settings::load_settings,
@@ -254,6 +262,9 @@ fn main() -> Result<(), tauri::Error> {
             updater::install_update,
             get_catalog,
             models::expanded_model_member_path,
+            center::packs::check_pack,
+            center::packs::download_pack,
+            center::packs::cancel_pack_download,
             pack::pack_models,
             pack::read_plastic_model,
             pack::read_plastic_preview,

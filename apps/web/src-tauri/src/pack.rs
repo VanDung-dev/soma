@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use ::pack::Library;
+
+use crate::center::{data_folder, packs::PackStore};
 use tauri::{Manager, WebviewWindow, ipc::Response};
 
 const LOCKED: &str = "Pack is locked";
+const ACCESS: &str = "Pack access is required";
 const INVALID: &str = "Invalid pack";
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -32,8 +35,12 @@ async fn with_library<T: Send + 'static>(
     read: impl FnOnce(Library) -> Result<T> + Send + 'static,
 ) -> Result<T> {
     let root = app_root(&window)?;
+    let store = PackStore::new(&data_folder(window.app_handle()).map_err(|_| LOCKED)?);
     tauri::async_runtime::spawn_blocking(move || {
-        let library = Library::open(&root.join("pack"), &root.join("keys")).map_err(|_| LOCKED)?;
+        let library = match store.library() {
+            Some(library) => library.map_err(|_| ACCESS)?,
+            None => Library::open(&root.join("pack"), &root.join("keys")).map_err(|_| LOCKED)?,
+        };
         read(library)
     })
     .await
@@ -42,7 +49,9 @@ async fn with_library<T: Send + 'static>(
 
 #[tauri::command]
 pub async fn pack_models(window: WebviewWindow) -> Result<Vec<String>> {
-    if !app_root(&window).is_ok_and(|root| root.join("pack").exists()) {
+    let downloaded = data_folder(window.app_handle())
+        .is_ok_and(|data| PackStore::new(&data).library().is_some());
+    if !downloaded && !app_root(&window).is_ok_and(|root| root.join("pack").exists()) {
         return Ok(Vec::new());
     }
     with_library(window, |library| {

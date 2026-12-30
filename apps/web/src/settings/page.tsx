@@ -7,6 +7,7 @@ import { SettingsOptions, SettingsRow } from "../shared/ui/controls";
 import { ControlsGuide } from "./guide";
 import { ShortcutControls } from "./shortcut-controls";
 import { GraphicsControls } from "./graphics-controls";
+import { AccountControls } from "./account";
 import { UpdateControls, type useDesktopUpdates } from "./updates";
 import { type useFontSize } from "../shared/preferences/font-size";
 import { retrySettingsWrites, useSettingsSaveStatus } from "../shared/preferences/storage";
@@ -19,6 +20,7 @@ const sections = {
   shortcuts: "settings.shortcuts",
   camera: "settings.camera",
   guide: "settings.guide",
+  account: "settings.account",
   updates: "settings.updates",
   licenses: "settings.licenses",
 } as const;
@@ -26,9 +28,14 @@ const sections = {
 export type SettingsSection = keyof typeof sections;
 const sectionNames = Object.keys(sections) as SettingsSection[];
 
+function isAvailable(section: SettingsSection) {
+  if (section === "updates") return isTauri();
+  if (section === "account") return import.meta.env.DEV;
+  return true;
+}
+
 export function settingsSectionAt(hash: string): SettingsSection {
-  if (hash === "#updates" && !isTauri()) return "interface";
-  return sectionNames.find(section => hash === `#${section}`) ?? "interface";
+  return sectionNames.find(section => hash === `#${section}` && isAvailable(section)) ?? "interface";
 }
 
 export function settingsHref(section: SettingsSection) {
@@ -66,7 +73,7 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
           <h1 id="settings-title">{t("app.settings")}</h1>
         </header>
         <nav className="settings-navigation" aria-labelledby="settings-title">
-          {sectionNames.filter(name => name !== "updates" || isTauri()).map(name => <a key={name} href={settingsHref(name)} aria-current={section === name ? "page" : undefined}>
+          {sectionNames.filter(isAvailable).map(name => <a key={name} href={settingsHref(name)} aria-current={section === name ? "page" : undefined}>
             {t(sections[name])}
           </a>)}
         </nav>
@@ -78,6 +85,7 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
             </button>
           </SettingsRow>}
           {section === "shortcuts" ? <ShortcutControls /> : <div className="settings-scroll">
+          {section === "account" && <AccountControls />}
           {section === "interface" && <>
             <SettingsOptions id="settings-language" labelId="settings-language" label={t("language.selector.label")} value={language} buttons
               options={[["vi", languageNames.vi, "vi"], ["en", languageNames.en, "en"]]} onChange={setLanguage} />
