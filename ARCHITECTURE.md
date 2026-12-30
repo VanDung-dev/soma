@@ -24,7 +24,7 @@
 | `apps/web/src/shared/preferences/` | Settings persistence, theme and font size. |
 | `apps/web/src/shared/i18n.tsx`, `apps/web/src/shared/keyboard/` | Language and translation, keyboard shortcuts and camera key handling. |
 | `apps/web/src/shared/core.ts`, `apps/web/src/shared/indexed-db.ts`, `apps/web/src/shared/camera-devices.ts` | Shared WASM initialization, browser storage and camera device access. |
-| `apps/web/src-tauri/` | Desktop commands, lesson files, settings, packaged resources and local Wikipedia proxy. |
+| `apps/web/src-tauri/` | Desktop commands, Soma Center sign-in and model pack download (`src/center/`), lesson files, settings, packaged resources and local Wikipedia proxy. |
 | `content/`, `apps/web/public/models/` | Catalog data, prepared models and attribution. |
 | `scripts/models/`, `scripts/wikipedia/` | Offline model and reference-data tools. |
 

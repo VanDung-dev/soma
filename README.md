@@ -26,7 +26,7 @@ For desktop work, install the platform dependencies. [Tauri prerequisites](https
 | `npm run wasm:build` | Rebuild both WASM modules after Rust or GLSL changes |
 | `npm run content:build` | Rebuild the content WASM module |
 
-Web and desktop development share port 5173. Development and production builds compile both WASM modules. Desktop builds use `apps/web/dist-desktop/` for the frontend and package models in `models/`. Keep that directory alongside the unbundled executable.
+The development server forwards `/v1/` to a local Soma Center at `127.0.0.1:8080`. Google sign-in is under Settings, Account, in web and desktop development only for now. The desktop app signs in through the default browser and keeps its session token in the `session` file of its data folder. Verified accounts can then download the published model pack there. It is stored under `packs/` in the same folder and takes priority over a manual `pack/` and `keys/`. Its key is sealed to the session and expires after at most 7 days without a connection. Web and desktop development share port 5173. Development and production builds compile both WASM modules. Desktop builds use `apps/web/dist-desktop/` for the frontend and package models in `models/`. Keep that directory alongside the unbundled executable.
 
 ## Source layout
 
@@ -122,7 +122,7 @@ brew install librsvg
 
 ## Content tools
 
-Run `npm run pack -- outputs/plastic-gib` from the repository root to package GLB models and their metadata. Replace `outputs/plastic-gib` with your source directory or omit it to use that default. Each successful run prints a new `outputs/pack-build.XXXXXX/` directory containing `pack/` and `keys/soma.key`. To choose both destination directories, run `npm run pack -- <source> <output> <keys>`.
+Run `npm run pack -- outputs/plastic-gib` from the repository root to package GLB models and their metadata. Replace `outputs/plastic-gib` with your source directory or omit it to use that default. Each successful run prints a new `outputs/pack-XXXXXX.zip` containing `build.json`, `pack/` and `keys/soma.key`. Upload that file to Soma Center, or extract it to use its folders with the desktop app and the `read` and `verify` commands. The zip holds the key, so anyone who has it can open the models. To choose both destination directories, run `npm run pack -- <source> <output> <keys>`.
 
 Detailed models are private. Keep their sources, names and packs out of Git; `outputs/` is ignored. A model folder may contain `soma.json`, which is encrypted with the model:
 
