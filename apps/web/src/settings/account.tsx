@@ -1,18 +1,12 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useContext, useEffect, useState } from "react";
+import { loadAccount } from "../shared/account";
+import type { AccountState } from "../shared/account";
 import { PackContext } from "../models/shared/pack";
 import { useLanguage } from "../shared/i18n";
 import { SettingsRow } from "../shared/ui/controls";
 import { PackDownload } from "./pack-download";
-
-interface Account {
-  email: string;
-  used_bytes: number;
-  limit_bytes: number;
-  verification: { status: "none" | "pending" | "verified" | "expired" | "rejected" | "revoked" };
-}
-
-type AccountState = Account | "loading" | "signedOut" | "unavailable";
+import { VerificationRequest } from "./verification-request";
 
 const desktop = isTauri();
 
@@ -20,14 +14,6 @@ const loginErrors = {
   account_locked: "settings.account.error.locked",
   google_not_configured: "settings.account.error.notConfigured",
 } as const;
-
-async function loadAccount(signal: AbortSignal): Promise<AccountState> {
-  if (desktop) return await invoke<Account | null>("load_account") ?? "signedOut";
-  const response = await fetch("/v1/me", { signal });
-  if (response.status === 401) return "signedOut";
-  if (!response.ok) return "unavailable";
-  return await response.json() as Account;
-}
 
 async function endSession() {
   if (desktop) return invoke("sign_out");
@@ -116,6 +102,8 @@ export function AccountControls() {
     <SettingsRow label={t("settings.account.verification")}>
       <span className="settings-value">{t(`settings.account.verification.${account.verification.status}`)}</span>
     </SettingsRow>
+    {account.verification.status !== "pending" && account.verification.status !== "verified" &&
+      <VerificationRequest onSent={() => setAttempt(value => value + 1)} />}
     <SettingsRow label={t("settings.account.storage")}>
       <span className="settings-value">{t("settings.account.storageUsed", { used: size.format(account.used_bytes / 1e6), limit: size.format(account.limit_bytes / 1e6) })}</span>
     </SettingsRow>

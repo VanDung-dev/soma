@@ -3,7 +3,7 @@
 .module-preferences:has(.pack-mode) { gap: var(--panel-gap); }
 .module-preferences .pack-mode { min-height: 28px; gap: 6px; }
 .module-preferences .pack-mode label { font-size: 12px; padding-right: 0; cursor: pointer; }
-.module-page { display: grid; grid-template-rows: auto minmax(0, 1fr); height: var(--scaled-viewport-height); min-width: 0; overflow: hidden; color: var(--text); background: var(--page-bg); }
+.module-page { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); height: var(--scaled-viewport-height); min-width: 0; overflow: hidden; color: var(--text); background: var(--page-bg); }
 .module-header { min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 10px 0 10px; }
 .macos-window .module-header { padding-left: 100px; user-select: none; -webkit-user-select: none; }
 .windows-window .module-header { gap: 10px; padding-right: 0; user-select: none; -webkit-user-select: none; }

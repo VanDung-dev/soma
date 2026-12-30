@@ -17,10 +17,13 @@ type StudyWorkspaceProps = {
   lesson: Lesson;
   fileImages?: LessonImages;
   progressId?: string;
+  revision: number;
   authoring?: {
     saved?: Lesson;
     saving: boolean;
-    saveFailed: boolean;
+    saveFailed?: "save" | "conflict";
+    autosave: boolean;
+    cloud?: ReactNode;
     onSave: (lesson: Lesson, images: LessonImages) => Promise<boolean>;
     onDraftChange: (lesson: Lesson) => void;
     exitRef: Ref<StudyEditorExitHandle>;
@@ -32,7 +35,7 @@ type StudyWorkspaceProps = {
 };
 
 export function StudyProjectWorkspace({
-  lesson, fileImages, progressId, authoring, onBack, onToggleEditing, exporting, onExport,
+  lesson, fileImages, progressId, revision, authoring, onBack, onToggleEditing, exporting, onExport,
 }: StudyWorkspaceProps) {
   const [selected, setSelected] = useState<string>();
   const [editorOutlineOpen, setEditorOutlineOpen] = useState(isTauri());
@@ -42,7 +45,7 @@ export function StudyProjectWorkspace({
   function render(catalog: Catalog) {
     if (authoring) {
       return <StudyEditor catalog={catalog} lesson={lesson} saved={authoring.saved ?? lesson} selected={selected} outlineInitiallyOpen={editorOutlineOpen}
-        onSelect={setSelected} saving={authoring.saving} saveFailed={authoring.saveFailed}
+        onSelect={setSelected} saving={authoring.saving} saveFailed={authoring.saveFailed} autosave={authoring.autosave} cloud={authoring.cloud}
         locale={locale} onLocaleChange={setLocale}
         onChange={authoring.onSave} onDraftChange={authoring.onDraftChange} onBack={onBack} exitRef={authoring.exitRef}
         onStopEditing={onToggleEditing} />;
@@ -57,7 +60,7 @@ export function StudyProjectWorkspace({
 
   return <LessonScreen mode={mode}>
     <LessonWorkspaceCatalog>{catalog =>
-      <LessonImageProvider key={mode} lesson={lesson} fileImages={fileImages}>{render(catalog)}</LessonImageProvider>
+      <LessonImageProvider key={`${mode}-${revision}`} lesson={lesson} fileImages={fileImages}>{render(catalog)}</LessonImageProvider>
     }</LessonWorkspaceCatalog>
   </LessonScreen>;
 }

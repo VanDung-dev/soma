@@ -11,12 +11,15 @@
 .quiz-choices label[data-answer-result="correct"] { background-color: var(--success-bg); }
 .quiz-choices label[data-answer-result="incorrect"] { background-color: var(--danger-bg); }
 .quiz-choices label > span { min-width: 0; overflow-wrap: anywhere; }
+.quiz-choices label > .line-md-icon { flex-shrink: 0; margin-inline-start: auto; }
+.quiz-choices label[data-answer-result="correct"] > .line-md-icon { color: var(--success); }
 .quiz-answer-explanation { display: grid; gap: 4px; padding: var(--panel-padding); border: 1px solid var(--line-strong); border-radius: var(--quiz-question-inner-radius); background: var(--panel-bg); }
 .quiz-answer-explanation > h4 { margin: 0; color: var(--accent); font: 650 14px/1.4 var(--font-ui); }
 .quiz-fields .quiz-choices { margin: 0; }
 .quiz-fields .quiz-choices legend { font-size: 13px; }
 .quiz-question-editor, .quiz-questions { display: grid; gap: 12px; }
 .quiz-questions { container: quiz-questions / inline-size; }
+.quiz-question-actions .quiz-choice-hint { margin: 0; }
 .quiz-question-actions { display: flex; flex-wrap: wrap; align-items: center; flex-shrink: 0; justify-content: flex-end; gap: 8px; }
 .quiz-question-navigation { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-end: auto; }
 .quiz-question-navigation > span { color: var(--muted); font: 12px/1.4 var(--font-ui); }
@@ -57,7 +60,7 @@
 .quiz-question-choices { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 .quiz-question-choices legend { margin-bottom: 8px; font-size: 12px; }
 .quiz-question-choice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-.quiz-fields .quiz-question-choice input:not([type=radio], [type=checkbox]) { min-height: 28px; height: 28px; padding: 4px 10px; font-size: 13px; }
+.quiz-fields .quiz-question-choice input:not([type=radio], [type=checkbox]) { min-height: var(--study-button-height); height: var(--study-button-height); padding: 4px 10px; font-size: 13px; }
 .quiz-answer-control { width: 24px; height: 24px; flex: none; }
 .quiz-answer-control input:not(:checked) + .checkbox-icon path:nth-child(2) { display: none; }
 .quiz-question .lesson-button, .quiz-question-editor > .lesson-button { justify-self: start; }

@@ -4,7 +4,7 @@ import { useLessonImages } from "./image-context";
 import { defaultImageCrop, lessonMediaFields } from "./image-crop";
 import type { LessonImageField, LessonMediaPatch } from "./image-crop";
 
-export type LessonImageUpload = { field: LessonImageField; stage?: LessonImageStage; error?: string };
+export type LessonImageUpload = { field: LessonImageField; stage?: LessonImageStage; failed?: boolean };
 
 export function useLessonCoverUpload(saving: boolean, updateDraft: (patch: LessonMediaPatch) => void) {
   const images = useLessonImages();
@@ -27,7 +27,7 @@ export function useLessonCoverUpload(saving: boolean, updateDraft: (patch: Lesso
       setImageUpload(undefined);
     } catch (cause) {
       console.error("Lesson image upload failed", cause);
-      setImageUpload({ field, error: String(cause) });
+      setImageUpload({ field, failed: true });
     }
   }
 

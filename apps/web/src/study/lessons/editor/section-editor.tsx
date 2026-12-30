@@ -56,12 +56,13 @@ export function useQuestionTagAuthoring(base: StudyTagAuthoring, active: LessonS
   };
 }
 
-export function LessonSectionEditor({ active, editorLanguage, showModel, updateActive, captureModelView, setContentImageUploading }: {
+export function LessonSectionEditor({ active, editorLanguage, showModel, updateActive, captureModelView, contentImageUploading, setContentImageUploading }: {
   active: LessonStep;
   editorLanguage: Language;
   showModel: boolean;
   updateActive: (step: LessonStep) => void;
   captureModelView: () => SceneView | undefined;
+  contentImageUploading: boolean;
   setContentImageUploading: (uploading: boolean) => void;
 }) {
   const { t } = useLanguage();
@@ -70,7 +71,7 @@ export function LessonSectionEditor({ active, editorLanguage, showModel, updateA
   const text = (key: "lessons.sectionType" | "lessons.mode.content" | "lessons.mode.questions") =>
     translateMessage(key, editorLanguage);
   return <div className="lesson-step-tab-panel">
-    <SettingsOptions<LessonMode> id={modeId} label={text("lessons.sectionType")} value={mode} buttons
+    <SettingsOptions<LessonMode> id={modeId} label={text("lessons.sectionType")} value={mode} buttons disabled={contentImageUploading}
       options={[["content", text("lessons.mode.content")], ["questions", text("lessons.mode.questions")]]}
       onChange={mode => updateActive({ ...active, mode })} />
     {mode !== "questions" && <Suspense fallback={<p role="status">{t("lessons.loadingEditor")}</p>}>

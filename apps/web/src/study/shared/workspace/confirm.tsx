@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import { AlertCard } from "../../../shared/ui/alert-card";
+import { lessonIncomplete } from "../contract";
+import type { Lesson } from "../contract";
 
 type Result = boolean | "save";
 type Request = { message: string; action: string; saveAction?: string; cancelAction?: string; resolve: (result: Result) => void };
@@ -41,3 +43,13 @@ export function LessonConfirmProvider({ children }: { children: ReactNode }) {
 }
 
 export const useLessonConfirm = () => useContext(ConfirmContext);
+
+export function useLessonExportConfirm() {
+  const { t } = useLanguage();
+  const confirm = useLessonConfirm();
+  return async (lesson: Lesson) => {
+    const issue = lessonIncomplete(lesson);
+    return !issue || !!await confirm(t("lessons.confirmExportIncomplete", { issue: t(`lessons.validation.${issue.reason}`, { step: issue.step }) }),
+      t("lessons.exportShort"));
+  };
+}

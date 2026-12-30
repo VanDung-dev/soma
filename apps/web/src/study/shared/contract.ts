@@ -166,6 +166,14 @@ export function readLesson(value: unknown, draft = false): Lesson {
   return value as Lesson;
 }
 
+export function lessonIncomplete(lesson: Lesson) {
+  try { readLesson(lesson); }
+  catch (cause) {
+    if (cause instanceof LessonValidationError) return cause;
+    throw cause;
+  }
+}
+
 function membership(lesson: Lesson, members: (id: string) => readonly string[]) {
   const ids = new Set([
     ...lesson.steps.flatMap(step => step.kind === "text" ? [] : [step.targetId, ...(step.modelIds ?? [])]),
@@ -181,5 +189,6 @@ export function validateLessonTargets(lesson: Lesson, structureIds: readonly str
 export function lessonPreviewIssues(lesson: Lesson, structureIds: readonly string[], members: (id: string) => readonly string[]) {
   const issues = content.lesson_preview_issues(JSON.stringify(lesson), structureIds, membership(lesson, members)) as
     [string, { reason: ValidationReason; message: string; step: number }][];
-  return new Map(issues.map(([id, error]) => [id, new LessonValidationError(error.reason, error.message, error.step)]));
+  // A missing lesson title is reported for every section but does not make any of them unfinished.
+  return new Map(issues.filter(([, error]) => error.reason !== "details").map(([id, error]) => [id, new LessonValidationError(error.reason, error.message, error.step)]));
 }

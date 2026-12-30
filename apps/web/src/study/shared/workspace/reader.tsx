@@ -156,7 +156,7 @@ export function StudyReaderWorkspace({
         tags={tags} catalog={catalog} language={locale.language} fallback={locale.fallback} viewer={viewer} />}
       hud={{
         className: `lesson-player-hud`, totalSystems: modelIds.length, showProgress: !modelMissing,
-        status: modelMissing ? <p className="model-status" role="status">{t("lessons.validation.target", { step: index + 1 })}</p>
+        status: modelMissing ? <p className="model-status" role="status">{t("lessons.targetError")}</p>
           : sceneFailed ? <p className="model-status model-error" role="alert">{t("lessons.targetError")}</p>
           : undefined,
         afterStatus: !state.building && !state.error && !sceneUsable && <p className="model-status" role="status">{t("lessons.targetError")}</p>,
@@ -178,18 +178,19 @@ export function StudyReaderWorkspace({
         actions={complete
           ? <button className={`lesson-button`} onClick={() => move(0)}>{t("lessons.review")}</button>
           : <button className={`lesson-button lesson-primary`} disabled={nextLocked}
-            title={nextDescription} aria-description={nextDescription}
+            aria-describedby={nextDescription ? "lesson-next-reason" : undefined}
             onClick={() => updateProgress({ kind: "advance", stepId: step.id, nextStepId: section.next?.id })}>
             {t(section.next ? "lessons.next" : "lessons.finish")}
           </button>}
       />
+      {nextDescription && <p className="lesson-document-hint" id="lesson-next-reason">{nextDescription}</p>}
       {progressUnsaved && <p className="model-status" role="status">{t("lessons.progressUnsaved")}</p>}
       <div className={`information-content lesson-reader-body`} ref={reader}>
         {complete ? <h2 id={`lesson-step-title`} ref={heading} tabIndex={-1}>{t("lessons.completed")}</h2> : <>
           <h2 id={`lesson-step-title`} className={`lesson-step-title`} ref={heading} tabIndex={-1}>{sectionTitle}</h2>
           {step.sceneRef && <p className="model-status" role="status">{t("lessons.sceneFileUnavailable")}</p>}
           {sectionNotice}
-          {issue && <p className={`model-status lesson-preview-issue`} role="status">{t(`lessons.validation.${issue.reason}`, { step: issue.step })}</p>}
+          {issue && <p className={`model-status lesson-preview-issue`} role="status">{t("lessons.sectionIncomplete")}</p>}
         </>}
         {children}
       </div>

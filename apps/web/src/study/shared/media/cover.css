@@ -7,4 +7,5 @@
 :is(.lesson-school-logo-controls, .lesson-details-cover > .lesson-school-logo, .lesson-card-media > .lesson-school-logo) { margin-inline: var(--study-cover-logo-inset); margin-block-start: calc(var(--study-cover-logo-size) / -2); }
 .lesson-school-logo { position: relative; display: block; flex: none; width: var(--study-school-logo-size, 40px); overflow: hidden; }
 :is(.lesson-details-cover, .lesson-card-media) > .lesson-school-logo { --study-school-logo-size: var(--study-cover-logo-size); z-index: 1; border-radius: var(--inner-radius); background: var(--surface); }
+.lesson-details-cover:has(.lesson-cover-dropzone--logo) { --study-cover-logo-size: max(25cqi, 64px); }
 .lesson-cover-dropzone.lesson-cover-dropzone--logo, .lesson-school-logo-controls > .lesson-cover-preview-card { width: var(--study-cover-logo-size); }

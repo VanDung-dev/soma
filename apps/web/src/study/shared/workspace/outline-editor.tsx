@@ -9,9 +9,10 @@ import { cssZoom } from "../../../shared/ui/css-zoom";
 type Drag = { id: string; from: number; to: number; slot: number; pointer?: number; x: number; y: number;
   preview?: { width: number; height: number; offsetX: number; offsetY: number } };
 
-export function LessonOutline({ compact, steps, selected, locale, onSelect, onMove, onRemove }: {
+export function LessonOutline({ compact, steps, selected, locale, disabled, onSelect, onMove, onRemove }: {
 
   compact: boolean;
+  disabled: boolean;
   steps: LessonStep[]; selected?: string; locale: LessonLocale;
   onSelect: (id: string) => void; onMove: (from: number, to: number) => void; onRemove: () => void;
 }) {
@@ -89,7 +90,7 @@ export function LessonOutline({ compact, steps, selected, locale, onSelect, onMo
       item: { className: compact ? `lesson-outline-item` : cardClassName, [stepAttribute]: step.id, "data-selected": current,
         "data-dragging": drag?.id === step.id, "data-drop-before": drag && drag.to !== drag.from && drag.slot === i,
         "data-drop-after": drag && drag.to !== drag.from && drag.slot === steps.length && i === steps.length - 1 },
-      button: { title: compact ? name : undefined, "aria-keyshortcuts": current ? "Delete Backspace" : undefined },
+      button: { title: compact ? name : undefined, disabled: disabled && !current, "aria-keyshortcuts": current ? "Delete Backspace" : undefined },
       indicator: compact ? <span className="lesson-outline-status" aria-hidden="true" /> : undefined,
       controls: !compact && <button className="lesson-drag-handle" aria-label={t("lessons.dragStep", { name })}
             aria-describedby="lesson-drag-instructions" aria-pressed={drag?.id === step.id}

@@ -156,15 +156,17 @@ function StudyExportButton({ exporting, disabled, onExport }: { exporting: boole
 }
 
 export function StudyEditorHeader({
-  language, languages, onLanguageChange, dirty, saving, exporting, actionsBlocked, onSave, onExport, onStopEditing, ...header
+  language, languages, languageDisabled, onLanguageChange, dirty, saving, exporting, actionsBlocked, cloud, onSave, onExport, onStopEditing, ...header
 }: StudyHeaderProps & {
   language: Language;
   languages?: readonly Language[];
+  languageDisabled: boolean;
   onLanguageChange: (language: Language) => void;
   dirty: boolean;
   saving: boolean;
   exporting: boolean;
   actionsBlocked: boolean;
+  cloud?: ReactNode;
   onSave: () => void;
   onExport: () => void;
   onStopEditing: () => void;
@@ -173,23 +175,23 @@ export function StudyEditorHeader({
   const saveLabel = t(dirty ? "lessons.saveLesson" : "lessons.savedShort");
   return <StudyHeader {...header}
     subtitle={<p className="lesson-writing-language" role="status">{t("lessons.writingLanguage")}: <strong lang={language}>{languageNames[language]}</strong></p>}
-    navigation={<button className="lesson-button lesson-primary" aria-label={saveLabel}
+    navigation={<><button className="lesson-button lesson-primary" aria-label={saveLabel}
       data-saved={!dirty} disabled={!dirty || saving || actionsBlocked} aria-busy={saving} onClick={onSave}>
       <span className="lesson-action-full">{saveLabel}</span>
       <span className="lesson-action-short">{t(dirty ? "lessons.saveLessonShort" : "lessons.savedShort")}</span>
-    </button>}
+    </button>{cloud}</>}
     actions={<>
       <div className="lesson-languages" role="group" aria-label={t("lessons.writingLanguage")}>
         {(["vi", "en"] as const).map(value => {
           const label = languageNames[value];
           const enabled = !languages || languages.includes(value);
-          return <button key={value} type="button" aria-pressed={language === value} disabled={!enabled}
+          return <button key={value} type="button" aria-pressed={language === value} disabled={!enabled || languageDisabled}
             aria-label={label} title={enabled ? label : t("lessons.languageDisabled")}
             onClick={() => onLanguageChange(value)}>{value.toUpperCase()}</button>;
         })}
       </div>
       <StudyExportButton exporting={exporting} disabled={actionsBlocked} onExport={onExport} />
-      <StudyEditModeSwitch checked={true} disabled={saving || actionsBlocked} onToggle={onStopEditing} />
+      <StudyEditModeSwitch checked={true} disabled={actionsBlocked} onToggle={onStopEditing} />
     </>} />;
 }
 
@@ -245,11 +247,11 @@ function LessonOutlineRow({ label, indicator, ...props }: ButtonHTMLAttributes<H
   </button>;
 }
 
-export function LessonOutlineDetails({ current, onSelect }: { current: boolean; onSelect: () => void }) {
+export function LessonOutlineDetails({ current, disabled, onSelect }: { current: boolean; disabled?: boolean; onSelect: () => void }) {
   const { t } = useLanguage();
   const label = t("lessons.details");
   return <button type="button" className="lesson-outline-row lesson-outline-details" aria-current={current ? "true" : undefined}
-    title={label} onClick={onSelect}>
+    title={label} disabled={disabled} onClick={onSelect}>
     <span className="lesson-outline-label">{label}</span>
     <span className="study-outline-details-icon" aria-hidden="true">i</span>
   </button>;

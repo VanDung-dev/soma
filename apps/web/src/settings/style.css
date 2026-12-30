@@ -20,6 +20,7 @@
 .settings-value { margin-inline-start: auto; color: var(--muted); font-size: var(--settings-label-size); overflow-wrap: anywhere; }
 .settings-number-control { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
 .settings-number { width: 48px; height: var(--settings-control-size); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--text); font: inherit; text-align: end; }
+.settings-text { flex: 0 1 320px; min-width: 0; margin-inline-start: auto; text-align: start; }
 .settings-guide-content { font-size: 13px; line-height: 1.5; }
 .settings-guide-content :is(h3, p) { padding-inline: var(--panel-padding); }
 .settings-guide-content > h3 { margin: 14px 0 10px; font-size: 15px; }

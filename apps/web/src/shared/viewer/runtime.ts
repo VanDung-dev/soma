@@ -41,6 +41,7 @@ export class ViewerRuntime implements StudyViewer {
 
   constructor(private host: HTMLElement, private options: {
     viewport: () => Viewport;
+    focusViewport?: () => Viewport;
     viewportElement?: HTMLElement;
     overviewBounds?: () => [top: number, bottom: number];
     onState: (patch: Partial<ViewerState>, visibleIds?: ReadonlySet<string>) => void;
@@ -571,7 +572,7 @@ export class ViewerRuntime implements StudyViewer {
     const motionTime = this.animationTime();
     let visibility: VisibilityUpdate | undefined;
     const success = this.operate(viewer => {
-      const result: { visibility: VisibilityUpdate } = viewer.focus_scene(ids, folder, this.options.viewport(), motionTime);
+      const result: { visibility: VisibilityUpdate } = viewer.focus_scene(ids, folder, (this.options.focusViewport ?? this.options.viewport)(), motionTime);
       visibility = result.visibility;
       this.cameraChanged();
     });
@@ -599,6 +600,7 @@ export class ViewerRuntime implements StudyViewer {
   centerReader(expanded: boolean, viewport: Viewport) {
     this.operate(viewer => {
       if (viewer.explosion_active()) viewer.reframe(...viewport);
+      else if (!expanded) viewer.set_layout_frame(...viewport);
       const now = this.animationTime();
       if (expanded) viewer.center(viewport[0] + viewport[2] / 2, viewport[1] + viewport[3] / 2, now);
       else viewer.clear_center(now);

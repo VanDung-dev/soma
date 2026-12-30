@@ -51,7 +51,7 @@ export function LessonImageEditor({ lesson, field, upload, disabled, onFile, onC
   const { dragging: dragOver, dropProps } = useLessonImageDrop(handleFile, disabled);
   const feedback = <>
     {currentUpload?.stage && <LessonImageProgress stage={currentUpload.stage} />}
-    {currentUpload?.error && <p role="alert">{t("lessons.imageAddError")} {currentUpload.error}</p>}
+    {currentUpload?.failed && <p role="alert">{t("lessons.imageAddError")}</p>}
   </>;
 
   return <div className={`lesson-image-editor ${logo ? `lesson-school-logo-controls` : `lesson-cover-editor`}`}>

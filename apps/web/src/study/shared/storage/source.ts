@@ -44,10 +44,7 @@ export async function listStudyDocuments() {
   for (const key of keys) {
     try {
       const id = key.slice(LESSON_STORAGE_PREFIX.length);
-      const lesson = await withLessonLock(id, async () => {
-        const raw = localStorage.getItem(key);
-        return raw === null ? undefined : readStoredLesson(id, raw);
-      });
+      const lesson = await readBrowserLesson(id);
       if (!lesson) continue;
       if (key !== LESSON_STORAGE_PREFIX + lesson.id) throw new Error("Lesson ID does not match its storage key");
       documents.push(lesson);
@@ -56,6 +53,24 @@ export async function listStudyDocuments() {
     }
   }
   return { documents, invalidKeys };
+}
+
+function readBrowserLesson(id: string) {
+  return withLessonLock(id, async () => {
+    const raw = localStorage.getItem(LESSON_STORAGE_PREFIX + id);
+    return raw === null ? undefined : readStoredLesson(id, raw);
+  });
+}
+
+export async function readSavedLesson(id: string) {
+  await getContent();
+  const json = isTauri() ? await invoke<string | null>("get_saved_lesson", { id }) : JSON.stringify(await readBrowserLesson(id));
+  if (!json || json.includes("[Missing lesson text content]") || lesson_draft_paths(json).length) throw "damaged";
+  return readLesson(JSON.parse(json), true);
+}
+
+export class LessonChangedError extends Error {
+  constructor() { super("The lesson changed in another tab."); }
 }
 
 export async function saveLesson(lesson: Lesson, previous?: Lesson, incoming: LessonImages = new Map()) {
@@ -74,7 +89,7 @@ export async function saveLesson(lesson: Lesson, previous?: Lesson, incoming: Le
     const current = localStorage.getItem(key);
     const stored = current !== null && previous ? JSON.stringify(await readStoredLesson(lesson.id, current)) : undefined;
     if (current !== null && !previous || !lesson_draft_matches(stored, previous && JSON.stringify(previous))) {
-      throw new Error("The lesson changed in another tab.");
+      throw new LessonChangedError();
     }
     const images = await loadLessonImages(lesson.id);
     const previousPaths = new Set(images.keys());
@@ -86,7 +101,7 @@ export async function saveLesson(lesson: Lesson, previous?: Lesson, incoming: Le
     try {
       await storeBrowserLessonImages(lesson.id, newImages);
       await storeBrowserLessonContent(lesson.id, new Map(contents));
-      if (localStorage.getItem(key) !== current) throw new Error("The lesson changed in another tab.");
+      if (localStorage.getItem(key) !== current) throw new LessonChangedError();
       localStorage.setItem(key, metadata);
     } catch (error) {
       await retainBrowserLessonImages(lesson.id, previousPaths, current).catch(cleanupError => console.error("Lesson image rollback failed", cleanupError));
@@ -112,7 +127,7 @@ export async function removeLesson(lesson: Lesson) {
     const key = LESSON_STORAGE_PREFIX + lesson.id;
     const current = localStorage.getItem(key);
     if (!current || !lesson_draft_matches(JSON.stringify(await readStoredLesson(lesson.id, current)), JSON.stringify(lesson))) {
-      throw new Error("The lesson changed in another tab.");
+      throw new LessonChangedError();
     }
     localStorage.removeItem(key);
     await retainBrowserLessonContent(lesson.id, new Set(), () => localStorage.getItem(key) === null)

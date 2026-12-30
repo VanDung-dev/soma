@@ -1,6 +1,6 @@
 import type { Lesson } from "../shared/contract";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useLanguage } from "../../shared/i18n";
 import { LineIcon } from "../../shared/ui/icons";
 import { AlertCard } from "../../shared/ui/alert-card";
@@ -15,11 +15,12 @@ export function StudyImportIcon() {
   </svg>;
 }
 
-export function StudyLibrary({ documents, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, exportingId, onExport, onRemove }: {
-  documents: Lesson[]; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
+export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, exportingId, onExport, cloudButton, onRemove }: {
+  documents: Lesson[]; cloudOnly?: ReadonlySet<string>; onDownload?: (lesson: Lesson) => void; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
   dragging: boolean; onDraggingChange: (dragging: boolean) => void;
   onCreate: () => void; onImport: (file: File) => Promise<Lesson | undefined>; onStart: (lesson: Lesson) => void;
   exportingId?: string; onExport: (lesson: Lesson) => void;
+  cloudButton?: (lesson: Lesson) => ReactNode;
   onRemove: (lesson: Lesson) => void;
 }) {
   const { language, t } = useLanguage();
@@ -37,7 +38,7 @@ export function StudyLibrary({ documents, loading, saving, importing, error, tit
     const content = searchable([lesson.title.vi, lesson.title.en, lesson.author ?? "", lessonPlainText(lesson.summary, "vi"), lessonPlainText(lesson.summary, "en"),
       lessonTitle(lesson)].join(" "));
     return terms.every(term => content.includes(term));
-  });
+  }).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   async function receiveFiles(files: File[]) {
     if (busy) return;
     setNotice("");
@@ -143,20 +144,24 @@ export function StudyLibrary({ documents, loading, saving, importing, error, tit
       {matching.map(lesson => {
         const name = lessonTitle(lesson);
         const schoolName = lesson.schoolName?.trim();
+        const inCloud = !!cloudOnly?.has(lesson.id);
         const exportLabel = t("lessons.export", { extension: studyFileExtension });
         return <li className="study-card" key={lesson.id}>
-          <LessonCoverMedia variant="card" lesson={lesson} coverOverlay={<>
+          <LessonCoverMedia variant="card" lesson={lesson} coverOverlay={inCloud ? <span className="study-card-language">{t("study.cloud.only")}</span> : <>
             <span className="study-card-language"><span className="sr-only">{t("language.selector.label")}: </span>{lessonLanguageTag(lesson).toUpperCase()}</span>
           </>} />
           <div className="study-card-content">
             <h3>{name}</h3>
             {schoolName && <div className="lesson-school">{schoolName}</div>}
             <div className="study-card-actions">
+              {inCloud ? <button type="button" className="lesson-button lesson-primary study-card-download" disabled={busy} onClick={() => onDownload?.(lesson)}>{t("study.cloud.download")}<LineIcon name="arrow-small-right" /></button> : <>
               <button type="button" className="lesson-button lesson-primary" disabled={busy} onClick={() => onStart(lesson)}>{t("lessons.start")}<LineIcon name="arrow-small-right" /></button>
               <button type="button" className="controls-info study-card-export" aria-label={exportLabel} title={exportLabel}
                 disabled={busy || exportingId !== undefined} aria-busy={exportingId === lesson.id} onClick={() => onExport(lesson)}>
                 <LineIcon name="arrow-small-right" />
               </button>
+              {cloudButton?.(lesson)}
+              </>}
               <button type="button" className="controls-info study-card-delete" aria-label={t("lessons.remove")} title={`${t("lessons.remove")}: ${name}`} disabled={busy} onClick={() => onRemove(lesson)}><LineIcon name="close-small" /></button>
             </div>
           </div>

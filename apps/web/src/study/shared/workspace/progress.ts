@@ -5,8 +5,7 @@ import type { LessonQuestionDisplay, LessonStep } from "../contract";
 export type StudyProgressAction =
   | { kind: "jump"; stepId?: string }
   | { kind: "advance"; stepId: string; nextStepId?: string }
-  | { kind: "check_answers"; stepId: string; answers: { questionId: string; answerIds: readonly string[]; choiceIds: readonly string[] }[] }
-  | { kind: "reset_answers"; stepId: string };
+  | { kind: "check_answers"; stepId: string; answers: { questionId: string; answerIds: readonly string[]; choiceIds: readonly string[] }[] };
 
 export type StudyPlayback = {
   index: number;
@@ -20,6 +19,8 @@ export type StudyPlayback = {
   rows: { read: boolean; locked: boolean }[];
 };
 
+const PROGRESS_STORAGE_PREFIX = "soma.lesson-progress-v1:";
+
 type ProgressSection = Pick<LessonStep, "id" | "mode" | "questionRef"> & { questions: readonly LessonQuestionDisplay[] };
 
 function storedProgress(key: string) {
@@ -27,8 +28,12 @@ function storedProgress(key: string) {
   catch { return "null"; }
 }
 
+export function removeLessonProgress(lessonId: string) {
+  localStorage.removeItem(PROGRESS_STORAGE_PREFIX + lessonId);
+}
+
 export function useLessonProgress(lessonId: string, sections: readonly ProgressSection[], issues: ReadonlyMap<string, unknown>) {
-  const key = "soma.lesson-progress-v1:" + lessonId;
+  const key = PROGRESS_STORAGE_PREFIX + lessonId;
   const rules = useMemo(() => sections.map(({ id, mode, questionRef, questions }) => ({
     id, mode, questionRef, questions: questions.map(({ id, answerIds, canSubmit }) => ({ id, answerIds: canSubmit ? answerIds : [] })),
   })), [sections]);

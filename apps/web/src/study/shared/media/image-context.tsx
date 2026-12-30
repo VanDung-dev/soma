@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Lesson } from "../contract";
 import { useLanguage } from "../../../shared/i18n";
@@ -7,7 +7,7 @@ import type { LessonImages } from "../storage/images";
 import { lessonImagePaths } from "../rich-text";
 import type { LessonImageStage } from "../storage/archive";
 
-type ImageContext = { urls: Map<string, string>; paths: Map<string, string>; images: LessonImages; embedded: boolean; retain: (lesson: Lesson) => void; add: (blob: Blob, onProgress?: (stage: LessonImageStage) => void) => Promise<string> };
+type ImageContext = { urls: Map<string, string>; paths: Map<string, string>; images: LessonImages; embedded: boolean; add: (blob: Blob, onProgress?: (stage: LessonImageStage) => void) => Promise<string> };
 const context = createContext<ImageContext | null>(null);
 
 export function useLessonImages() {
@@ -52,6 +52,7 @@ export function LessonImageProvider({ lesson, children, fileImages }: {
   const pathsByUrl = useRef(new Map<string, string>());
   const blobs = useRef<LessonImages>(new Map());
   const add = useRef<ImageContext["add"]>(async () => { throw new Error("Image storage is not ready"); });
+  const usedPaths = useEffectEvent(() => lessonImagePaths(lesson));
   useEffect(() => {
     let active = true;
     const current = new Map<string, string>();
@@ -81,26 +82,18 @@ export function LessonImageProvider({ lesson, children, fileImages }: {
         const image = await readLessonImage(blob, onProgress);
         if (!active) throw new Error("Lesson editor closed");
         onProgress?.("saving");
-        const stored = new Map(currentBlobs).set(image.path, image.blob);
-        checkImageCollection(stored);
+        // Images removed from the lesson stay in memory for undo but do not count towards its limits.
+        const used = usedPaths();
+        checkImageCollection(new Map([...currentBlobs].filter(([path]) => used.has(path))).set(image.path, image.blob));
         return registerImage(image.path, image.blob);
       };
       setReady(true);
     })().catch(error => { if (active) { console.error("Lesson images failed", error); setFailed(true); } });
     return () => { active = false; currentPaths.forEach((_, url) => URL.revokeObjectURL(url)); };
   }, [lesson.id, attempt, fileImages]);
-  function retain(saved: Lesson) {
-    const paths = lessonImagePaths(saved);
-    for (const path of blobs.current.keys()) {
-      if (paths.has(path)) continue;
-      blobs.current.delete(path);
-      const url = urls.current.get(path);
-      if (url) { URL.revokeObjectURL(url); pathsByUrl.current.delete(url); urls.current.delete(path); }
-    }
-  }
   if (!ready && !failed) return <p role="status">{t("lessons.loading")}</p>;
   return <>
     {failed && <div role="alert"><p>{t("lessons.imageLoadError")}</p><button className="lesson-button" onClick={() => setAttempt(value => value + 1)}>{t("lessons.retry")}</button></div>}
-    <context.Provider value={{ urls: urls.current, paths: pathsByUrl.current, images: blobs.current, embedded: !!fileImages, retain, add: (blob, onProgress) => add.current(blob, onProgress) }}>{children}</context.Provider>
+    <context.Provider value={{ urls: urls.current, paths: pathsByUrl.current, images: blobs.current, embedded: !!fileImages, add: (blob, onProgress) => add.current(blob, onProgress) }}>{children}</context.Provider>
   </>;
 }

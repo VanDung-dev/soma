@@ -1,6 +1,6 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { useLessonImages } from "../../shared/media/image-context";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Catalog } from "../../../shared/catalog/types";
 import { translateMessage, useLanguage } from "../../../shared/i18n";
 import type { Language } from "../../../shared/i18n";
@@ -19,7 +19,7 @@ import { LessonOutline } from "../../shared/workspace/outline-editor";
 import { LessonContentPanel, LessonOutlineDetails, LessonStepNavigation, StudyEditorHeader, StudyWorkspaceLayout, useStudyOutline } from "../../shared/workspace/workspace";
 import type { StudyEditorExitHandle } from "../../shared/workspace/exit";
 import type { LessonImages } from "../../shared/storage/images";
-import { useLessonConfirm } from "../../shared/workspace/confirm";
+import { useLessonConfirm, useLessonExportConfirm } from "../../shared/workspace/confirm";
 import { useModelSettings } from "./model-settings";
 import { LessonSectionEditor, useQuestionTagAuthoring } from "./section-editor";
 
@@ -30,7 +30,9 @@ type StudyEditorProps = {
   selected?: string;
   outlineInitiallyOpen: boolean;
   saving: boolean;
-  saveFailed: boolean;
+  saveFailed?: "save" | "conflict";
+  autosave: boolean;
+  cloud?: ReactNode;
   locale?: Language;
   onLocaleChange: (language: Language) => void;
   onSelect: (id?: string) => void;
@@ -42,19 +44,21 @@ type StudyEditorProps = {
 };
 
 export function StudyEditor({
-  catalog, lesson, saved, selected, outlineInitiallyOpen, saving, saveFailed, locale, onLocaleChange, onSelect, onChange,
+  catalog, lesson, saved, selected, outlineInitiallyOpen, saving, saveFailed, autosave, cloud, locale, onLocaleChange, onSelect, onChange,
   onDraftChange, onStopEditing, onBack, exitRef,
 }: StudyEditorProps) {
   const { language, t } = useLanguage();
-  const { images, retain } = useLessonImages();
+  const { images } = useLessonImages();
   const confirm = useLessonConfirm();
+  const confirmExport = useLessonExportConfirm();
   const draft = lesson;
   const [error, setError] = useState("");
   const [saveNotice, setSaveNotice] = useState("");
   const draftDirty = JSON.stringify({ ...draft, version: saved.version }) !== JSON.stringify(saved);
   const [sceneDirty, setSceneDirty] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const { imageUpload, imageUploading: coverUploading, uploadLessonImage } = useLessonCoverUpload(saving, updateDraft);
+  const savingBlocks = saving && !autosave;
+  const { imageUpload, imageUploading: coverUploading, uploadLessonImage } = useLessonCoverUpload(savingBlocks, updateDraft);
   const [contentImageUploading, setContentImageUploading] = useState(false);
   const imageUploading = coverUploading || contentImageUploading;
   const [orderStatus, setOrderStatus] = useState("");
@@ -87,7 +91,8 @@ export function StudyEditor({
   const focusAdded = useRef<string | null>(null);
   const sceneHandle = useRef<EditorSceneHandle>(null);
   const editRevision = useRef(0);
-  const settings = useModelSettings({ catalog, selected, captureScene, onEdit: () => { editRevision.current++; } });
+  const editedAt = useRef(0);
+  const settings = useModelSettings({ catalog, selected, captureScene, onEdit: markEdited });
   useEffect(() => { heading.current?.focus(); }, []);
   useEffect(() => {
     if (focusAdded.current && focusAdded.current === selected) {
@@ -108,6 +113,25 @@ export function StudyEditor({
     },
   }));
 
+  const saveAutomatically = useEffectEvent(async () => {
+    if (saving || imageUploading || settings.open || performance.now() - editedAt.current < (saveFailed ? 10000 : 1000)) return;
+    const sceneReady = !sceneDirty || !showModel || !!sceneHandle.current?.capture();
+    const captured = sceneReady ? captureSceneDraft() : undefined;
+    if (!captured && !draftDirty) return;
+    editedAt.current = performance.now();
+    if (await store(captured ?? draft) && captured) setSceneDirty(false);
+  });
+  useEffect(() => {
+    if (!autosave || !isDirty) return;
+    const timer = setInterval(() => void saveAutomatically(), 250);
+    return () => clearInterval(timer);
+  }, [autosave, isDirty]);
+
+  function markEdited() {
+    editRevision.current++;
+    editedAt.current = performance.now();
+  }
+
   function captureScene() {
     const snapshot = sceneHandle.current?.capture();
     if (!snapshot) setError(t("lessons.sceneSaveUnavailable"));
@@ -115,7 +139,7 @@ export function StudyEditor({
   }
 
   function stage(next: Lesson) {
-    editRevision.current++;
+    markEdited();
     setError("");
     setSaveNotice("");
     const edited = { ...next, preloadModelIds: undefined };
@@ -244,16 +268,17 @@ export function StudyEditor({
 
   async function save(captureUnchanged: boolean) {
     if (saving || imageUploading) return false;
-    const revision = editRevision.current;
     const capturedDraft = captureSceneDraft(captureUnchanged);
-    if (!capturedDraft) return false;
-    const nextDraft = capturedDraft === draft ? draft : { ...capturedDraft, preloadModelIds: undefined };
-    const success = await onChange(nextDraft, new Map(images));
-    if (!success || editRevision.current !== revision) return false;
-    retain(nextDraft);
+    if (!capturedDraft || !await store(capturedDraft)) return false;
     setSceneDirty(false);
     setSaveNotice(t("lessons.lessonSaved"));
     return true;
+  }
+
+  async function store(captured: Lesson) {
+    const revision = editRevision.current;
+    const nextDraft = captured === draft ? draft : { ...captured, preloadModelIds: undefined };
+    return await onChange(nextDraft, new Map(images)) && editRevision.current === revision;
   }
 
   function add() {
@@ -298,6 +323,7 @@ export function StudyEditor({
       if (!current) return;
       readLesson(current, true);
       setError("");
+      if (!await confirmExport(current)) return;
       await exportLesson(current, language, catalog, images);
     } catch (cause) {
       if (cause instanceof LessonValidationError) {
@@ -329,8 +355,8 @@ export function StudyEditor({
   const canCopyPreviousScene = !!previousScene && previousScene.targetId !== ""
     && catalog.lessons.sceneModels(draft, previousScene).length > 0;
   const tagAuthoring = useQuestionTagAuthoring({ tags, language: editorLanguage, onChange: updateModelTags }, active, updateActive);
-  const saveError = t("lessons.saveError");
-  const addStepButton = <button type="button" className="lesson-button" onClick={add}>{t("lessons.addStep")}</button>;
+  const saveError = t(saveFailed === "conflict" ? "lessons.saveConflict" : "lessons.saveError");
+  const addStepButton = <button type="button" className="lesson-button" disabled={contentImageUploading} onClick={add}>{t("lessons.addStep")}</button>;
   return <StudyWorkspaceLayout mode="edit" modelVisible={renderScene} hasStep={!!active} sceneHostRef={setSceneFrame}
     outlineControl={outline}
     onScroll={() => sceneHandle.current?.resize()}
@@ -341,7 +367,7 @@ export function StudyEditor({
       tagAuthoring={showModel && !settings.open ? tagAuthoring : undefined}
       onHideStructures={ids => settings.open ? settings.editVisibility({ kind: "hide", ids }) : hideSceneStructures(ids)}
       onSceneChange={() => {
-        editRevision.current++;
+        markEdited();
         if (settings.open) settings.markMoved();
         else { setSceneDirty(true); setSaveNotice(""); }
       }}
@@ -350,18 +376,18 @@ export function StudyEditor({
       settingsActionsHost={modelActionsHost}
       inactive={!renderScene} />}
     header={<StudyEditorHeader title={lessonText(draft.title, outlineLocale.language, outlineLocale.fallback) || t("lessons.editor")}
-      lesson={saved} headingRef={heading} onBack={onBack} backDisabled={saving || imageUploading}
-      language={editorLanguage} languages={draft.languages} onLanguageChange={onLocaleChange}
+      lesson={saved} headingRef={heading} onBack={onBack} backDisabled={imageUploading} cloud={cloud}
+      language={editorLanguage} languages={draft.languages} languageDisabled={contentImageUploading} onLanguageChange={onLocaleChange}
       dirty={isDirty} saving={saving} exporting={exporting} actionsBlocked={settings.open || imageUploading}
       onSave={() => void save(true)} onExport={() => void exportDraft()} onStopEditing={onStopEditing} />}
     outline={<>
-      <LessonOutlineDetails current={!active} onSelect={() => { outline.close(); select(); }} />
+      <LessonOutlineDetails current={!active} disabled={contentImageUploading} onSelect={() => { outline.close(); select(); }} />
       <div className={`lesson-outline-section-heading`}>
         {outline.open && <h3>{t("lessons.sectionList")}</h3>}
         <button type="button" className={`controls-info lesson-outline-add`} aria-label={t("lessons.addStep")}
-          title={t("lessons.addStep")} onClick={() => { outline.close(); add(); }} />
+          title={t("lessons.addStep")} disabled={contentImageUploading} onClick={() => { outline.close(); add(); }} />
       </div>
-      <LessonOutline compact={!outline.open} steps={draft.steps} selected={selected} locale={outlineLocale}
+      <LessonOutline compact={!outline.open} steps={draft.steps} selected={selected} locale={outlineLocale} disabled={contentImageUploading}
         onSelect={id => { outline.close(); select(id); }} onMove={move} onRemove={() => void remove(true)} />
     </>}
     beforeContent={<p className="sr-only" role="status">{orderStatus}</p>}
@@ -376,18 +402,18 @@ export function StudyEditor({
         <p className={`lesson-save-status sr-only`} role="status">{saveFailed ? saveError : saveNotice}</p>
         {active ? <>
           <LessonStepNavigation position={position}
-            onPrevious={() => select(previousStep?.id)} previousDisabled={!previousStep}
+            onPrevious={() => select(previousStep?.id)} previousDisabled={!previousStep || contentImageUploading}
             actions={nextStep
-              ? <button className={`lesson-button`} onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>
+              ? <button className={`lesson-button`} disabled={contentImageUploading} onClick={() => select(nextStep.id)}>{t("lessons.next")}</button>
               : addStepButton} />
           <label className="sr-only" htmlFor={`lesson-write-title`} lang={editorLanguage}>{writingText("lessons.stepTitle")}</label>
           <input id={`lesson-write-title`} className={`lesson-write-title`} ref={titleField} value={active.title[editorLanguage]}
             placeholder={writingText("lessons.stepTitle")} lang={editorLanguage}
             onChange={event => updateActive({ ...active, title: { ...active.title, [editorLanguage]: event.target.value } })} />
         </> : <LessonDetails lesson={draft} language={editorLanguage} onChange={updateDraft}
-          imageUpload={imageUpload} imageActionsDisabled={saving || imageUploading} onChooseImage={uploadLessonImage} />}
+          imageUpload={imageUpload} imageActionsDisabled={savingBlocks || imageUploading} onChooseImage={uploadLessonImage} />}
         {active && <LessonSectionEditor key={active.id} active={active} editorLanguage={editorLanguage} showModel={showModel}
-          updateActive={updateActive} captureModelView={captureModelView} setContentImageUploading={setContentImageUploading} />}
+          updateActive={updateActive} captureModelView={captureModelView} contentImageUploading={contentImageUploading} setContentImageUploading={setContentImageUploading} />}
         {!active && <LessonStepNavigation actions={addStepButton} />}
         {!draft.steps.length && <p className={`lesson-document-hint`}>{t("lessons.firstBlock")}</p>}
         {active && <div className={`lesson-management-actions`}>

@@ -13,6 +13,10 @@ import starAlt from "./icons/line-md/star-alt.svg?raw";
 import sunny from "./icons/line-md/sunny.svg?raw";
 import camera from "./icons/camera.svg?raw";
 import checkCircle from "./icons/check-circle.svg?raw";
+import cloud from "./icons/cloud.svg?raw";
+import cloudAlert from "./icons/cloud-alert.svg?raw";
+import cloudCheck from "./icons/cloud-check.svg?raw";
+import cloudUpload from "./icons/cloud-upload.svg?raw";
 import radio from "./icons/radio.svg?raw";
 import sidebar from "./icons/sidebar.svg?raw";
 
@@ -28,6 +32,10 @@ const icons = {
   "chevron-small-right": chevronSmallRight,
   "chevron-wide-right": chevronWideRight,
   "close-small": closeSmall,
+  cloud,
+  "cloud-alert": cloudAlert,
+  "cloud-check": cloudCheck,
+  "cloud-upload": cloudUpload,
   "confirm-square-twotone-to-square-transition": confirmSquareTwotoneToSquareTransition,
   cog,
   "moon-alt": moonAlt,

@@ -4,12 +4,15 @@
   --tag-line-color: var(--text);
   --tag-width: min(13rem, 32cqi);
   --tag-target-x: calc(var(--model-tag-inset) + var(--tag-width));
-  --tag-target-y: calc(var(--tag-slot) * 100cqh);
+  --tag-lane-top: 0px;
+  --tag-lane-height: calc(100cqh - var(--tag-lane-top));
+  --tag-target-y: calc(var(--tag-lane-top) + var(--tag-slot) * var(--tag-lane-height));
   --tag-line-x: calc(var(--tag-target-x) - var(--anchor-x) * 100cqi);
   --tag-line-y: calc(var(--tag-target-y) - var(--anchor-y) * 100cqh);
   position: absolute; width: 0; height: 0;
 }
 .model-tag-anchor[data-end="true"] { --tag-target-x: calc(100cqi - var(--model-tag-inset) - var(--tag-width)); }
+.model-tags:has(~ .model-orientation > div:not([hidden])) .model-tag-anchor[data-end="true"] { --tag-lane-top: 100px; }
 .model-tag-anchor[data-placed="true"] {
   --tag-target-x: calc(var(--model-tag-inset) + var(--tag-x) * (100cqi - 2 * var(--model-tag-inset)));
   --tag-target-y: calc(var(--model-tag-inset) + var(--tag-y) * (100cqh - 2 * var(--model-tag-inset)));
@@ -33,7 +36,7 @@
 .model-tag {
   position: absolute; left: calc(var(--tag-line-x) - var(--tag-width)); top: var(--tag-line-y);
   translate: 0 -50%; inline-size: var(--tag-width);
-  max-block-size: min(120px, calc(100cqh - 2 * var(--model-tag-inset)), max(28px, calc(100cqh / var(--tag-count) - 4px)));
+  max-block-size: min(120px, calc(100cqh - 2 * var(--model-tag-inset)), max(28px, calc(var(--tag-lane-height) / var(--tag-count) - 4px)));
   overflow: auto; padding: 4px 8px;
   border: 1px solid var(--line-hover); border-radius: var(--control-radius); background: var(--surface);
   color: var(--text); font: 700 12px/1.5 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere;

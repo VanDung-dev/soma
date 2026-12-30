@@ -1,7 +1,7 @@
 import { StudyReaderWorkspace, useStudyReaderFrame, useStudyReaderProject } from "../../shared/workspace/reader";
 import type { Catalog } from "../../../shared/catalog/types";
 import type { Lesson } from "../../shared/contract";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import { lessonMode, lessonQuestionDisplay, lessonSectionDisplay } from "../../shared/contract";
 import { LessonQuestions, useLessonQuestionAttempt } from "./questions";
@@ -63,6 +63,8 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
     return [...visible.values()];
   }, [step, currentQuestion, attempt.checked]);
   const questionsDisabled = !!issue;
+  const checkHintId = useId();
+  const checkHint = !currentQuestion && !questionsDisabled && !attempt.checked && !attempt.canCheck;
   useEffect(() => {
     if (showDetails || !currentQuestion || sectionDisplay?.mode !== "questions") return;
     reader.current?.scrollTo(0, 0);
@@ -78,11 +80,7 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
   function checkOrRetry() {
     if (currentQuestion) showQuestion(currentQuestion.id);
     if (attempt.checked) {
-      const reset = currentQuestion
-        ? updateProgress({ kind: "check_answers", stepId: step.id,
-          answers: [{ questionId: currentQuestion.id, answerIds: currentQuestion.answerIds, choiceIds: [] }] })
-        : updateProgress({ kind: "reset_answers", stepId: step.id });
-      if (reset) attempt.reset();
+      attempt.reset();
       return;
     }
     const answers = presented.filter(question => question.canSubmit).map(({ id, answerIds }) => ({
@@ -102,15 +100,15 @@ export function LessonPlayer({ lesson, progressId = lesson.id, catalog, onBack, 
         firstQuestionIndex={currentQuestion ? questionIndex : 0} headingRef={currentQuestion ? questionHeading : undefined} />
       <div className="quiz-question-actions">
         {currentQuestion && <nav className="quiz-question-navigation" aria-label={t("lessons.questionNavigation")}>
-          <button type="button" className="lesson-button" aria-label={t("lessons.previousQuestion")} disabled={questionIndex === 0}
-            onClick={() => showQuestion(questions[questionIndex - 1]!.id)}>{t("lessons.previous")}</button>
+          <button type="button" className="lesson-button" disabled={questionIndex === 0}
+            onClick={() => showQuestion(questions[questionIndex - 1]!.id)}>{t("lessons.previousQuestion")}</button>
           <span aria-live="polite">{t("lessons.questionPosition", { current: questionIndex + 1, total: questions.length })}</span>
-          <button type="button" className="lesson-button" aria-label={t("lessons.nextQuestion")} disabled={questionIndex + 1 >= questions.length}
-            onClick={() => showQuestion(questions[questionIndex + 1]!.id)}>{t("lessons.next")}</button>
+          <button type="button" className="lesson-button" disabled={questionIndex + 1 >= questions.length}
+            onClick={() => showQuestion(questions[questionIndex + 1]!.id)}>{t("lessons.nextQuestion")}</button>
         </nav>}
-        <button type="button" className="lesson-button lesson-primary"
-          disabled={questionsDisabled || !presented.some(question => question.canSubmit)
-            || (!!currentQuestion && !attempt.checked && !attempt.selections.get(currentQuestion.id)?.length)}
+        {checkHint && <p className="quiz-choice-hint" id={checkHintId}>{t("lessons.answerAllToCheck")}</p>}
+        <button type="button" className="lesson-button lesson-primary" aria-describedby={checkHint ? checkHintId : undefined}
+          disabled={questionsDisabled || !attempt.checked && !attempt.canCheck}
           onClick={checkOrRetry}>{t(attempt.checked ? currentQuestion ? "lessons.retryQuestion" : "lessons.redoQuestions" : "lessons.check")}</button>
       </div>
     </div>}

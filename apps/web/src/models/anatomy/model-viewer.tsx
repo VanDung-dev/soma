@@ -72,8 +72,9 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
   useCameraKeys(building || error, session.control);
   const roots = session.catalog.roots;
   const target = useMemo(() => targetId ? catalog.target(targetId) : undefined, [catalog, targetId]);
-  const focusViewport = () => measureViewport({ host: host.current!, frame: focusFrame.current!,
-    menu: menuBar.current!, catalog: catalogPanel.current!, information: informationPanel.current!, hud: hud.current! });
+  const readerWidth = useRef<number>(undefined);
+  const focusViewport = (informationWidth?: number) => measureViewport({ host: host.current!, frame: focusFrame.current!,
+    menu: menuBar.current!, catalog: catalogPanel.current!, information: informationPanel.current!, hud: hud.current! }, informationWidth);
   const overviewBounds = (): [number, number] => [menuBar.current!.getBoundingClientRect().bottom + 6 * cssZoom(),
     hud.current!.lastElementChild!.getBoundingClientRect().top - statusLineSpace * cssZoom()];
 
@@ -81,7 +82,9 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
     let active = true;
     restoredVisibility.current = false;
     let hiddenIds: string[] | null = null;
-    const viewer = connect(host.current!, { viewport: focusViewport, overviewBounds,
+    const viewer = connect(host.current!, { viewport: () => focusViewport(), overviewBounds,
+      // Focusing narrows the wide reader, so frame the area that will then be free.
+      focusViewport: () => focusViewport(readerWidth.current),
       onState: patch => {
         session.updateViewer(patch);
         if (!restoredVisibility.current && patch.structureIds?.length) {
@@ -147,6 +150,8 @@ export function ModelViewer({ catalog, source }: ModelViewerProps) {
         panel.ariaHidden = String(panel.inert);
       }
       const viewport = focusViewport();
+      const information = informationPanel.current!;
+      if (!readerExpanded && !information.inert && !information.getAnimations().length) readerWidth.current = information.getBoundingClientRect().width;
       const expanded = readerExpanded && !informationPanel.current!.inert && !!informationPanel.current?.getClientRects().length;
       const besideCompactPanel = !window.matchMedia(desktopPanelQuery).matches && Math.abs(viewport[0] + viewport[2] / 2 - 0.5) > 0.01;
       if (!building && !error) runtime.current?.centerReader(expanded || besideCompactPanel, viewport);

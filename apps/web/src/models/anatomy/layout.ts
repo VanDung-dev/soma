@@ -7,12 +7,17 @@ const minimumModelWidth = 340;
 
 export function measureViewport(elements: {
   host: HTMLElement; frame: HTMLElement; menu: HTMLElement; catalog: HTMLElement; information: HTMLElement; hud: HTMLElement;
-}): Viewport {
+}, informationWidth?: number): Viewport {
   const { host, frame, menu, catalog, information, hud } = elements;
   const area = host.getBoundingClientRect();
   if (area.width <= 1 || area.height <= 1) return [0, 0, 1, 1];
   const zoom = cssZoom(), gap = 12 * zoom;
-  const panels = [catalog.getBoundingClientRect(), information.getBoundingClientRect()] as const;
+  const informationBounds = information.getBoundingClientRect();
+  if (informationWidth && informationBounds.width) {
+    informationBounds.x = informationBounds.right - informationWidth;
+    informationBounds.width = informationWidth;
+  }
+  const panels = [catalog.getBoundingClientRect(), informationBounds] as const;
   const besidePanels = window.matchMedia(desktopPanelQuery).matches
     || area.width - panels[0].width - panels[1].width >= minimumModelWidth * zoom;
   const [catalogArea, informationArea] = besidePanels ? panels : [];

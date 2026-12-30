@@ -3,6 +3,7 @@ import type { Ref } from "react";
 import { useLanguage } from "../../../shared/i18n";
 import type { LessonQuestionDisplay, LessonLocale } from "../../shared/contract";
 import { lessonText, selectLessonAnswer } from "../../shared/contract";
+import { LineIcon } from "../../../shared/ui/icons";
 import { LessonAnswerControl } from "../shared/answer-control";
 import { lessonHtml } from "../../shared/rich-text";
 const noImages = new Map<string, string>();
@@ -12,11 +13,18 @@ type Attempt = { selections: Selections; checked: boolean };
 
 export function useLessonQuestionAttempt(stepId: string, questions: readonly LessonQuestionDisplay[], correctQuestions: readonly string[]) {
   const [attempts, setAttempts] = useState(() => new Map<string, Attempt>());
-  const correctIds = new Set(correctQuestions);
-  const savedSelections = new Map(questions.filter(question => correctIds.has(question.id)).map(question => [question.id, question.answerIds]));
+  const passedIds = new Set(correctQuestions);
+  const savedSelections = new Map(questions.filter(question => passedIds.has(question.id)).map(question => [question.id, question.answerIds]));
   const attempt = attempts.get(stepId);
   const selections = attempt?.selections ?? savedSelections;
   const checked = attempt?.checked ?? (questions.length > 0 && savedSelections.size === questions.length);
+
+  const answerable = questions.filter(question => question.canSubmit);
+  const correct = answerable.filter(({ id, answerIds }) => {
+    const selected = selections.get(id) ?? [];
+    return selected.length === answerIds.length && selected.every(choice => answerIds.includes(choice));
+  });
+  const correctIds = new Set(correct.map(question => question.id));
 
   function select(questionId: string, choiceId: string, chosen: boolean, multiple: boolean) {
     setAttempts(current => {
@@ -27,8 +35,10 @@ export function useLessonQuestionAttempt(stepId: string, questions: readonly Les
   }
 
   return { selections, checked, correctIds, select,
+    canCheck: answerable.length > 0 && answerable.every(question => selections.get(question.id)?.length),
     check: () => setAttempts(current => new Map(current).set(stepId, { selections, checked: true })),
-    reset: () => setAttempts(current => new Map(current).set(stepId, { selections: new Map(), checked: false })),
+    reset: () => setAttempts(current => new Map(current).set(stepId, { checked: false,
+      selections: new Map(correct.length === answerable.length ? [] : correct.map(question => [question.id, question.answerIds])) })),
   };
 }
 
@@ -75,6 +85,7 @@ export function LessonQuestions({ stepId, questions, locale: { language, fallbac
                   aria-describedby={result ? `${headingId}-${result}` : undefined}
                   onChange={event => select(question.id, choice.id, event.target.checked, multiple)} />
                 <span>{choice.label}</span>
+                {result && <LineIcon name={result === "correct" ? "check-circle" : "close-small"} size={20} />}
               </label>;
             })}
           </div>
