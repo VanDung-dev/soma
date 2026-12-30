@@ -55,6 +55,8 @@ BENCHMARK_PLAYWRIGHT_MODULE=/path/to/playwright \
 BENCHMARK_BROWSER=/path/to/chromium npm run test:browser
 ```
 
+`npm run test:models` takes the same variables. It sweeps every Radiology view and takes repeatable random walks through Anatomy. Set `WALKS` for more walks per window size, and `SEED` to start from a reported seed. It checks that the app agrees with itself, not that the anatomy is medically correct.
+
 ## Desktop installers
 
 Set the version in `[workspace.package]`, then run `cargo update --workspace` to refresh `Cargo.lock`. Tauri inherits that version. Use `node scripts/release-version.mjs` to print it. [Workspace manifest](Cargo.toml)
