@@ -44,7 +44,11 @@ impl Library {
             data.len() as u64 == metadata.len(),
             "Invalid key archive size"
         );
-        let mut archive = tar::Archive::new(&data[..]);
+        Self::from_keyring(folder, &data)
+    }
+
+    pub(crate) fn from_keyring(folder: &Path, data: &[u8]) -> Result<Self> {
+        let mut archive = tar::Archive::new(data);
         let mut entries = BTreeMap::new();
         for entry in archive.entries()? {
             let entry = entry?;

@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
-use pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, measure, previews, verify};
+use pack::{DEFAULT_SHARDS, MAX_SHARDS, build_with_shards, bundle, measure, previews, verify};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -70,26 +70,15 @@ fn main() -> Result<()> {
             shards,
             mib,
         } => {
-            let build = |output: &Path, keys: &Path| {
-                build_with_shards(
-                    &source,
-                    output,
-                    keys,
-                    &models,
-                    mib as usize * 1024 * 1024,
-                    shards as usize,
-                )
-            };
+            let target = mib as usize * 1024 * 1024;
+            let shards = shards as usize;
             match (output, keys) {
-                (Some(output), Some(keys)) => build(&output, &keys)?,
+                (Some(output), Some(keys)) => {
+                    build_with_shards(&source, &output, &keys, &models, target, shards)?;
+                }
                 (None, None) => {
-                    std::fs::create_dir_all("outputs")?;
-                    let dir = tempfile::Builder::new()
-                        .prefix("pack-build.")
-                        .rand_bytes(6)
-                        .tempdir_in("outputs")?;
-                    build(&dir.path().join("pack"), &dir.path().join("keys"))?;
-                    println!("pack_build={}", dir.keep().display());
+                    let zip = bundle(&source, Path::new("outputs"), &models, target, shards)?;
+                    println!("pack_zip={}", zip.display());
                 }
                 _ => bail!("Provide both output and keys directories or omit both"),
             }

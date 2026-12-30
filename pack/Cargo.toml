@@ -7,7 +7,7 @@ rust-version.workspace = true
 
 [features]
 default = ["cli"]
-cli = ["dep:clap", "dep:gltf", "dep:tempfile", "dep:glam", "dep:image", "dep:renderer"]
+cli = ["dep:clap", "dep:gltf", "dep:tempfile", "dep:glam", "dep:image", "dep:renderer", "dep:zip"]
 
 [[bin]]
 name = "pack"
@@ -26,4 +26,5 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 tar = "0.4"
 tempfile = { version = "3", optional = true }
 zeroize = "1"
+zip = { version = "9.10", default-features = false, optional = true }
 zstd = "0.13"

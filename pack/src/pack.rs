@@ -4,6 +4,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use ring::rand::{SecureRandom, SystemRandom};
+use serde::Serialize;
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -11,6 +12,15 @@ use std::{
     path::Path,
 };
 use zeroize::Zeroizing;
+
+#[derive(Serialize)]
+pub struct Build {
+    pub shards: usize,
+    pub shard_bytes: u64,
+    pub block_target_bytes: usize,
+    pub key_sha256: String,
+    pub models: BTreeMap<String, String>,
+}
 
 struct Model {
     key: Key,
@@ -183,7 +193,7 @@ impl Shards {
         Ok(span)
     }
 
-    fn finish(mut self) -> Result<()> {
+    fn finish(mut self) -> Result<u64> {
         let target = *self.sizes.iter().max().unwrap();
         let count = self.files.len();
         let total = target * count as u64;
@@ -203,7 +213,7 @@ impl Shards {
             file.sync_all()?;
         }
         println!("shards={count} bytes_each={target} total_bytes={total} padding_bytes={padding}");
-        Ok(())
+        Ok(target)
     }
 }
 
@@ -222,7 +232,7 @@ pub fn build(
     keys: &Path,
     selected: &[String],
     target: usize,
-) -> Result<()> {
+) -> Result<Build> {
     build_with_shards(source, output, keys, selected, target, DEFAULT_SHARDS)
 }
 
@@ -233,7 +243,7 @@ pub fn build_with_shards(
     selected: &[String],
     target: usize,
     shard_count: usize,
-) -> Result<()> {
+) -> Result<Build> {
     ensure!(
         (1..=MAX_SHARDS).contains(&shard_count),
         "Expected 1 to {MAX_SHARDS} shards"
@@ -270,14 +280,23 @@ pub fn build_with_shards(
         .iter()
         .map(|model| model.write_index(&mut shards))
         .collect::<Result<Vec<_>>>()?;
-    let fingerprint = keyring::write_archive(secrets.path(), entries.into_iter())?;
-    shards.finish()?;
+    let key_sha256 = keyring::write_archive(secrets.path(), entries.into_iter())?;
+    let shard_bytes = shards.finish()?;
     fs::rename(data.path(), output)?;
     if let Err(error) = fs::rename(secrets.path(), keys) {
         fs::rename(output, data.path()).context("Could not roll back the incomplete pack")?;
         return Err(error.into());
     }
-    println!("SOMA_PACK_KEY_SHA256={fingerprint}");
+    println!("SOMA_PACK_KEY_SHA256={key_sha256}");
     println!("models={} block_target_bytes={target}", models.len());
-    Ok(())
+    Ok(Build {
+        shards: shard_count,
+        shard_bytes,
+        block_target_bytes: target,
+        key_sha256,
+        models: models
+            .into_iter()
+            .map(|model| (model.index.model, model.index.source_sha256))
+            .collect(),
+    })
 }
