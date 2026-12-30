@@ -438,6 +438,11 @@ impl AnatomyViewer {
         self.stop_explosion_follow();
         if let Some(view) = &view {
             self.camera.apply_pose(&view.camera).map_err(js_error)?;
+            if amount > 0.0 {
+                self.explosion
+                    .keep_in_view(&self.scene, &mut self.camera, self.layout_frame)
+                    .map_err(js_error)?;
+            }
         }
         if let Some(now) = now
             && (amount > 0.0 || previous_explosion > 0.0)

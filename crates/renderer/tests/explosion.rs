@@ -554,3 +554,62 @@ fn inventory_framing_uses_the_panel_space_without_clipping() {
         );
     }
 }
+
+#[test]
+fn a_saved_pose_still_shows_the_pieces_after_another_system_loads() {
+    let frame = [0.1, 0.1, 0.5, 0.8];
+    let mut alone = scene();
+    alone.parts.truncate(2);
+    alone.bounds = alone.parts[0].bounds.union(alone.parts[1].bounds);
+    let separate = |scene: &Scene, groups| {
+        let mut explosion = Explosion::new(scene, groups).unwrap();
+        explosion.set(0.7, 0.0).unwrap();
+        explosion.layout_revealed(scene, 1.29, &Reconstruction::default());
+        explosion.finish();
+        explosion
+    };
+    let pose = |camera: &Camera| serde_json::to_value(camera.pose()).unwrap();
+    let authored = separate(&alone, vec![vec!["a".into()]]);
+    let mut camera = authored
+        .overview_camera_revealed(&alone, 1.6, frame, &Reconstruction::default())
+        .unwrap();
+    let saved = camera.pose();
+    authored.keep_in_view(&alone, &mut camera, frame).unwrap();
+    assert_eq!(pose(&camera), serde_json::to_value(&saved).unwrap());
+
+    let mut together = scene();
+    together
+        .change_visibility(&["b".into(), "c".into()], false)
+        .unwrap();
+    let explosion = separate(
+        &together,
+        vec![vec!["a".into()], vec!["b".into()], vec!["c".into()]],
+    );
+    let center = |camera: &Camera| {
+        let bounds = [0, 1]
+            .map(|part| {
+                together.parts[part]
+                    .bounds
+                    .translated(explosion.offset(part))
+            })
+            .into_iter()
+            .reduce(Bounds::union)
+            .unwrap();
+        camera.screen_projection()(bounds.center())
+    };
+    let inside = |point: Option<[f32; 2]>| {
+        point.is_some_and(|[x, y]| {
+            (frame[0]..frame[0] + frame[2]).contains(&x)
+                && (frame[1]..frame[1] + frame[3]).contains(&y)
+        })
+    };
+    assert!(!inside(center(&camera)), "The saved pose misses the pieces");
+    explosion
+        .keep_in_view(&together, &mut camera, frame)
+        .unwrap();
+    assert!(inside(center(&camera)));
+    assert_eq!(
+        (camera.pose().yaw, camera.pose().pitch),
+        (saved.yaw, saved.pitch)
+    );
+}

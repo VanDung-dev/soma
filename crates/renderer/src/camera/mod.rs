@@ -345,6 +345,37 @@ impl Camera {
         }
         moving
     }
+    /// Whether at least half of the bounds, or of the frame when they are larger, is on screen.
+    pub(crate) fn shows(&self, bounds: Bounds, frame: [f32; 4]) -> bool {
+        let matrix = self.matrix();
+        let mut min = Vec2::splat(f32::INFINITY);
+        let mut max = Vec2::splat(f32::NEG_INFINITY);
+        let mut behind = 0;
+        for x in [bounds.min.x, bounds.max.x] {
+            for y in [bounds.min.y, bounds.max.y] {
+                for z in [bounds.min.z, bounds.max.z] {
+                    let point = matrix * Vec3::new(x, y, z).extend(1.0);
+                    if point.w <= 1e-6 {
+                        behind += 1;
+                        continue;
+                    }
+                    let point = point.truncate().truncate() / point.w;
+                    min = min.min(point);
+                    max = max.max(point);
+                }
+            }
+        }
+        if behind > 0 {
+            return behind < 8;
+        }
+        let [left, top, width, height] = frame;
+        let frame_min = Vec2::new(2.0 * left - 1.0, 1.0 - 2.0 * (top + height));
+        let frame_size = Vec2::new(2.0 * width, 2.0 * height);
+        let overlap = (max.min(frame_min + frame_size) - min.max(frame_min)).max(Vec2::ZERO);
+        let whole = (max - min).min(frame_size);
+        overlap.x * overlap.y >= whole.x * whole.y * 0.5
+    }
+
     pub fn contain(
         &mut self,
         bounds: Bounds,

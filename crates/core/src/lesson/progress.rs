@@ -85,9 +85,6 @@ pub enum Action {
         step_id: String,
         answers: Vec<SubmittedAnswer>,
     },
-    ResetAnswers {
-        step_id: String,
-    },
 }
 
 #[derive(Deserialize)]
@@ -232,18 +229,13 @@ impl Progress {
             }
             Action::CheckAnswers { step_id, answers } => {
                 for answer in answers {
-                    let key = answer_key(&step_id, &answer.question_id);
                     if answer.answer_ids.matches(&answer.choice_ids) {
-                        self.answers.insert(key, answer.choice_ids.into_stored());
-                    } else {
-                        self.answers.remove(&key);
+                        self.answers.insert(
+                            answer_key(&step_id, &answer.question_id),
+                            answer.choice_ids.into_stored(),
+                        );
                     }
                 }
-                Some(Position::Step(step_id))
-            }
-            Action::ResetAnswers { step_id } => {
-                let prefix = format!("{step_id}/");
-                self.answers.retain(|key, _| !key.starts_with(&prefix));
                 Some(Position::Step(step_id))
             }
         };
@@ -266,12 +258,12 @@ impl Progress {
             None
         } else {
             steps.iter().position(|step| {
-                issues.contains(&step.id)
-                    || !read.contains(step.id.as_str())
-                    || step
-                        .questions()
-                        .iter()
-                        .any(|question| !is_answered(step, question))
+                !read.contains(step.id.as_str())
+                    || !issues.contains(&step.id)
+                        && step
+                            .questions()
+                            .iter()
+                            .any(|question| !is_answered(step, question))
             })
         };
         let complete = matches!(self.position.as_ref(), Some(Position::Complete))
@@ -309,7 +301,7 @@ impl Progress {
             complete,
             read: current_read,
             awaiting_answers,
-            next_locked: !complete && (blocked || awaiting_answers),
+            next_locked: !complete && awaiting_answers,
             questions_only: current.is_some_and(|step| {
                 !step.has_question_ref() && step.mode.as_deref() == Some("questions")
             }),

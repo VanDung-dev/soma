@@ -52,11 +52,22 @@ fn locks_ahead_of_reading_or_answers_and_resumes_at_the_boundary() {
     let state = playback_json(&progress, &steps, &HashSet::new(), false);
     assert_eq!(state["complete"], true);
     assert_eq!(state["index"], 2);
-    let issues = HashSet::from(["intro".into()]);
+}
+
+#[test]
+fn unfinished_sections_must_be_opened_but_never_block_the_lesson() {
+    let steps = steps();
+    let issues = HashSet::from(["quiz".into()]);
+    let progress = Progress::from_storage(Some(r#"{"position":"quiz","read":["intro"]}"#));
     let state = playback_json(&progress, &steps, &issues, false);
-    assert_eq!(state["index"], 0);
-    assert_eq!(state["complete"], false);
-    assert_eq!(state["nextLocked"], true);
+    assert_eq!(state["index"], 1);
+    assert_eq!(state["nextLocked"], false);
+    assert_eq!(state["rows"][2]["locked"], true);
+
+    let progress =
+        Progress::from_storage(Some(r#"{"position":null,"read":["intro","quiz","end"]}"#));
+    let state = playback_json(&progress, &steps, &issues, false);
+    assert_eq!(state["complete"], true);
 }
 
 #[test]
@@ -195,14 +206,14 @@ fn multiple_answers_require_an_exact_set_and_survive_reload() {
 }
 
 #[test]
-fn checking_and_retrying_a_section_updates_only_its_answers() {
+fn checking_a_section_adds_correct_answers_and_never_takes_them_back() {
     let steps: Vec<Step> = serde_json::from_value(json!([
         {"id":"intro","questions":[{"id":"q1","answerIds":["first"]}]},
         {"id":"quiz","questions":[{"id":"q1","answerIds":["a"]},{"id":"q2","answerIds":["b","c"]}]},
         {"id":"end","questions":[]}
     ]))
     .unwrap();
-    let saved = r#"{"position":"quiz","read":["intro","quiz"],"answers":{"intro/q1":"first","quiz/q2":["b","c"]}}"#;
+    let saved = r#"{"position":"quiz","read":["intro","quiz"],"answers":{"intro/q1":"first"}}"#;
     let check = |choice_ids: &[&str]| {
         serde_json::from_value(json!({
             "kind":"check_answers", "stepId":"quiz", "answers":[
@@ -225,15 +236,12 @@ fn checking_and_retrying_a_section_updates_only_its_answers() {
     assert_eq!(state["correctQuestions"], json!(["q1", "q2"]));
     assert_eq!(state["nextLocked"], false);
 
-    let reset = serde_json::from_value(json!({"kind":"reset_answers", "stepId":"quiz"})).unwrap();
-    let progress = progress.update(None, reset).unwrap();
+    let progress = progress.update(None, check(&["b"])).unwrap();
     let state = playback_json(&progress, &steps, &issues, false);
-    assert_eq!(state["index"], 1);
-    assert_eq!(state["read"], true);
-    assert_eq!(state["correctQuestions"], json!([]));
-    assert_eq!(state["nextLocked"], true);
+    assert_eq!(state["correctQuestions"], json!(["q1", "q2"]));
+    assert_eq!(state["nextLocked"], false);
     assert_eq!(
         serde_json::to_value(progress).unwrap()["answers"],
-        json!({"intro/q1":"first"})
+        json!({"intro/q1":"first","quiz/q1":"a","quiz/q2":["b","c"]})
     );
 }

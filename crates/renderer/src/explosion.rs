@@ -262,6 +262,28 @@ impl Explosion {
         Ok(Some(goal))
     }
 
+    // Offsets depend on every loaded structure, so a pose saved with other systems loaded can miss the pieces.
+    pub fn keep_in_view(
+        &self,
+        scene: &Scene,
+        camera: &mut Camera,
+        frame: [f32; 4],
+    ) -> Result<(), String> {
+        let mut displayed = scene
+            .parts
+            .iter()
+            .enumerate()
+            .filter(|(_, part)| part.active && part.visible)
+            .map(|(index, part)| part.bounds.translated(self.offset(index)));
+        if displayed.clone().any(|b| camera.shows(b, frame)) {
+            return Ok(());
+        }
+        let Some(first) = displayed.next() else {
+            return Ok(());
+        };
+        camera.contain(displayed.fold(first, Bounds::union), frame, true)
+    }
+
     pub fn advance(&mut self, now: f64, scale: f32) -> Result<(bool, f32), String> {
         if !now.is_finite() || self.time.is_some_and(|time| now < time) {
             return Err("Invalid explosion timestamp".into());

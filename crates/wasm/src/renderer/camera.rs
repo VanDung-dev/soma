@@ -96,6 +96,11 @@ impl AnatomyViewer {
         Ok(())
     }
 
+    /// Later framing uses this area. The current view stays as it is.
+    pub fn set_layout_frame(&mut self, left: f32, top: f32, width: f32, height: f32) {
+        self.layout_frame = [left, top, width, height];
+    }
+
     pub fn rotate(&mut self, yaw: f32, pitch: f32) -> Result<(), JsValue> {
         self.cancel_camera_transition();
         self.stop_explosion_follow();

@@ -183,16 +183,16 @@ fn weld_vertex(
         (point.x / spacing).floor() as i64,
         (point.y / spacing).floor() as i64,
     ];
-    for x in cell[0] - 1..=cell[0] + 1 {
-        for y in cell[1] - 1..=cell[1] + 1 {
-            if let Some(indices) = cells.get(&[x, y]) {
-                for &index in indices {
-                    if vertices[index].distance_squared(point) <= spacing * spacing {
-                        return index;
-                    }
-                }
-            }
-        }
+    // Taking the nearest vertex, not the first found, welds a mirrored view the same way.
+    let nearest = (cell[0] - 1..=cell[0] + 1)
+        .flat_map(|x| (cell[1] - 1..=cell[1] + 1).map(move |y| [x, y]))
+        .filter_map(|cell| cells.get(&cell))
+        .flatten()
+        .map(|&index| (vertices[index].distance_squared(point), index))
+        .filter(|&(distance, _)| distance <= spacing * spacing)
+        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    if let Some((_, index)) = nearest {
+        return index;
     }
     let index = vertices.len();
     vertices.push(point);
@@ -634,4 +634,23 @@ fn clip_to_region(mut polygon: Vec<Vec2>, limits: &[[f32; 3]]) -> Vec<Vec2> {
         polygon = output;
     }
     polygon
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_mirrored_view_welds_to_the_same_vertex() {
+        let weld = |mirror: f32| {
+            let point = |x: f32| Vec2::new(x * mirror, 0.5);
+            let (mut vertices, mut cells) = (Vec::new(), HashMap::new());
+            for x in [0.1, 1.3] {
+                weld_vertex(point(x), 1.0, &mut vertices, &mut cells);
+            }
+            weld_vertex(point(0.6), 1.0, &mut vertices, &mut cells)
+        };
+        assert_eq!(weld(1.0), 0);
+        assert_eq!(weld(-1.0), 0);
+    }
 }
