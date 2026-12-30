@@ -49,6 +49,10 @@ fn center(data: &Path) -> (Center, mpsc::Receiver<(String, Value, Option<String>
                 "/v1/me" if token.as_deref() == Some("Bearer secret-token") => {
                     (200, json!({"email": "student@example.edu"}))
                 }
+                "/v1/verifications" if body["school"] == "Known" => {
+                    (409, json!({"error": "verification_exists"}))
+                }
+                "/v1/verifications" => (201, json!({"status": "pending"})),
                 "/v1/auth/logout" => (204, Value::Null),
                 _ => (401, json!({"error": "unauthorized"})),
             };
@@ -120,6 +124,19 @@ fn signs_in_through_the_browser_and_keeps_the_session_private() {
 
     let account = signed_in(&center).unwrap().unwrap();
     assert_eq!(account["email"], "student@example.edu");
+    let _ = requests.recv().unwrap();
+    let verify = |school| block_on(center.request_verification(school, "student"));
+    assert_eq!(verify("Đại học Y"), Ok(()));
+    let (path, body, token) = requests.recv().unwrap();
+    assert_eq!(
+        (path.as_str(), body, token.as_deref()),
+        (
+            "/v1/verifications",
+            json!({"school": "Đại học Y", "role": "student"}),
+            Some("Bearer secret-token")
+        )
+    );
+    assert_eq!(verify("Known"), Err("verification_exists".into()));
     assert_eq!(block_on(center.sign_out()), Ok(()));
     assert!(!session.exists());
 

@@ -124,7 +124,7 @@ impl Center {
     }
 }
 
-fn random_text() -> Result<String, String> {
+pub(super) fn random_text() -> Result<String, String> {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes).map_err(|error| error.to_string())?;
     Ok(URL_SAFE_NO_PAD.encode(bytes))
@@ -207,6 +207,17 @@ pub async fn sign_in(
 #[tauri::command]
 pub fn cancel_sign_in(attempts: State<'_, SignIn>) {
     attempts.replace(None);
+}
+
+#[tauri::command]
+pub async fn request_verification(
+    app: AppHandle,
+    school: String,
+    role: String,
+) -> Result<(), String> {
+    Center::open(&app)?
+        .request_verification(&school, &role)
+        .await
 }
 
 #[tauri::command]

@@ -323,6 +323,12 @@ pub async fn list_saved_lessons(app: AppHandle) -> Result<Vec<(String, Option<St
 }
 
 #[tauri::command]
+pub async fn get_saved_lesson(app: AppHandle, id: String) -> Result<Option<String>, String> {
+    let (root, _lock) = store(&app)?;
+    current_lesson(&directory(&root, &id).join("lesson.json")).map_err(message)
+}
+
+#[tauri::command]
 pub async fn save_lesson(
     app: AppHandle,
     id: String,

@@ -181,6 +181,20 @@ fn replace_document(document: &mut Document, bytes: &[u8], data_dir: &Path) -> R
     Ok(())
 }
 
+pub fn archive_bytes(body: &InvokeBody) -> Result<Vec<u8>, String> {
+    match body {
+        InvokeBody::Raw(bytes) if bytes.len() <= ARCHIVE_LIMIT => Ok(bytes.clone()),
+        InvokeBody::Json(value)
+            if value
+                .as_array()
+                .is_some_and(|bytes| bytes.len() <= ARCHIVE_LIMIT) =>
+        {
+            serde_json::from_value(value.clone()).map_err(message)
+        }
+        _ => Err("Invalid study archive".into()),
+    }
+}
+
 #[tauri::command]
 pub async fn save_study_file(
     window: WebviewWindow,
@@ -194,17 +208,7 @@ pub async fn save_study_file(
         .and_then(|value| value.to_str().ok())
         .ok_or("Missing open study file")?
         .to_owned();
-    let bytes = match request.body() {
-        InvokeBody::Raw(bytes) if bytes.len() <= ARCHIVE_LIMIT => bytes.clone(),
-        InvokeBody::Json(value)
-            if value
-                .as_array()
-                .is_some_and(|bytes| bytes.len() <= ARCHIVE_LIMIT) =>
-        {
-            serde_json::from_value::<Vec<u8>>(value.clone()).map_err(message)?
-        }
-        _ => return Err("Invalid study archive".into()),
-    };
+    let bytes = archive_bytes(request.body())?;
     tauri::async_runtime::spawn_blocking(move || {
         let files = app.state::<StudyFiles>();
         let mut state = files.0.lock().map_err(message)?;
