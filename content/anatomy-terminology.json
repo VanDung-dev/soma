@@ -34,6 +34,8 @@
     "7: Nervous system & Sense organs": {"vi": "Hệ thần kinh và giác quan", "en": "Nervous system & Sense organs"},
     "8: Visceral systems": {"vi": "Các hệ nội tạng", "en": "Visceral systems"},
     "9: Regions of human body": {"vi": "Các vùng cơ thể", "en": "Regions of human body"},
+    "????????": {"vi": "Tĩnh mạch tim chưa rõ tên", "en": "Unnamed cardiac vein"},
+    "?x": {"vi": "Động mạch vùng đầu chưa rõ tên", "en": "Unnamed artery of the head"},
     "Abdomen": {"vi": "Bụng", "en": "Abdomen"},
     "Abdominal aorta": {"vi": "Động mạch chủ bụng", "en": "Abdominal aorta"},
     "Abdominal aorta'": {"vi": "Động mạch chủ bụng", "en": "Abdominal aorta"},

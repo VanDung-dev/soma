@@ -8,10 +8,8 @@ The English display field follows the source wording, with surrounding whitespac
 
 ## Coverage and unresolved source labels
 
-The initial glossary covers **3,658 of 3,666 distinct source names** across the model inventory and catalog, and **3,863 of 3,874 model structures**. It also translates the metadata-only `Bonus collection` label. Eight source labels remain untranslated because their identity or intended wording needs source inspection:
+The glossary covers **3,660 of 3,666 distinct source names** across the model inventory and catalog, and **3,866 of 3,874 model structures**. It also translates the metadata-only `Bonus collection` label. Two source labels, `????????` and `?x`, name nothing. They show as an unnamed cardiac vein and an unnamed artery of the head, after their source collections, until someone identifies the vessels. Six source labels remain untranslated because their identity or intended wording needs source inspection:
 
-- `????????`
-- `?x`
 - `Insertions of adductor hallucis brevis`
 - `Insertions of coracoradialis muscle`
 - `Lat_Fis-ant-Horizont`
