@@ -45,21 +45,24 @@ export async function checkLessonPlayerExit(page) {
     await openStudyReader(page);
     assert.equal(await page.evaluate(() => window.stopCatalogLoadingCheck()), 0, 'Switching modes keeps the anatomy catalog loaded');
     await openStudyEditor(page);
-    await page.getByLabel('Tên bài học', { exact: true }).fill('Bản sửa chưa lưu');
+    const external = { ...lesson, version: 7 };
+    await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:player-exit', JSON.stringify(lesson)), external);
+    await page.getByLabel('Tên bài học', { exact: true }).fill('Bản sửa không lưu được');
     await studyEditSwitch(page).click();
-    await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Tiếp tục soạn bài' }).click();
+    await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Để sau' }).click();
     assert(await studyEditSwitch(page).isChecked(), 'Cancelling keeps editing enabled');
-    assert.equal(await page.getByLabel('Tên bài học', { exact: true }).inputValue(), 'Bản sửa chưa lưu');
+    assert.equal(await page.getByLabel('Tên bài học', { exact: true }).inputValue(), 'Bản sửa không lưu được');
     await studyEditSwitch(page).click();
-    await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Thoát không lưu' }).click();
+    await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Dùng bản ở tab kia' }).click();
     await page.waitForURL(url => url.pathname === viewPath);
     await page.locator('.lesson-reader-details').getByRole('heading', { name: lesson.title.vi }).waitFor();
     assert.equal(dialogs.length, 0);
     assert.deepEqual(errors, []);
-    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('soma.lesson-v1:player-exit'))), lesson, 'Discarding edits preserves the saved lesson');
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('soma.lesson-v1:player-exit'))), external, 'Discarding edits preserves the saved lesson');
+    await page.reload();
     await openStudyEditor(page);
     await page.getByLabel('Tên bài học', { exact: true }).fill('Bản đã lưu');
-    await openStudyReader(page, { save: true });
+    await openStudyReader(page);
     await page.locator('.lesson-reader-details').getByRole('heading', { name: 'Bản đã lưu' }).waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('soma.lesson-v1:player-exit')).title.vi), 'Bản đã lưu');
     await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:player-exit-empty', JSON.stringify({ ...lesson, id: 'player-exit-empty', steps: [] })), lesson);
@@ -76,11 +79,24 @@ export async function checkLessonPlayerExit(page) {
     await titleField.waitFor();
     const blocksUnload = () => page.evaluate(() => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
     assert.equal(await blocksUnload(), false);
-    await titleField.fill('Bản nháp khi chuyển trang');
+    await titleField.fill('Bản tự lưu');
     assert.equal(await blocksUnload(), true);
+    await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
+    assert.equal(await blocksUnload(), false, 'The editor saves without pressing Save');
+
+    const key = `soma.lesson-v1:${id}`;
+    const stored = await page.evaluate(key => {
+      const stored = localStorage.getItem(key);
+      const changed = JSON.parse(stored);
+      changed.title.vi = 'Bản đã lưu ở tab khác';
+      localStorage.setItem(key, JSON.stringify(changed));
+      return stored;
+    }, key);
+    assert.equal(JSON.parse(stored).title.vi, 'Bản tự lưu');
+    await titleField.fill('Bản nháp khi chuyển trang');
 
     const confirm = page.locator('.lesson-confirm-dialog');
-    const stay = confirm.getByRole('button', { name: 'Tiếp tục soạn bài', exact: true });
+    const stay = confirm.getByRole('button', { name: 'Để sau', exact: true });
     const settings = page.locator('.module-settings');
     await settings.click();
     await stay.click();
@@ -94,26 +110,12 @@ export async function checkLessonPlayerExit(page) {
     const home = page.locator('.module-nav a[href="/home"]');
     await home.click();
     await stay.click();
-    assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
-
-    const key = `soma.lesson-v1:${id}`;
-    const stored = await page.evaluate(key => {
-      const stored = localStorage.getItem(key);
-      const changed = JSON.parse(stored);
-      changed.title.vi = 'Bản đã lưu ở tab khác';
-      localStorage.setItem(key, JSON.stringify(changed));
-      return stored;
-    }, key);
-    const saveAndExit = confirm.getByRole('button', { name: 'Lưu và thoát', exact: true });
-    await home.click();
-    await saveAndExit.click();
-    await page.getByRole('alert').filter({ hasText: 'Không thể lưu thay đổi trên thiết bị này.' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'Chưa lưu: bài học này đã được sửa ở tab khác.' }).waitFor();
     assert.equal(new URL(page.url()).pathname, editPath);
     assert.equal(await titleField.inputValue(), 'Bản nháp khi chuyển trang');
     await page.evaluate(([key, stored]) => localStorage.setItem(key, stored), [key, stored]);
 
     await settings.click();
-    await saveAndExit.click();
     await page.waitForURL(/\/settings$/);
     await titleField.waitFor({ state: 'detached' });
     assert.equal(await page.evaluate(id => JSON.parse(localStorage.getItem(`soma.lesson-v1:${id}`)).title.vi, id), 'Bản nháp khi chuyển trang');

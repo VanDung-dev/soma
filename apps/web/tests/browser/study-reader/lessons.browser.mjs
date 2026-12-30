@@ -1,4 +1,4 @@
-import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection, openStudyEditor, openStudyReader, studyEditSwitch } from '../study-author/lesson-editor-tools.mjs';
+import { addLessonSection, createLesson, lessonBody, savedLesson, saveLessonDraft, selectLessonModel, lessonModelRoot, openLessonOutline, selectLessonOutlineSection, openStudyEditor, openStudyReader } from '../study-author/lesson-editor-tools.mjs';
 import assert from 'node:assert/strict';
 import { checkLessonReader, checkLessonSceneRetry } from './lesson-reader.browser.mjs';
 import { checkLessonScenes } from './lesson-scenes.browser.mjs';
@@ -16,6 +16,7 @@ import { checkLessonPlayerExit } from './lesson-player-exit.browser.mjs';
 import { checkLessonModelRemoval } from '../study-author/lesson-model-removal.browser.mjs';
 import { checkLessonCorruptStorage } from '../study-author/lesson-corrupt-storage.browser.mjs';
 import { checkLessonOutlineDelete } from '../study-author/lesson-outline-delete.browser.mjs';
+import { checkLessonImageUploadLock, checkLessonOrder, checkLessonPhoneLayout, checkLessonReaderFit, checkLessonRetry, checkLessonTabs, checkLessonUnfinishedSection } from '../study-author/lesson-safety.browser.mjs';
 
 export async function checkLessons(page) {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -76,7 +77,7 @@ export async function checkLessons(page) {
   await librarySearch.fill('khong ton tai');
   await page.getByRole('status').filter({ hasText: 'Không tìm thấy học liệu' }).waitFor();
   await librarySearch.fill('bai kiem thu');
-  assert.equal(await savedCard.getByRole('button').count(), 3);
+  assert.equal(await savedCard.getByRole('button').count(), 4);
   const libraryDownload = page.waitForEvent('download');
   await savedCard.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
   assert.equal((await libraryDownload).suggestedFilename(), 'Bài kiểm thử.somastudy');
@@ -87,12 +88,9 @@ export async function checkLessons(page) {
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Đọc phần mở đầu');
 
   await addLessonSection(await openLessonOutline(page));
-  const incomplete = await savedLesson(page);
-  await studyEditSwitch(page).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Tiếp tục soạn bài', exact: true }).click();
-  assert(await studyEditSwitch(page).isChecked());
   assert.equal(await page.getByLabel('Tên mục').inputValue(), '');
-  assert.deepEqual(await savedLesson(page), incomplete);
+  await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
+  assert.equal((await savedLesson(page)).steps.length, 2, 'New sections save without pressing Save');
   const compose = page.getByRole('button', { name: 'Thiết lập 3D', exact: true });
   assert.equal(await page.locator('#lesson-author-inspector').count(), 0);
   await selectLessonModel(page, 'collection:cc46df69f8495544');
@@ -194,7 +192,8 @@ export async function checkLessons(page) {
   assert.equal(added.steps[2].targetId, revised.steps[1].targetId);
   assert(await compose.isEnabled());
   for (const check of [checkLessonResponsiveLayout, checkLessonPlayerExit, checkLessonBackgroundStability, checkLessonPlayerBackground, checkLessonBackground, checkLessonCanvas, checkLessonReader, checkLessonSceneRetry, checkLessonScenes, checkLessonEditorLayout, checkLessonRichText,
-    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkLessonQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage]) {
+    checkLessonOutlineTouch, checkLessonOutlineDelete, checkLessonEditorExperience, checkLessonQuestions, checkLessonImageProgress, checkLessonImages, checkLessonModelRemoval, checkLessonCorruptStorage,
+    checkLessonUnfinishedSection, checkLessonImageUploadLock, checkLessonTabs, checkLessonRetry, checkLessonOrder, checkLessonPhoneLayout, checkLessonReaderFit]) {
     console.log(check.name);
     await check(page);
   }

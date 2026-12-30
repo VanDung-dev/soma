@@ -267,8 +267,7 @@ export async function checkLessonEditorLayout(page) {
     return JSON.stringify(rows.map(row => row.dataset.lessonStep)) === JSON.stringify(order);
   }, order);
   const saveDraft = async () => {
-    await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
-    await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
+    await saveLessonDraft(page);
     return saved();
   };
   const choose = name => selectLessonOutlineSection(page, name);
@@ -328,7 +327,6 @@ export async function checkLessonEditorLayout(page) {
   await page.mouse.up();
   await waitForOutlineOrder(['step-1', 'step-0', 'step-2']);
   assert.deepEqual(await outlineOrder(), ['step-1', 'step-0', 'step-2'], 'Pointer reorder updates the visible draft');
-  assert.deepEqual((await saved()).steps.map(step => step.id), ['step-0', 'step-1', 'step-2'], 'Reordering stays staged until Save');
   assert.equal(await page.getByLabel('Tên mục').inputValue(), 'Hai', 'Reordering must preserve the active step');
   await handle.focus();
   await handle.press('Space');
@@ -336,7 +334,6 @@ export async function checkLessonEditorLayout(page) {
   await handle.press('Space');
   await waitForOutlineOrder(['step-0', 'step-2', 'step-1']);
   assert.deepEqual(await outlineOrder(), ['step-0', 'step-2', 'step-1'], 'Keyboard reorder updates the visible draft');
-  assert.deepEqual((await saved()).steps.map(step => step.id), ['step-0', 'step-1', 'step-2'], 'Keyboard reorder stays staged until Save');
   const reordered = await saveDraft();
   assert.deepEqual(reordered.steps.map(step => step.id), ['step-0', 'step-2', 'step-1']);
   const listed = await page.evaluate(async id => {

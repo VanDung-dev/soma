@@ -99,7 +99,7 @@ export async function checkLessonLibrary() {
     drop(file(revised));
     await wait(() => document.querySelector('.lesson-confirm-dialog[open]'), 'Replacement confirmation was not shown again');
     document.querySelector('.lesson-confirm-actions button:last-child').click();
-    await wait(() => JSON.parse(localStorage.getItem(key)).version === 2, 'Confirmed replacement failed');
+    await wait(() => JSON.parse(localStorage.getItem(key)).version === 2 && !document.querySelector('.study-import-zone').disabled, 'Confirmed replacement failed');
     drop(new File(['not a package'], 'broken.somastudy'));
     await wait(() => !!document.querySelector('[role="alert"]'), 'Corrupt package was not rejected');
     assert(Object.keys(localStorage).filter(key => key.startsWith('soma.lesson-v1:')).length === initialCount + 1, 'Corrupt files must not create a lesson');

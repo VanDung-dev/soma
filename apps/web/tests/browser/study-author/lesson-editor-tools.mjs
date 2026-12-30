@@ -17,8 +17,6 @@ export async function chooseLessonImage(page, upload) {
 
 export async function createLesson(page) {
   await page.getByRole('button', { name: 'Tạo bài học', exact: true }).click();
-  await page.waitForURL(/\/lessons\/[a-z0-9]+$/);
-  await openStudyEditor(page);
   await page.waitForURL(/\/lessons\/[a-z0-9]+\/edit$/);
   return new URL(page.url()).pathname.split('/')[2];
 }
@@ -30,9 +28,8 @@ export async function openStudyEditor(page) {
   await studyEditSwitch(page).and(page.locator('input:checked')).waitFor();
 }
 
-export async function openStudyReader(page, { save = false } = {}) {
+export async function openStudyReader(page) {
   await studyEditSwitch(page).and(page.locator('input:checked')).click();
-  if (save) await page.getByRole('button', { name: 'Lưu và thoát', exact: true }).click();
   await studyEditSwitch(page).and(page.locator('input:not(:checked)')).waitFor();
 }
 
@@ -64,7 +61,8 @@ export async function selectLessonOutlineSection(page, title) {
 }
 
 export async function saveLessonDraft(page) {
-  await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
+  // The editor may save on its own before the click lands.
+  await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click({ timeout: 900 }).catch(() => {});
   await page.getByRole('button', { name: 'Đã lưu', exact: true }).waitFor();
 }
 

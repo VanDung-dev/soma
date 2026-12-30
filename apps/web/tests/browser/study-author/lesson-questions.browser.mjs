@@ -56,6 +56,8 @@ export async function checkLessonQuestions(page) {
   assert(await page.locator('.lesson-player .lesson-model').isVisible());
   assert(await next.isDisabled());
 
+  assert(await check.isDisabled());
+  await page.getByText('Trả lời tất cả câu hỏi để kiểm tra.', { exact: true }).waitFor();
   await page.getByRole('radio', { name: 'Sai', exact: true }).check();
   await check.click();
   await page.locator('[data-answer-result=incorrect]').waitFor();
@@ -80,6 +82,7 @@ export async function checkLessonQuestions(page) {
   await card.waitFor();
   assert.equal(await card.count(), 1);
   await button('Xóa', card).click();
+  await page.getByRole('dialog').getByText(`Xóa bài học “${title}”?`, { exact: false }).waitFor();
   await button('Xóa', page.getByRole('dialog')).click();
   await card.waitFor({ state: 'detached' });
   await page.locator('.study-library-page input[type=file]').setInputFiles({
@@ -89,8 +92,11 @@ export async function checkLessonQuestions(page) {
   const saved = await savedLesson(page, id);
   assert.deepEqual(saved.steps.map(step => [step.mode, step.questions.length]), [['questions', 1], ['questions', 1]]);
   await button('Vào học', card).click();
+  await page.locator('.lesson-reader-details').waitFor();
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), progressKey), null, 'Deleting a lesson deletes its progress');
+  await page.evaluate(([key, progress]) => localStorage.setItem(key, JSON.stringify(progress)), [progressKey, savedAttempt]);
+  await page.reload();
   await page.getByRole('heading', { name: 'Mục chỉ có câu hỏi', exact: true }).waitFor();
-  assert.deepEqual(await page.evaluate(key => JSON.parse(localStorage.getItem(key)), progressKey), savedAttempt);
   await page.getByRole('radio', { name: 'Đúng', exact: true }).check();
   await check.click();
   await button('Hoàn thành').click();

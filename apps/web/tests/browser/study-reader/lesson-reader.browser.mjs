@@ -97,14 +97,15 @@ export async function checkLessonReader(page) {
 
   const unfinished = { ...lesson, id: 'unfinished-reader-check', steps: [{ ...lesson.steps[5], questions: [{ ...lesson.steps[5].questions[0], choices: [], answerId: '' }] }, lesson.steps[6]] };
   await page.evaluate(value => localStorage.setItem('soma.lesson-v1:' + value.id, JSON.stringify(value)), unfinished);
-  await setReadingProgress(page, unfinished, 'summary');
+  await setReadingProgress(page, unfinished, unfinished.steps[0].id, []);
   await page.goto('/lessons/' + unfinished.id);
   await page.getByRole('heading', { name: 'Nhận diện', exact: true }).waitFor();
   assert(await page.getByRole('button', { name: 'Kiểm tra', exact: true }).isDisabled());
-  assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isDisabled());
+  assert(await page.getByRole('button', { name: 'Mục tiếp theo', exact: true }).isEnabled(), 'An unfinished section does not block the lesson');
   await openStudyEditor(page);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Xuất .somastudy', exact: true }).click();
+  await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Xuất', exact: true }).click();
   assert((await download).suggestedFilename().endsWith('.somastudy'), 'Unfinished drafts can be exported as portable packages for testing');
   assert.deepEqual(await page.evaluate(id => JSON.parse(localStorage.getItem('soma.lesson-v1:' + id)), unfinished.id), unfinished);
 

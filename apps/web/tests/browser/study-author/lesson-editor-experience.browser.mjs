@@ -83,7 +83,7 @@ export async function checkLessonEditorExperience(page) {
   const schoolName = 'Trường Soma';
   const school = readerDetails.locator('.lesson-school');
   await page.getByRole('textbox', { name: 'Đơn vị biên soạn', exact: true }).fill(schoolName);
-  await openStudyReader(page, { save: true });
+  await openStudyReader(page);
   await school.getByText(schoolName, { exact: true }).waitFor();
   assert.equal(await readerDetails.locator('.lesson-details-cover > .lesson-school-logo').count(), 0);
   await openStudyEditor(page);
@@ -335,7 +335,8 @@ export async function checkLessonEditorExperience(page) {
   await page.evaluate(lesson => localStorage.setItem('soma.lesson-v1:' + lesson.id, JSON.stringify(lesson)), external);
   await page.getByLabel('Tên mục').fill('Không ghi đè tab khác');
   await page.getByRole('button', { name: 'Lưu bài học', exact: true }).click();
-  await page.locator('.lesson-author-alerts').waitFor();
+  await page.locator('.lesson-confirm-dialog').getByRole('button', { name: 'Để sau', exact: true }).click();
+  await page.locator('.lesson-author-alerts').getByText('Chưa lưu: bài học này đã được sửa ở tab khác.').waitFor();
   assert.deepEqual(await saved(), external);
   assert(await page.locator('.lesson-author-alerts').isVisible());
 }
