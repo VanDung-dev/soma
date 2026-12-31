@@ -1,4 +1,5 @@
 use crate::storage::{read_file, write_file};
+use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
 use reqwest::{
     Client, ClientBuilder, Method, RequestBuilder, Response, StatusCode, header, redirect::Policy,
 };
@@ -39,6 +40,20 @@ pub struct Center {
     uploads: Client,
     address: String,
     data: PathBuf,
+}
+
+fn device_name() -> String {
+    #[cfg(target_os = "macos")]
+    let name = std::process::Command::new("/usr/sbin/scutil")
+        .args(["--get", "ComputerName"])
+        .output()
+        .ok()
+        .and_then(|output| String::from_utf8(output.stdout).ok());
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").ok();
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let name = fs::read_to_string("/etc/hostname").ok();
+    name.unwrap_or_default().trim().to_owned()
 }
 
 fn builder() -> ClientBuilder {
@@ -114,6 +129,10 @@ impl Center {
         let request = self
             .request(Method::POST, path)
             .header(header::CONTENT_TYPE, "application/json")
+            .header(
+                "X-Device-Name",
+                utf8_percent_encode(&device_name(), NON_ALPHANUMERIC).to_string(),
+            )
             .body(body.to_string());
         json(accepted(self.send(request).await?).await?).await
     }

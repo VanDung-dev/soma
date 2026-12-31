@@ -247,6 +247,7 @@ fn main() -> Result<(), tauri::Error> {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             center::account::load_account,
+            center::account::load_logins,
             center::account::sign_in,
             center::account::cancel_sign_in,
             center::account::request_verification,

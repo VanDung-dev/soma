@@ -3,6 +3,7 @@ import { useContext, useEffect } from "react";
 import { useLanguage } from "../shared/i18n";
 import { SettingsRow } from "../shared/ui/controls";
 import { AccountContext } from "../shared/use-account";
+import { LoginHistory } from "./login-history";
 import { PackDownload } from "./pack-download";
 import { VerificationRequest } from "./verification-request";
 
@@ -52,5 +53,6 @@ export function AccountControls() {
       <button type="button" className="settings-option" disabled={busy === "signingOut"} onClick={() => { void session.signOut(); }}>{t("settings.account.signOut")}</button>
     </SettingsRow>
     {alert}
+    <LoginHistory key={account.id} />
   </>;
 }

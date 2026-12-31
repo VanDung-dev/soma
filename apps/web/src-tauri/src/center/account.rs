@@ -184,6 +184,11 @@ pub async fn load_account(app: AppHandle) -> Result<Option<Value>, String> {
 }
 
 #[tauri::command]
+pub async fn load_logins(app: AppHandle) -> Result<Option<Value>, String> {
+    Center::open(&app)?.get("/v1/logins").await
+}
+
+#[tauri::command]
 pub async fn sign_in(
     app: AppHandle,
     window: WebviewWindow,

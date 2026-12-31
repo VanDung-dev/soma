@@ -32,6 +32,10 @@ export async function checkAccountMenu() {
         switch (command) {
           case 'load_account': return signedIn
             ? { id: 'learner', email, used_bytes: 0, limit_bytes: 1e6, verification: { status: 'none' } } : null;
+          case 'load_logins': return { logins: [
+            { occurred_at: '2026-12-31T03:00:00Z', client: 'desktop', device: 'Máy của Lan', ip: '192.0.2.1', current: true },
+            { occurred_at: '2026-12-30T03:00:00Z', client: 'web', device: 'Mozilla/5.0 (Windows NT 10.0) Firefox/140.0', ip: '192.0.2.2', current: false },
+          ] };
           case 'sign_in': return new Promise((resolve, reject) => { finishSignIn = { resolve, reject }; });
           case 'cancel_sign_in': finishSignIn.reject('cancelled'); return;
           case 'sign_out':
@@ -74,6 +78,9 @@ export async function checkAccountMenu() {
     item('Tài khoản').click();
     const page = await waitFor(() => host.querySelector('.settings-page .settings-value')?.closest('.settings-page'), 'Open the Account section');
     assert(page.textContent.includes(email), 'Share the account with Settings');
+    const logins = await waitFor(() => page.querySelector('.login-history')?.children, 'Show the sign-in history');
+    assert(logins.length === 2 && logins[0].textContent.startsWith('Máy của LanPhiên này') && logins[0].textContent.includes('192.0.2.1')
+      && logins[1].textContent.startsWith('Firefox · Windows') && !logins[1].textContent.includes('Phiên này'), 'Name each device and mark this session');
 
     open();
     item('Đăng xuất').click();
@@ -85,7 +92,7 @@ export async function checkAccountMenu() {
     host.querySelector('.settings-close').click();
     await waitFor(() => host.querySelector('.home-page'), 'Return to the previous page');
     assert(!menu.matches(':popover-open') && document.activeElement === trigger, 'Close the menu and return focus to its button');
-    return { signIn: true, cancel: true, signOut: true, sharedState: true };
+    return { signIn: true, cancel: true, signOut: true, sharedState: true, history: true };
   } finally {
     flushSync(() => root.unmount());
     host.remove();

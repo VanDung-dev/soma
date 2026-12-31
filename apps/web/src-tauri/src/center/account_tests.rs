@@ -36,6 +36,10 @@ fn center(data: &Path) -> (Center, mpsc::Receiver<(String, Value, Option<String>
                 .iter()
                 .find(|header| header.field.equiv("Authorization"))
                 .map(|header| header.value.to_string());
+            let named = request
+                .headers()
+                .iter()
+                .any(|header| header.field.equiv("X-Device-Name"));
             let (status, reply) = match request.url() {
                 "/v1/auth/desktop/challenge" => (
                     200,
@@ -45,6 +49,7 @@ fn center(data: &Path) -> (Center, mpsc::Receiver<(String, Value, Option<String>
                 "/v1/auth/desktop/session" if body["code"] == "locked" => {
                     (403, json!({"error": "account_locked"}))
                 }
+                "/v1/auth/desktop/session" if !named => (400, json!({"error": "invalid_request"})),
                 "/v1/auth/desktop/session" => (200, json!({"token": "secret-token"})),
                 "/v1/me" if token.as_deref() == Some("Bearer secret-token") => {
                     (200, json!({"email": "student@example.edu"}))

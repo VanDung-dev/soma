@@ -18,6 +18,9 @@
 .settings-section .graphics-options { margin-inline-start: auto; }
 .settings-section .settings-select { max-width: 100%; }
 .settings-value { margin-inline-start: auto; color: var(--muted); font-size: var(--settings-label-size); overflow-wrap: anywhere; }
+.settings-section .login-history-heading { margin: 14px 0 0; padding-inline: var(--panel-padding); font-size: 15px; }
+.login-history { display: grid; gap: var(--settings-row-gap); margin: 0; padding: 0; list-style: none; }
+.login-current { margin-inline-start: 8px; color: var(--success); font-weight: 600; }
 .settings-number-control { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; color: var(--muted); white-space: nowrap; }
 .settings-number { width: 48px; height: var(--settings-control-size); padding: 3px 6px; border: 1px solid var(--line-strong); border-radius: var(--inner-radius); background: var(--surface); color: var(--text); font: inherit; text-align: end; }
 .settings-text { flex: 0 1 320px; min-width: 0; margin-inline-start: auto; text-align: start; }
