@@ -167,8 +167,9 @@ impl Center {
         }))
     }
 
-    pub async fn list_studies(&self, cursor: &str) -> Result<Value, String> {
-        let page = self.get(&format!("/v1/study?cursor={cursor}")).await?;
+    pub async fn list_studies(&self, trashed: bool, cursor: &str) -> Result<Value, String> {
+        let list = if trashed { "trash" } else { "study" };
+        let page = self.get(&format!("/v1/{list}?cursor={cursor}")).await?;
         page.ok_or_else(|| "unauthorized".into())
     }
 
@@ -187,6 +188,20 @@ impl Center {
             .request(Method::DELETE, &format!("/v1/study/{id}"))
             .header(header::IF_MATCH, etag)
             .header("Idempotency-Key", operation);
+        self.authorized(request).await?.ok_or("unauthorized")?;
+        Ok(())
+    }
+
+    pub async fn restore_study(&self, id: &str) -> Result<(), String> {
+        let request = self.request(Method::POST, &format!("/v1/trash/{id}/restore"));
+        self.authorized(request).await?.ok_or("unauthorized")?;
+        Ok(())
+    }
+
+    pub async fn purge_study(&self, id: &str, etag: &str) -> Result<(), String> {
+        let request = self
+            .request(Method::DELETE, &format!("/v1/trash/{id}"))
+            .header(header::IF_MATCH, etag);
         self.authorized(request).await?.ok_or("unauthorized")?;
         Ok(())
     }

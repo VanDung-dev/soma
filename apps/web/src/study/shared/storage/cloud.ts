@@ -3,7 +3,7 @@ import { loadAccount } from "../../../shared/account";
 import { lessonText, newLessonId, readLesson, studyFileExtension } from "../contract";
 import type { Lesson } from "../contract";
 import { packStudyDocument, readSavedLesson, saveImportedLesson, unpackStudyDocument } from "./source";
-import { deleteCloudLesson, fetchCloudLesson, findCloudCopy, lessonHash, readCloudLessons, uploadLesson } from "./upload";
+import { deleteCloudLesson, fetchCloudLesson, findCloudCopy, lessonHash, purgeCloudLesson, readCloudLessons, restoreCloudLesson, uploadLesson } from "./upload";
 import type { CloudLesson } from "./upload";
 
 const problems = ["conflict", "removed", "unauthorized", "account", "quota_exceeded", "damaged", "unavailable"] as const;
@@ -177,18 +177,29 @@ export function unlinkLesson(id: string) {
   report(id, activity.get(id) === "syncing" ? "syncing" : undefined);
 }
 
-export async function listCloudLessons(localIds: readonly string[]): Promise<CloudLesson[]> {
+export async function listCloudLessons(localIds: readonly string[]): Promise<{ lessons: CloudLesson[]; trash: CloudLesson[] }> {
   const account = await loadAccount();
-  if (typeof account === "string") return [];
-  const lessons = await readCloudLessons();
+  if (typeof account === "string") return { lessons: [], trash: [] };
+  const [lessons, trash] = await Promise.all([readCloudLessons(), readCloudLessons(true)]);
   const etags = new Map(lessons.map(lesson => [lesson.id, lesson.etag]));
   for (const id of localIds) {
     const link = readLink(id);
-    if (link?.account === account.id && link.etag !== etags.get(id)) waiting.add(id);
+    if (link?.account === account.id && (link.etag !== etags.get(id) || activity.get(id) === "removed")) waiting.add(id);
   }
   if (waiting.size) schedule(0);
-  return lessons;
+  return { lessons, trash };
 }
+
+async function changeTrash(id: string, change: () => Promise<void>) {
+  try { await exclusive(id, change); }
+  catch (cause) {
+    console.error("Could not change the cloud trash", id, cause);
+    throw known(cause);
+  }
+}
+
+export const restoreLesson = (id: string) => changeTrash(id, () => restoreCloudLesson(id));
+export const purgeLesson = (id: string, etag: string) => changeTrash(id, () => purgeCloudLesson(id, etag));
 
 export function downloadLesson(id: string, replaces = false): Promise<Lesson> {
   return exclusive(id, async () => {

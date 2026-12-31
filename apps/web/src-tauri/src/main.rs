@@ -267,6 +267,8 @@ fn main() -> Result<(), tauri::Error> {
             center::study::list_cloud_lessons,
             center::study::download_lesson,
             center::study::delete_cloud_lesson,
+            center::study::restore_cloud_lesson,
+            center::study::purge_cloud_lesson,
             center::study::upload_lesson,
             center::packs::check_pack,
             center::packs::download_pack,

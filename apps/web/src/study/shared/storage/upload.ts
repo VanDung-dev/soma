@@ -2,7 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { newLessonId } from "../contract";
 
 type CloudCopy = { etag: string; sha256: string };
-export type CloudLesson = { id: string; title?: string; etag: string; updated_at: string };
+export type CloudLesson = { id: string; title?: string; etag: string; updated_at: string; trashed_until?: string };
 type CloudPage = { items: CloudLesson[]; next_cursor: string };
 
 async function accepted(response: Response) {
@@ -25,12 +25,12 @@ export async function findCloudCopy(id: string): Promise<CloudCopy | undefined> 
   return { etag, sha256 };
 }
 
-export async function readCloudLessons(): Promise<CloudLesson[]> {
+export async function readCloudLessons(trashed = false): Promise<CloudLesson[]> {
   const lessons: CloudLesson[] = [];
   let cursor = "";
   do {
-    const page: CloudPage = isTauri() ? await invoke("list_cloud_lessons", { cursor })
-      : await (await accepted(await fetch(`/v1/study?cursor=${cursor}`))).json();
+    const page: CloudPage = isTauri() ? await invoke("list_cloud_lessons", { trashed, cursor })
+      : await (await accepted(await fetch(`/v1/${trashed ? "trash" : "study"}?cursor=${cursor}`))).json();
     lessons.push(...page.items);
     cursor = page.next_cursor;
   } while (cursor);
@@ -46,6 +46,16 @@ export async function fetchCloudLesson(id: string, etag: string) {
 export async function deleteCloudLesson(id: string, etag: string) {
   if (isTauri()) return invoke<void>("delete_cloud_lesson", { id, etag });
   await accepted(await fetch(`/v1/study/${id}`, { method: "DELETE", headers: { "If-Match": etag, "Idempotency-Key": newLessonId() } }));
+}
+
+export async function restoreCloudLesson(id: string) {
+  if (isTauri()) return invoke<void>("restore_cloud_lesson", { id });
+  await accepted(await fetch(`/v1/trash/${id}/restore`, { method: "POST" }));
+}
+
+export async function purgeCloudLesson(id: string, etag: string) {
+  if (isTauri()) return invoke<void>("purge_cloud_lesson", { id, etag });
+  await accepted(await fetch(`/v1/trash/${id}`, { method: "DELETE", headers: { "If-Match": etag } }));
 }
 
 export async function uploadLesson(id: string, bytes: Uint8Array<ArrayBuffer>, sha256: string, title: string, replaces?: string): Promise<string> {

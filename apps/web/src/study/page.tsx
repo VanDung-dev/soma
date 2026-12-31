@@ -15,7 +15,7 @@ import { StudyProjectWorkspace } from "./lessons/workspace";
 import { exportLesson, importStudyDocument, LessonChangedError, listStudyDocuments, removeLesson, saveImportedLesson, saveLesson } from "./shared/storage/source";
 import { loadLessonImages } from "./shared/storage/images";
 import type { LessonImages } from "./shared/storage/images";
-import { cloudAvailable, cloudState, downloadLesson, lessonSaved, listCloudLessons, removeCloudLesson, resumeCloudSync, syncLesson, unlinkLesson } from "./shared/storage/cloud";
+import { cloudAvailable, cloudState, downloadLesson, lessonSaved, listCloudLessons, purgeLesson, removeCloudLesson, restoreLesson, resumeCloudSync, syncLesson, unlinkLesson } from "./shared/storage/cloud";
 import type { CloudProblem } from "./shared/storage/cloud";
 import type { CloudLesson } from "./shared/storage/upload";
 import { LessonCloudButton } from "./shared/cloud-button";
@@ -44,6 +44,11 @@ function cloudOnlyLesson({ id, title = "", updated_at }: CloudLesson): Lesson {
   return { ...newLesson(), id, title: { vi: title, en: title }, updatedAt: Date.parse(updated_at) };
 }
 
+function trashedLesson(cloud: CloudLesson) {
+  const until = Date.parse(cloud.trashed_until!);
+  return { ...cloudOnlyLesson(cloud), updatedAt: until, daysLeft: Math.max(1, Math.ceil((until - Date.now()) / 86_400_000)) };
+}
+
 export function StudyPage(props: StudyPageProps) {
   return <LessonConfirmProvider><StudyPageContent {...props} /></LessonConfirmProvider>;
 }
@@ -62,8 +67,9 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
   const [dragging, setDragging] = useState(false);
   const [exportingId, setExportingId] = useState<string>();
   const [exportFailed, setExportFailed] = useState(false);
-  const [cloudProblem, setCloudProblem] = useState<{ id: string; problem: CloudProblem; linked?: boolean; failed?: "download" | "remove" }>();
+  const [cloudProblem, setCloudProblem] = useState<{ id: string; problem: CloudProblem; linked?: boolean; failed?: "download" | "remove" | "restore" | "purge" }>();
   const [cloudLessons, setCloudLessons] = useState<CloudLesson[]>([]);
+  const [trash, setTrash] = useState<CloudLesson[]>([]);
   const exportBusy = useRef(false);
   const importBusy = useRef(false);
   const saveBusy = useRef(false);
@@ -246,7 +252,11 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
 
   async function refreshCloud() {
     if (!cloudAvailable) return;
-    try { setCloudLessons(await listCloudLessons(documents.map(lesson => lesson.id))); }
+    try {
+      const listed = await listCloudLessons(documents.map(lesson => lesson.id));
+      setCloudLessons(listed.lessons);
+      setTrash(listed.trash);
+    }
     catch (cause) { console.error("Could not list the cloud lessons", cause); }
   }
 
@@ -271,6 +281,29 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
       setCloudProblem({ id, problem: problem as CloudProblem, failed: "remove" });
       return false;
     } finally { await refreshCloud(); }
+  }
+
+  async function changeTrash(id: string, failed: "restore" | "purge", change: () => Promise<void>) {
+    if (importBusy.current || saveBusy.current) return false;
+    saveBusy.current = true;
+    setSaving(true);
+    try {
+      await change();
+      return true;
+    } catch (problem) {
+      setCloudProblem({ id, problem: problem as CloudProblem, failed });
+      return false;
+    } finally {
+      await refreshCloud();
+      saveBusy.current = false;
+      setSaving(false);
+    }
+  }
+
+  async function purge({ id, title }: Lesson) {
+    const { etag } = trash.find(lesson => lesson.id === id)!;
+    const name = lessonText(title, language) || t("lessons.untitled");
+    if (await confirm(t("study.trash.confirmPurge", { name }), t("study.trash.purge"))) await changeTrash(id, "purge", () => purgeLesson(id, etag));
   }
 
   async function remove(lesson: Lesson) {
@@ -412,7 +445,8 @@ function StudyPageContent({ route, navigate, exitRef, file, onFileSaved }: Study
           <p role={loading ? "status" : "alert"}>{t(loading ? "study.loading" : error === "load" ? "study.loadError" : "lessons.notFound")}</p>
           <button className="lesson-button" onClick={() => navigate("/study")}>{t("study.library")}</button>
         </LessonScreen> : <main className="study-library-screen">
-        <StudyLibrary documents={[...documents, ...cloudOnly]} cloudOnly={new Set(cloudOnly.map(lesson => lesson.id))} onDownload={lesson => void download(lesson.id)} loading={loading} importing={importing} titleRef={title} dragging={dragging} onDraggingChange={setDragging}
+        <StudyLibrary documents={[...documents, ...cloudOnly]} cloudOnly={new Set(cloudOnly.map(lesson => lesson.id))} onDownload={lesson => void download(lesson.id)}
+          trash={{ lessons: trash.map(trashedLesson), onRestore: ({ id }) => changeTrash(id, "restore", () => restoreLesson(id)), onPurge: lesson => void purge(lesson) }} loading={loading} importing={importing} titleRef={title} dragging={dragging} onDraggingChange={setDragging}
           error={error ? t(error === "load" ? "study.loadError" : error === "import" ? "study.importError" : error === "remove" ? "study.removeError" : "lessons.saveError")
             : libraryWarning || undefined}
           saving={saving} onCreate={create} onImport={importFile} onStart={lesson => navigate(studyDocumentPath(lesson.id))}

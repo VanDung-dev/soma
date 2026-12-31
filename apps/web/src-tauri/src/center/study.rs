@@ -19,8 +19,22 @@ pub async fn find_cloud_lesson(app: AppHandle, id: String) -> Result<Option<Stud
 }
 
 #[tauri::command]
-pub async fn list_cloud_lessons(app: AppHandle, cursor: String) -> Result<Value, String> {
-    Center::open(&app)?.list_studies(&cursor).await
+pub async fn list_cloud_lessons(
+    app: AppHandle,
+    trashed: bool,
+    cursor: String,
+) -> Result<Value, String> {
+    Center::open(&app)?.list_studies(trashed, &cursor).await
+}
+
+#[tauri::command]
+pub async fn restore_cloud_lesson(app: AppHandle, id: String) -> Result<(), String> {
+    Center::open(&app)?.restore_study(&id).await
+}
+
+#[tauri::command]
+pub async fn purge_cloud_lesson(app: AppHandle, id: String, etag: String) -> Result<(), String> {
+    Center::open(&app)?.purge_study(&id, &etag).await
 }
 
 #[tauri::command]

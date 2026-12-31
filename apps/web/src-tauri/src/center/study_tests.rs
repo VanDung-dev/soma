@@ -53,6 +53,17 @@ fn serve() -> (String, Stored) {
             } else if *request.method() == Method::Get && request.url() == "/v1/study?cursor=" {
                 reply = r#"{"items":[],"next_cursor":""}"#;
                 StatusCode::OK
+            } else if request.url() == "/v1/trash?cursor=" {
+                reply = r#"{"items":[{"id":"heart"}],"next_cursor":""}"#;
+                StatusCode::OK
+            } else if request.url() == "/v1/trash/heart/restore" {
+                assert_eq!(*request.method(), Method::Post);
+                StatusCode::NO_CONTENT
+            } else if request.url() == "/v1/trash/heart" {
+                assert_eq!(*request.method(), Method::Delete);
+                assert_eq!(value(&request, "If-Match").as_deref(), Some("\"2\""));
+                reply = r#"{"error":"not_found"}"#;
+                StatusCode::NOT_FOUND
             } else if *request.method() != Method::Put {
                 assert_eq!(value(&request, "If-Match"), etag);
                 if *request.method() == Method::Get {
@@ -111,7 +122,7 @@ fn finds_and_replaces_the_cloud_copy() {
         upload(b"too much", "a3", Some("\"2\"")),
         Err("quota_exceeded".into())
     );
-    let page = block_on(center.list_studies("")).unwrap();
+    let page = block_on(center.list_studies(false, "")).unwrap();
     assert_eq!(page["next_cursor"], "");
     assert_eq!(
         block_on(center.download_study("heart", "\"2\"")),
@@ -122,6 +133,13 @@ fn finds_and_replaces_the_cloud_copy() {
         Ok(())
     );
     assert_eq!(find(), Ok(None));
+    let trash = block_on(center.list_studies(true, "")).unwrap();
+    assert_eq!(trash["items"][0]["id"], "heart");
+    assert_eq!(block_on(center.restore_study("heart")), Ok(()));
+    assert_eq!(
+        block_on(center.purge_study("heart", "\"2\"")),
+        Err("not_found".into())
+    );
     assert!(stored.lock().unwrap().is_none());
 
     center.remember("revoked").unwrap();

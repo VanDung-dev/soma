@@ -9,14 +9,17 @@ import { lessonText, lessonLanguageTag, lessonDisplayLocale, studyFileExtension 
 import { lessonPlainText } from "../shared/rich-text";
 const searchable = (value: string) => value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d");
 
+type TrashedLesson = Lesson & { daysLeft: number };
+
 export function StudyImportIcon() {
   return <svg width="24" height="28" viewBox="0 0 24 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 2H5a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9z" /><path d="M14 2v7h7M12 13v8m-3-3 3 3 3-3" />
   </svg>;
 }
 
-export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, exportingId, onExport, cloudButton, onRemove }: {
-  documents: Lesson[]; cloudOnly?: ReadonlySet<string>; onDownload?: (lesson: Lesson) => void; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
+export function StudyLibrary({ documents, cloudOnly, onDownload, trash, loading, saving, importing, error, titleRef, dragging, onDraggingChange, onCreate, onImport, onStart, exportingId, onExport, cloudButton, onRemove }: {
+  documents: Lesson[]; cloudOnly?: ReadonlySet<string>; onDownload?: (lesson: Lesson) => void;
+  trash?: { lessons: TrashedLesson[]; onRestore: (lesson: Lesson) => Promise<boolean>; onPurge: (lesson: Lesson) => void }; loading: boolean; saving: boolean; importing: boolean; error?: string; titleRef: Ref<HTMLHeadingElement>;
   dragging: boolean; onDraggingChange: (dragging: boolean) => void;
   onCreate: () => void; onImport: (file: File) => Promise<Lesson | undefined>; onStart: (lesson: Lesson) => void;
   exportingId?: string; onExport: (lesson: Lesson) => void;
@@ -27,13 +30,15 @@ export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving
   const importLabel = t("study.import");
   const picker = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [trashOpen, setTrashOpen] = useState(false);
   const [fileError, setFileError] = useState("");
   const [notice, setNotice] = useState("");
   const busy = loading || saving || importing;
   const locale = lessonDisplayLocale(language);
   const lessonTitle = (lesson: Lesson) => lessonText(lesson.title, locale.language, locale.fallback) || t("lessons.untitled");
   const terms = searchable(query).trim().split(/\s+/).filter(Boolean);
-  const matching = documents.filter(lesson => {
+  const listed: (Lesson & Partial<TrashedLesson>)[] = trashOpen ? trash!.lessons : documents;
+  const matching = listed.filter(lesson => {
     if (!terms.length) return true;
     const content = searchable([lesson.title.vi, lesson.title.en, lesson.author ?? "", lessonPlainText(lesson.summary, "vi"), lessonPlainText(lesson.summary, "en"),
       lessonTitle(lesson)].join(" "));
@@ -50,8 +55,13 @@ export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving
     const lesson = await onImport(files[0]!);
     if (lesson) {
       setQuery("");
+      setTrashOpen(false);
       setNotice(t("lessons.imported", { name: lessonTitle(lesson) }));
     }
+  }
+  async function restore(lesson: Lesson) {
+    setNotice("");
+    if (await trash!.onRestore(lesson)) setNotice(t("study.trash.restored", { name: lessonTitle(lesson) }));
   }
   const dropFiles = useEffectEvent((files: File[]) => { void receiveFiles(files); });
   useEffect(() => {
@@ -122,7 +132,10 @@ export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving
         }} />
     </header>
     <div className="study-library-toolbar">
-      <div className="study-library-count"><h2>{t("study.documents")}</h2><span>{t("study.count", { count: matching.length })}</span></div>
+      <div className="study-library-count"><h2>{t(trashOpen ? "study.trash" : "study.documents")}</h2><span>{t("study.count", { count: matching.length })}</span>
+        {trash && (trashOpen || trash.lessons.length > 0) && <button type="button" className="lesson-button" onClick={() => { setNotice(""); setTrashOpen(!trashOpen); }}>
+          {trashOpen ? t("study.trash.close") : t("study.trash.open", { count: trash.lessons.length })}</button>}
+      </div>
       <label className="study-library-search">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
         <span className="sr-only">{t("study.search")}</span>
@@ -136,25 +149,28 @@ export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving
       {importing ? <><progress aria-label={t("study.importing")} />{t("study.importing")}</> : notice}
     </div>
     {loading ? <p role="status">{t("study.loading")}</p> : !matching.length ? <div className="study-library-empty" role="status">
-      {!documents.length && <span className="study-import-symbol" aria-hidden="true"><StudyImportIcon /></span>}
-      <h3>{t(documents.length ? "study.noMatches" : "study.empty")}</h3>
-      <p>{t(documents.length ? "study.searchHint" : "study.emptyHint")}</p>
+      {!trashOpen && !documents.length && <span className="study-import-symbol" aria-hidden="true"><StudyImportIcon /></span>}
+      <h3>{t(listed.length ? "study.noMatches" : trashOpen ? "study.trash.empty" : "study.empty")}</h3>
+      <p>{t(listed.length ? "study.searchHint" : trashOpen ? "study.trash.hint" : "study.emptyHint")}</p>
       {terms.length > 0 && <button type="button" className="lesson-button" onClick={() => setQuery("")}>{t("lessons.clearSearch")}</button>}
     </div> : <ul className="study-library">
       {matching.map(lesson => {
         const name = lessonTitle(lesson);
         const schoolName = lesson.schoolName?.trim();
-        const inCloud = !!cloudOnly?.has(lesson.id);
+        const trashed = lesson.daysLeft !== undefined;
+        const badge = trashed ? t("study.trash.daysLeft", { count: lesson.daysLeft! }) : cloudOnly?.has(lesson.id) ? t("study.cloud.only") : undefined;
+        const removeLabel = t(trashed ? "study.trash.purge" : "lessons.remove");
         const exportLabel = t("lessons.export", { extension: studyFileExtension });
         return <li className="study-card" key={lesson.id}>
-          <LessonCoverMedia variant="card" lesson={lesson} coverOverlay={inCloud ? <span className="study-card-language">{t("study.cloud.only")}</span> : <>
+          <LessonCoverMedia variant="card" lesson={lesson} coverOverlay={badge ? <span className="study-card-language">{badge}</span> : <>
             <span className="study-card-language"><span className="sr-only">{t("language.selector.label")}: </span>{lessonLanguageTag(lesson).toUpperCase()}</span>
           </>} />
           <div className="study-card-content">
             <h3>{name}</h3>
             {schoolName && <div className="lesson-school">{schoolName}</div>}
             <div className="study-card-actions">
-              {inCloud ? <button type="button" className="lesson-button lesson-primary study-card-download" disabled={busy} onClick={() => onDownload?.(lesson)}>{t("study.cloud.download")}<LineIcon name="arrow-small-right" /></button> : <>
+              {trashed ? <button type="button" className="lesson-button lesson-primary" disabled={busy} onClick={() => void restore(lesson)}>{t("study.trash.restore")}</button>
+                : badge ? <button type="button" className="lesson-button lesson-primary study-card-download" disabled={busy} onClick={() => onDownload?.(lesson)}>{t("study.cloud.download")}<LineIcon name="arrow-small-right" /></button> : <>
               <button type="button" className="lesson-button lesson-primary" disabled={busy} onClick={() => onStart(lesson)}>{t("lessons.start")}<LineIcon name="arrow-small-right" /></button>
               <button type="button" className="controls-info study-card-export" aria-label={exportLabel} title={exportLabel}
                 disabled={busy || exportingId !== undefined} aria-busy={exportingId === lesson.id} onClick={() => onExport(lesson)}>
@@ -162,7 +178,7 @@ export function StudyLibrary({ documents, cloudOnly, onDownload, loading, saving
               </button>
               {cloudButton?.(lesson)}
               </>}
-              <button type="button" className="controls-info study-card-delete" aria-label={t("lessons.remove")} title={`${t("lessons.remove")}: ${name}`} disabled={busy} onClick={() => onRemove(lesson)}><LineIcon name="close-small" /></button>
+              <button type="button" className="controls-info study-card-delete" aria-label={removeLabel} title={`${removeLabel}: ${name}`} disabled={busy} onClick={() => trashed ? trash!.onPurge(lesson) : onRemove(lesson)}><LineIcon name="close-small" /></button>
             </div>
           </div>
         </li>;
