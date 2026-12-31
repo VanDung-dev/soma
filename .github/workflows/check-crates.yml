@@ -1,0 +1,56 @@
+name: Check crates
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'crates/**'
+      - 'pack/**'
+      - 'content/**'
+      - 'apps/web/public/models/**'
+      - 'apps/web/public/home/anatomy.png'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/check-crates.yml'
+      - '!**/*.[mM][dD]'
+      - '!**/*.[mM][dD][xX]'
+      - '!**/*.[mM][aA][rR][kK][dD][oO][wW][nN]'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  crates:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: |
+              cargo fmt --all --check
+              cargo clippy --workspace --exclude soma --all-targets --locked -- -D warnings
+              cargo clippy -p content -p wasm --target wasm32-unknown-unknown --locked -- -D warnings
+          - name: test
+            run: cargo test --workspace --exclude soma --locked
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
+          rustup override set 1.96.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.name }}
+      - run: ${{ matrix.run }}

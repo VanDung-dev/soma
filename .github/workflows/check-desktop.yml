@@ -1,23 +1,25 @@
-name: Checks
+name: Check desktop
 
 on:
   push:
     branches:
       - '**'
-    paths: &check_paths
-      - 'apps/web/**'
-      - 'crates/**'
+    paths:
+      - 'apps/web/src-tauri/**'
+      - 'apps/web/scripts/wikipedia-frame.*'
+      - 'apps/web/public/models/**'
+      - 'crates/core/**'
+      - 'crates/content/**'
+      - '!crates/*/tests/**'
       - 'pack/**'
       - 'content/**'
-      - 'scripts/**'
       - 'Cargo.toml'
       - 'Cargo.lock'
-      - 'package.json'
       - 'package-lock.json'
       - 'LICENSE'
       - 'NOTICE'
       - 'licenses/**'
-      - '.github/workflows/checks.yml'
+      - '.github/workflows/check-desktop.yml'
       - '!**/*.[mM][dD]'
       - '!**/*.[mM][dD][xX]'
       - '!**/*.[mM][aA][rR][kK][dD][oO][wW][nN]'
@@ -25,9 +27,27 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
-  checks:
+  desktop:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lint
+            run: |
+              cargo fmt -p soma --check
+              cargo clippy -p soma --all-targets --locked -- -D warnings
+          - name: test
+            run: cargo test -p soma --locked
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,20 +69,12 @@ jobs:
             libssl-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev
-      - name: Install Rust and wasm-pack
+      - name: Install Rust
         run: |
-          rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
-          rustup component add rustfmt --toolchain 1.96.0-x86_64-unknown-linux-gnu
-          rustup component add clippy --toolchain 1.96.0-x86_64-unknown-linux-gnu
+          rustup toolchain install 1.96.0 --profile minimal --component rustfmt,clippy
           rustup override set 1.96.0
-          cargo install wasm-pack --version 0.15.1 --locked
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.name }}
       - run: npm ci
-      - run: npm run check
-      - run: cargo fmt --all --check
-      - name: Build desktop assets for Rust checks
-        run: npm exec --workspace apps/web -- vite build --mode desktop
-      - run: cargo test --workspace --locked
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo clippy -p content -p wasm --target wasm32-unknown-unknown --locked -- -D warnings
-      - run: npm run build
-      - run: npm test
+      - run: ${{ matrix.run }}

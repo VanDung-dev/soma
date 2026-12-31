@@ -1,0 +1,126 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.96.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Find the tag to publish
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(bash scripts/desktop-release.sh find Soma-windows-x64-setup.exe Soma-windows-x64-setup.exe.sig)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ -n "$tag" ]]; then
+            git fetch --depth 1 origin "refs/tags/$tag"
+            git checkout --detach FETCH_HEAD
+          fi
+      - name: Read app version and verify tag
+        shell: bash
+        env:
+          SOMA_RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          version=$(node scripts/release-version.mjs)
+          if [[ -n "$SOMA_RELEASE_TAG" && "$SOMA_RELEASE_TAG" != "v$version" ]]; then
+            printf 'Tag %s must match app version v%s.\n' "$SOMA_RELEASE_TAG" "$version" >&2
+            exit 1
+          fi
+          printf 'SOMA_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+      - name: Install wasm-pack
+        shell: bash
+        run: cargo install wasm-pack --version 0.15.1 --locked
+      - run: npm ci
+      - name: Configure signed updater bundles
+        if: steps.release.outputs.tag != ''
+        shell: bash
+        env:
+          SOMA_UPDATER_PUBLIC_KEY: ${{ vars.SOMA_UPDATER_PUBLIC_KEY }}
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            const pubkey = process.env.SOMA_UPDATER_PUBLIC_KEY?.trim();
+            if (!pubkey) throw Error("Set the SOMA_UPDATER_PUBLIC_KEY repository variable");
+            writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey, requireSignedVersion: true } } }));
+          ' "$RUNNER_TEMP/soma-updater.json"
+      - name: Package Windows installer
+        shell: pwsh
+        env:
+          SOMA_PUBLISH_RELEASE: ${{ steps.release.outputs.tag != '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.release.outputs.tag != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.release.outputs.tag != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          $tauriArgs = @('exec', '--workspace', 'apps/web', '--', 'tauri', 'build', '--bundles', 'nsis', '--target', 'x86_64-pc-windows-msvc')
+          if ($env:SOMA_PUBLISH_RELEASE -eq 'true') {
+            if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Set the TAURI_SIGNING_PRIVATE_KEY repository secret' }
+            $tauriArgs += @('--config', (Join-Path $env:RUNNER_TEMP 'soma-updater.json'))
+          }
+          npm.cmd @tauriArgs
+          if ($LASTEXITCODE -ne 0) { throw 'Soma build failed' }
+          $version = $env:SOMA_VERSION
+          $workspace = $env:GITHUB_WORKSPACE
+          $installer = Join-Path $workspace "target/x86_64-pc-windows-msvc/release/bundle/nsis/Soma_${version}_x64-setup.exe"
+          $artifact = Join-Path $workspace "Soma-windows-x64-setup.exe"
+          if (-not (Test-Path -LiteralPath $installer -PathType Leaf)) { throw "Installer was not created: $installer" }
+          Copy-Item -LiteralPath $installer -Destination $artifact -Force
+          if (-not (Test-Path -LiteralPath $artifact -PathType Leaf)) { throw "Artifact copy failed: $artifact" }
+          if ($env:SOMA_PUBLISH_RELEASE -eq 'true') {
+            Copy-Item -LiteralPath "$installer.sig" -Destination "$artifact.sig" -ErrorAction Stop
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Soma-windows
+          path: Soma-windows-x64-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: steps.release.outputs.tag != ''
+        with:
+          name: Soma-updater-windows
+          path: Soma-windows-x64-setup.exe.sig
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: desktop-release-${{ needs.build.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Add this platform to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOMA_RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: bash scripts/desktop-release.sh publish "$SOMA_RELEASE_TAG" release-assets

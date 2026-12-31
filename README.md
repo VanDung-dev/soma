@@ -46,7 +46,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo clippy -p content -p wasm --target wasm32-unknown-unknown --locked -- -D warnings
 ```
 
-The desktop frontend build prepares assets for the workspace-wide Rust checks. To test just the four libraries in `crates/`, run `cargo test --locked -p core -p content -p renderer -p wasm`. [CI workflow](.github/workflows/checks.yml)
+To test just the four libraries in `crates/`, run `cargo test --locked -p core -p content -p renderer -p wasm`. CI runs these checks in three parallel workflows, each only when files it depends on change: [web](.github/workflows/check-web.yml), [crates](.github/workflows/check-crates.yml) and [desktop](.github/workflows/check-desktop.yml).
 
 Browser checks use Playwright, Chromium and synthetic camera input.
 
@@ -63,7 +63,12 @@ Set the version in `[workspace.package]`, then run `cargo update --workspace` to
 
 ### Desktop builds and releases on GitHub Actions
 
-Run **Actions → Build desktop → Run workflow** and choose `all`, `windows` or `macos`. The workflow uploads installer artifacts. To publish signed builds, choose `all`, enable `create_release`, and select the version tag. You can also run from `main` and enter an existing tag in `release_tag` to use the current workflow with that tag's source. The tag must match `v<version>`. The workflow adds assets to the existing release or creates one if needed. A new release for a SemVer pre-release tag is marked as a pre-release. [Desktop workflow](.github/workflows/desktop-build.yml)
+[Build Windows](.github/workflows/build-windows.yml) and [Build macOS](.github/workflows/build-macos.yml) run only when started from **Actions → Run workflow**. Each one reads the app version on the selected branch and looks for the tag `v<version>`:
+
+- If the tag exists and its release does not have this platform yet, the workflow builds the tag's source, signs it and adds its files to the release. It creates the release if needed. A SemVer pre-release tag creates a pre-release.
+- Otherwise it builds the selected branch and only uploads the installer as a workflow artifact.
+
+The two workflows can run in any order or at the same time. The second platform to finish adds `soma-update.json`, so in-app updates start once both platforms are published. [Release script](scripts/desktop-release.sh)
 
 | Artifact | Platform |
 | --- | --- |

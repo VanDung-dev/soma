@@ -1,0 +1,141 @@
+name: Build macOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Select Xcode 27.2
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app/Contents/Developer
+          xcodebuild -version
+          xcrun --sdk macosx --show-sdk-version
+      - name: Install Rust
+        shell: bash
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.96.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Find the tag to publish
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(bash scripts/desktop-release.sh find Soma-macos-arm64.dmg Soma-macos-arm64.app.tar.gz Soma-macos-arm64.app.tar.gz.sig)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ -n "$tag" ]]; then
+            git fetch --depth 1 origin "refs/tags/$tag"
+            git checkout --detach FETCH_HEAD
+          fi
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install macOS DMG tooling
+        run: python -m pip install -r scripts/requirements-dmg.txt
+      - name: Read app version and verify tag
+        shell: bash
+        env:
+          SOMA_RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          version=$(node scripts/release-version.mjs)
+          if [[ -n "$SOMA_RELEASE_TAG" && "$SOMA_RELEASE_TAG" != "v$version" ]]; then
+            printf 'Tag %s must match app version v%s.\n' "$SOMA_RELEASE_TAG" "$version" >&2
+            exit 1
+          fi
+          printf 'SOMA_VERSION=%s\n' "$version" >> "$GITHUB_ENV"
+      - name: Install wasm-pack
+        shell: bash
+        run: cargo install wasm-pack --version 0.15.1 --locked
+      - name: Install macOS Rust targets
+        run: rustup target add aarch64-apple-darwin
+      - run: npm ci
+      - name: Configure signed updater bundles
+        if: steps.release.outputs.tag != ''
+        shell: bash
+        env:
+          SOMA_UPDATER_PUBLIC_KEY: ${{ vars.SOMA_UPDATER_PUBLIC_KEY }}
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            const pubkey = process.env.SOMA_UPDATER_PUBLIC_KEY?.trim();
+            if (!pubkey) throw Error("Set the SOMA_UPDATER_PUBLIC_KEY repository variable");
+            writeFileSync(process.argv[1], JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey, requireSignedVersion: true } } }));
+          ' "$RUNNER_TEMP/soma-updater.json"
+      - name: Package macOS app
+        env:
+          SOMA_PUBLISH_RELEASE: ${{ steps.release.outputs.tag != '' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ steps.release.outputs.tag != '' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ steps.release.outputs.tag != '' && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          tauri_args=()
+          if [[ "$SOMA_PUBLISH_RELEASE" == true ]]; then
+            [[ -n "$TAURI_SIGNING_PRIVATE_KEY" ]] || { echo 'Set the TAURI_SIGNING_PRIVATE_KEY repository secret.' >&2; exit 1; }
+            tauri_args+=(--config "$RUNNER_TEMP/soma-updater.json")
+          fi
+          npm exec --workspace apps/web -- tauri build --bundles app --target aarch64-apple-darwin "${tauri_args[@]}"
+          app=target/aarch64-apple-darwin/release/bundle/macos/Soma.app
+          architectures=$(lipo -archs "$app/Contents/MacOS/soma")
+          [[ "$architectures" == arm64 ]]
+          mkdir -p target/aarch64-apple-darwin/release/bundle/dmg
+          dmg="target/aarch64-apple-darwin/release/bundle/dmg/Soma_${SOMA_VERSION}_aarch64.dmg"
+          dmgbuild -s scripts/macos-dmg-settings.py \
+            -D "app=$app" \
+            -D "icon=apps/web/src-tauri/icons/icon.icns" \
+            -D "background=apps/web/src-tauri/installer-assets/dmg-background.png" \
+            Soma "$dmg"
+          cp "$dmg" Soma-macos-arm64.dmg
+          if [[ "$SOMA_PUBLISH_RELEASE" == true ]]; then
+            cp "$app.tar.gz" Soma-macos-arm64.app.tar.gz
+            cp "$app.tar.gz.sig" Soma-macos-arm64.app.tar.gz.sig
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Soma-macos
+          path: Soma-macos-arm64.dmg
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: steps.release.outputs.tag != ''
+        with:
+          name: Soma-updater-macos
+          path: Soma-macos-arm64.app.tar.gz*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: desktop-release-${{ needs.build.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Add this platform to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOMA_RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: bash scripts/desktop-release.sh publish "$SOMA_RELEASE_TAG" release-assets

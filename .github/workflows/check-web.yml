@@ -1,0 +1,72 @@
+name: Check web
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'apps/web/**'
+      - '!apps/web/src-tauri/**'
+      - 'crates/**'
+      - '!crates/*/tests/**'
+      - 'content/**'
+      - 'scripts/package.json'
+      - 'scripts/desktop-release.sh'
+      - 'scripts/desktop-update-manifest.mjs'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'LICENSE'
+      - 'NOTICE'
+      - 'licenses/**'
+      - '.github/workflows/check-web.yml'
+      - '!**/*.[mM][dD]'
+      - '!**/*.[mM][dD][xX]'
+      - '!**/*.[mM][aA][rR][kK][dD][oO][wW][nN]'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.22.2'
+          cache: npm
+      - name: Reuse WASM built from the same Rust sources
+        id: wasm
+        uses: actions/cache@v6
+        with:
+          path: |
+            apps/web/src/content
+            apps/web/src/wasm
+          key: wasm-${{ hashFiles('crates/**', '!crates/*/tests/**', 'content/**', 'Cargo.toml', 'Cargo.lock', 'package.json', '.github/workflows/check-web.yml') }}
+      - name: Install Rust
+        if: steps.wasm.outputs.cache-hit != 'true'
+        run: |
+          rustup toolchain install 1.96.0 --profile minimal --target wasm32-unknown-unknown
+          rustup override set 1.96.0
+      - if: steps.wasm.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Build WASM
+        if: steps.wasm.outputs.cache-hit != 'true'
+        run: |
+          cargo install wasm-pack --version 0.15.1 --locked
+          npm run wasm:build
+      - run: npm ci
+      # --ignore-scripts skips the pre-scripts that would rebuild the WASM above.
+      - name: Type-check and build
+        run: npm run build --ignore-scripts
+      - name: Build desktop frontend
+        run: npm exec --workspace apps/web -- vite build --mode desktop
+      - run: npm test --ignore-scripts
