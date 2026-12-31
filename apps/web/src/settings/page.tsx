@@ -4,6 +4,7 @@ import { CameraDevicesContext } from "../shared/camera-devices";
 import { languageNames, useLanguage } from "../shared/i18n";
 import { useTheme } from "../shared/preferences/theme";
 import { SettingsOptions, SettingsRow } from "../shared/ui/controls";
+import { LineIcon } from "../shared/ui/icons";
 import { ControlsGuide } from "./guide";
 import { ShortcutControls } from "./shortcut-controls";
 import { GraphicsControls } from "./graphics-controls";
@@ -11,6 +12,7 @@ import { AccountControls } from "./account";
 import { UpdateControls, type useDesktopUpdates } from "./updates";
 import { type useFontSize } from "../shared/preferences/font-size";
 import { retrySettingsWrites, useSettingsSaveStatus } from "../shared/preferences/storage";
+import { accountsAvailable } from "../shared/use-account";
 import { useGraphicsSettings } from "../shared/viewer/use-graphics-settings";
 import "./style.css";
 
@@ -30,7 +32,7 @@ const sectionNames = Object.keys(sections) as SettingsSection[];
 
 function isAvailable(section: SettingsSection) {
   if (section === "updates") return isTauri();
-  if (section === "account") return import.meta.env.DEV;
+  if (section === "account") return accountsAvailable;
   return true;
 }
 
@@ -55,8 +57,8 @@ function FontSizeInput({ value, onChange }: { value: string; onChange: (value: s
     onChange={event => { setDraft(event.currentTarget.value); onChange(event.currentTarget.value); }} onBlur={() => setDraft(value)} />;
 }
 
-export function SettingsPage({ section = "interface", fontSize, updates }: {
-  section?: SettingsSection; fontSize: ReturnType<typeof useFontSize>; updates: ReturnType<typeof useDesktopUpdates>;
+export function SettingsPage({ section = "interface", fontSize, updates, onClose }: {
+  section?: SettingsSection; fontSize: ReturnType<typeof useFontSize>; updates: ReturnType<typeof useDesktopUpdates>; onClose: () => void;
 }) {
   const { language, setLanguage, t } = useLanguage();
   const { theme, setTheme } = useTheme();
@@ -71,6 +73,9 @@ export function SettingsPage({ section = "interface", fontSize, updates }: {
       <div className="settings-layout">
         <header className="settings-page-header">
           <h1 id="settings-title">{t("app.settings")}</h1>
+          <button type="button" className="controls-info settings-close" aria-label={t("settings.close")} title={t("settings.close")} onClick={onClose}>
+            <LineIcon name="close-small" size={14} />
+          </button>
         </header>
         <nav className="settings-navigation" aria-labelledby="settings-title">
           {sectionNames.filter(isAvailable).map(name => <a key={name} href={settingsHref(name)} aria-current={section === name ? "page" : undefined}>

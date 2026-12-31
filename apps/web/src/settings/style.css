@@ -1,6 +1,6 @@
 .settings-page { --settings-label-size: max(13px, calc(11px * var(--fixed-ui-zoom, 1))); --muted: var(--muted-dark); height: 100%; min-height: 0; padding: clamp(16px, calc((100% - 1200px) / 2), 40px); background: var(--workspace-bg); container: settings / inline-size; }
 .settings-layout { height: 100%; min-height: 0; width: 100%; max-width: 1200px; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); grid-template-rows: auto minmax(0, 1fr); gap: clamp(12px, 2vw, 24px); }
-.settings-page-header { grid-column: 1 / -1; min-width: 0; padding-block-end: var(--panel-padding); border-block-end: 1px solid var(--workspace-line); }
+.settings-page-header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--panel-padding); min-width: 0; padding-block-end: var(--panel-padding); border-block-end: 1px solid var(--workspace-line); }
 .settings-page-header h1 { margin: 0; font: 600 clamp(28px, 3vw, 40px)/1.15 var(--font-ui); }
 :root { --settings-row-bg: var(--control-hover); }
 :root { --settings-row-gap: 8px; }

@@ -66,7 +66,7 @@ export async function checkDesktopUpdates() {
     flushSync(() => root.render(createElement(App)));
   }
   async function openUpdates() {
-    find('.module-settings').click();
+    find('.account-menu a[href="/settings"]').click();
     await until(() => find('.settings-navigation a[href="/settings#updates"]'), 'Show the desktop updates section');
     find('.settings-navigation a[href="/settings#updates"]').click();
     await until(canCheck, 'Show the manual update control');
@@ -76,12 +76,12 @@ export async function checkDesktopUpdates() {
     launch(false);
     const workspace = find('.module-content > .model-space');
     const home = find('.home-page');
-    find('.module-settings').click();
+    find('.account-menu a[href="/settings"]').click();
     await until(() => find('.settings-navigation'), 'Open browser settings');
     assert(find('.module-content > main.settings-page') && !workspace.isConnected && !home.isConnected,
       'Show Settings as the only mounted page');
     assert(!find('a[href="/settings#updates"]'), 'Hide desktop updates in the browser');
-    find('.module-settings').click();
+    find('.settings-close').click();
     await until(() => !find('.settings-page') && find('.home-page'), 'Return to the previous page');
     assert(find('.home-page') !== home, 'Mount Home again when leaving Settings');
 
@@ -225,7 +225,7 @@ export async function checkDesktopUpdates() {
     checkButton().click();
     await until(() => button(install), 'Offer the update after discarding it');
     await startDownload();
-    find('.module-settings').click();
+    find('.settings-close').click();
     await until(() => updateLink() && cancelCalls().length === 3, 'Leaving Updates cancels the download');
     downloadComplete = undefined;
     updateLink().click();

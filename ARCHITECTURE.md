@@ -40,6 +40,8 @@ Camera → MediaPipe worker → HandGestureController → StudySession
 
 Settings is a separate route. Opening it unmounts the current workspace after any unsaved lesson changes have been resolved. The web stores preferences in `localStorage`. Tauri stores them in `settings.json` under app data.
 
+`useAccount` in `shared/use-account.ts` holds the Soma Center session for the whole app, so the account menu and Settings, Account show the same state and a pending desktop sign-in survives leaving Settings. It is read when either one opens.
+
 ## Viewer lifecycle
 
 Each mounted viewer uses `useViewerSession` to connect a `StudySession` to a `ViewerRuntime` and subscribe to read-only snapshots. The Study viewer supplies a session key to retain the authoring session and recreate the reading session when its model set changes. TypeScript owns DOM input, viewport measurement, frame scheduling and cleanup. Rust applies focus, authored scenes and overview commands and returns visibility updates. It also handles drag snapshots, snapping and rollback. Anatomy restores its saved hidden structures. Study applies the authored scene for the active section.

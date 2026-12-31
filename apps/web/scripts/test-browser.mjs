@@ -25,6 +25,8 @@ try {
   await page.goto('/home');
   console.log('checkDesktopUpdates', JSON.stringify(await page.evaluate(async () =>
     (await import('/tests/browser/interface/desktop-updates.browser.mjs')).checkDesktopUpdates())));
+  console.log('checkAccountMenu', JSON.stringify(await page.evaluate(async () =>
+    (await import('/tests/browser/interface/account-menu.browser.mjs')).checkAccountMenu())));
   await page.goto('/anatomy');
   await page.waitForSelector('.model-canvas[aria-busy="false"]', { timeout: 60000 });
   console.log('checkAnatomyOverviewResize', JSON.stringify(await checkAnatomyOverviewResize(page)));
@@ -69,7 +71,7 @@ try {
   }
   assert.deepEqual(errors, [], 'Blocked storage must not break startup or preference controls');
   await blocked.close();
-  console.log('Browser checks passed: 26');
+  console.log('Browser checks passed: 27');
 } finally {
   await browser?.close();
   await server.close();

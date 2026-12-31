@@ -19,6 +19,7 @@ import cloudCheck from "./icons/cloud-check.svg?raw";
 import cloudUpload from "./icons/cloud-upload.svg?raw";
 import radio from "./icons/radio.svg?raw";
 import sidebar from "./icons/sidebar.svg?raw";
+import user from "./icons/user.svg?raw";
 
 const icons = {
   camera,
@@ -42,6 +43,7 @@ const icons = {
   "square-to-confirm-square-twotone-transition": squareToConfirmSquareTwotoneTransition,
   "star-alt": starAlt,
   sunny,
+  user,
 };
 
 export function LineIcon({ name, size = 14 }: { name: keyof typeof icons; size?: 14 | 16 | 18 | 20 | 24 }) {

@@ -23,6 +23,7 @@ import { useDesktopUpdates } from "./settings/updates";
 import { GraphicsSettingsContext, useGraphicsSettings } from "./shared/viewer/use-graphics-settings";
 import { CameraDevicesContext, useCameraDevices } from "./shared/camera-devices";
 import { shortcutAction } from "./shared/keyboard/shortcuts";
+import { AccountContext, useAccount } from "./shared/use-account";
 
 const pages = { home: HomePage, anatomy: AnatomyPage, radiology: RadiologyPage };
 
@@ -54,6 +55,7 @@ function AppRoute() {
   const graphics = useGraphicsSettings();
   const cameras = useCameraDevices(settings || page === "anatomy");
   const pack = usePack();
+  const account = useAccount(() => { void pack.check(); });
   useLessonHostExit(lessonExit, editing, desktop);
 
   function exitGuardFor(next: string) {
@@ -207,9 +209,9 @@ function AppRoute() {
       navLink?.focus({ preventScroll: true, focusVisible });
     });
   };
-  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PackContext value={pack}>
+  return <GraphicsSettingsContext value={graphics}><CameraDevicesContext value={cameras}><PackContext value={pack}><AccountContext value={account}>
     <ModuleLayout page={page} onClick={navigate} updateAvailable={updates.result?.status === "available"}>
-    {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} />
+    {settings ? <SettingsPage section={section} fontSize={fontSize} updates={updates} onClose={closeSettings} />
       : Page ? <Page />
       : studyRoute ? <StudyPage key={activeFile?.id} route={studyRoute} navigate={goTo} exitRef={lessonExit}
         file={activeFile} onFileSaved={setOpenFile} />
@@ -217,7 +219,7 @@ function AppRoute() {
     {cannotOpenFile && <AlertCard title={t("lessons.openFileErrorTitle")} message={t("lessons.openFileError", { name: cannotOpenFile })}
       onCancel={() => setCannotOpenFile(undefined)} actions={[{ label: t("lessons.closeFileAlert"), onClick: () => setCannotOpenFile(undefined) }]} />}
     </ModuleLayout>
-  </PackContext></CameraDevicesContext></GraphicsSettingsContext>;
+  </AccountContext></PackContext></CameraDevicesContext></GraphicsSettingsContext>;
 }
 
 export function App() {

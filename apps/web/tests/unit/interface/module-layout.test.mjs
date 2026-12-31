@@ -31,6 +31,8 @@ test('Home and module routes share one workspace and navigation returns to Home'
     const settings = render('/settings');
     assert.match(settings, /<div class="module-content" data-page="settings"><main class="settings-page"/);
     assert(!settings.includes('class="model-space"'));
+    assert.match(settings, /<button type="button" class="module-settings" popoverTarget="account-menu"[^>]* aria-current="page"/i);
+    assert.match(settings, /<div id="account-menu"[^>]* data-tauri-drag-region="false">.*<a href="\/settings"[^>]*>Cài đặt/);
     for (const name of ['home', 'anatomy', 'radiology', 'study']) {
       const markup = render('/' + name);
       assert.equal((markup.match(/class="model-space"/g) ?? []).length, 1);

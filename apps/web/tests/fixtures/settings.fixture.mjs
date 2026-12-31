@@ -1,7 +1,7 @@
 import { waitFor } from '../browser/wait.mjs';
 
 export async function openSettings(section = "interface") {
-  if (!document.querySelector('.settings-page')) document.querySelector('.module-settings').click();
+  if (!document.querySelector('.settings-page')) document.querySelector('.account-menu a[href="/settings"]').click();
   const settings = await waitForSettings(true);
   const href = section === 'interface' ? '/settings' : `/settings#${section}`;
   const link = settings.querySelector(`.settings-navigation a[href="${href}"]`);
@@ -10,7 +10,7 @@ export async function openSettings(section = "interface") {
 }
 
 export async function closeSettings() {
-  document.querySelector('.module-settings[aria-current="page"]')?.click();
+  document.querySelector('.settings-close')?.click();
   await waitForSettings(false);
 }
 

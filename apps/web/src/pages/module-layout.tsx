@@ -10,6 +10,8 @@ import { AlertCard } from "../shared/ui/alert-card";
 import { SettingsSwitch } from "../shared/ui/controls";
 import { LineIcon } from "../shared/ui/icons";
 import { shortcutLabels, useShortcutBindings } from "../shared/keyboard/shortcuts";
+import { accountsAvailable } from "../shared/use-account";
+import { AccountMenu } from "./account-menu";
 import type { pageAtPath } from "./routes";
 import "../shared/ui/workspace.css";
 
@@ -28,15 +30,15 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
   const settingsShortcut = shortcutLabels("settings");
   const downloading = pack?.download && "percent" in pack.download ? pack.download.percent : undefined;
   const packOffered = pack?.offer?.available && pack.offer.available.id !== pack.offer.installed?.id;
-  const settingsLink = useRef<HTMLAnchorElement>(null);
+  const preferences = useRef<HTMLDivElement>(null);
   const previousPage = useRef(page);
   const title = t(page === "settings" ? "app.settings" : page ? `module.${page}` : "app.notFound");
   useEffect(() => { document.title = `Soma — ${title}`; }, [title]);
   useEffect(() => {
     if (previousPage.current === "settings" && page !== "settings"
       && (document.activeElement === document.body || document.activeElement === null)) {
-      const link = settingsLink.current;
-      link?.focus({ preventScroll: true, focusVisible: link.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard" });
+      const control = preferences.current?.querySelector<HTMLElement>(".module-settings");
+      control?.focus({ preventScroll: true, focusVisible: control.closest<HTMLElement>(".module-page")?.dataset.focusSource === "keyboard" });
     }
     previousPage.current = page;
   }, [page]);
@@ -96,7 +98,7 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         <a href="/radiology" draggable={false} aria-current={page === "radiology" ? "page" : undefined}>{t("module.radiology")}</a>
         <a href="/study" draggable={false} aria-current={page === "study" ? "page" : undefined}>{t("module.study")}</a>
       </nav>
-      <div className="module-preferences">
+      <div ref={preferences} className="module-preferences">
         {tauri && updateAvailable && page !== "settings" && <a className="module-update-link" href="/settings#updates" draggable={false}>
           {t("settings.updates.notice")}
         </a>}
@@ -108,11 +110,12 @@ export function ModuleLayout({ children, page, onClick, updateAvailable }: {
         {pack?.error && <button type="button" className="module-update-link" onClick={() => setPackErrorOpen(true)}>
           {t("module.packError")}
         </button>}
-        <a ref={settingsLink} className="module-settings" href="/settings" draggable={false} aria-current={page === "settings" ? "page" : undefined}
-          aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
-          title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
-          <LineIcon name="cog" size={16} />
-        </a>
+        {accountsAvailable ? <AccountMenu page={page} />
+          : <a className="module-settings" href="/settings" draggable={false} aria-current={page === "settings" ? "page" : undefined}
+            aria-label={t("app.settings")} aria-keyshortcuts={settingsShortcut.aria}
+            title={`${t("app.settings")}${settingsShortcut.label ? ` (${settingsShortcut.label})` : ""}`}>
+            <LineIcon name="cog" size={16} />
+          </a>}
       </div>
       {windows && <div className="window-controls">
         <button className="window-control" aria-label={t("window.minimize")} title={t("window.minimize")} onClick={() => { void getCurrentWindow().minimize(); }}><span className="window-control-icon minimize" /></button>

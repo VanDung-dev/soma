@@ -96,13 +96,17 @@ export async function checkLessonCanvas(page) {
     for (const edge of ['top', 'left', 'right', 'bottom']) assert(Math.abs(initial[edge] - 10) < 1);
 
     const settings = page.locator('.settings-page');
-    const reopenModel = async () => {
+    const openSettings = async () => {
       await page.locator('.module-settings').click();
+      await page.locator('.account-menu a[href="/settings"]').click();
+    };
+    const reopenModel = async () => {
+      await page.locator('.settings-close').click();
       await choose('Quan sát');
       await page.locator('.lesson-editor > .model-canvas[aria-busy="false"]').waitFor({ timeout: 60000 });
       await settled();
     };
-    await page.locator('.module-settings').click();
+    await openSettings();
     await canvas.waitFor({ state: 'detached' });
     await settings.locator('a[href="/settings#graphics"]').click();
     await settings.locator('input[id$="-show-fps"]').check();
@@ -110,7 +114,7 @@ export async function checkLessonCanvas(page) {
     await reopenModel();
     assert(await region.locator('.model-orientation .model-fps').isVisible());
     assert(await region.locator('.orientation-axes').isHidden());
-    await page.locator('.module-settings').click();
+    await openSettings();
     await canvas.waitFor({ state: 'detached' });
     await settings.locator('a[href="/settings#graphics"]').click();
     await settings.locator('input[id$="-show-axes"]').check();
